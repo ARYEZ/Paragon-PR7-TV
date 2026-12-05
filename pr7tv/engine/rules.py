@@ -85,7 +85,8 @@ class Interleave(Rule):
     Paragon TV preferred a shuffled pool of the Bumpers Directory and used the
     other channel only when that pool was empty; on the owner's boxes it was
     (channel 5's bumpers come from TELEVISION as well as BUMPERS, in channel
-    1's order), so this is what runs. The pool is not ported.
+    1's order), so this is what runs, and the owner chose to keep it that
+    way: the pool is not ported.
     """
 
     rule_id = INTERLEAVE

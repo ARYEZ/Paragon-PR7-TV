@@ -76,8 +76,8 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   NFOBumpersPath (Files.GetDirectory, genre "Bumpers") and falls back to walking the source channel. The real
   channel_5.m3u has bumpers from TELEVISION as well as BUMPERS, cycling show by show in channel 1's distributed
   order, episode numbers stripped (getItemEpisodeTitle): the fallback. So the pool comes up empty on the boxes
-  (most likely Kodi's folder listing carries no genre); PR7-TV ports what runs. Whether to switch to the
-  intended pool is the owner's call (asked).
+  (most likely Kodi's folder listing carries no genre); PR7-TV ports what runs. **The owner's decision: keep
+  bumpers from channel 1**; don't port the pool.
 - Confirmed by the owner: episodes group by their show's genre (tvshow.nfo). Still assumed: genre / xsp text
   matching ignores case (the library was on MySQL); a type 0 playlist with no order comes in library order.
 
