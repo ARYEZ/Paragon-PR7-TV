@@ -24,6 +24,8 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   - `channel.py`: start modes (Resume / Real Time / Random) and the walk to the saved offset.
   - `library.py`: `LibraryItem` (the fields Paragon TV asked Kodi for; `label` as genre listings gave it,
     `title` plain) and `Library.select` (a genre's items in random order, at most N: Kodi's smart playlist).
+  - `music.py`: songs from their tags (mutagen, easy tags; length in whole seconds, as Kodi: the owner's
+    218.53 s MP3 is "218,This Calling////" in the real channel 95; no title -> file name).
   - `nfo.py`: the library from NFOs (episodedetails / movie / movie.nfo; tvshow.nfo genres for episodes),
     `Mount(local, recorded)` so files keep Paragon TV's addresses (history and satellites key on them).
   - `entries.py`: an item as an entry "<seconds>,<a>//<b>//<c>\n<file>"; the first part is the group (show).
@@ -35,7 +37,7 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
     other ids raise UnportedRule. `xsp.py`: type 0 smart playlists (plot/title/genre/tvshow/filename/path,
     contains/is/..., match all/one, order random or none, limit). `defaults.py`: every Paragon TV default.
   - `builder.py`: channels end to end in the order asked, writes <data>/cache/channel_N.m3u, `hidden`.
-- Not yet: songs (tags; Kodi read them from the files), the other rules (1 rename, 2 no show, 4 / 11 watched,
+- Not yet: the other rules (1 rename, 2 no show, 4 / 11 watched,
   12 play in order, 17 limit duration; none used on the owner's boxes), mixed playlists, append, the scheduler (replaces the
   preset / startup / shutdown timers: no more killing the player), satellites, web remote, the screens (Qt
   Quick: overlay, EPG, sidebar, speed dial, episode browser; look from the Paragon skin `ARYEZ/skin.paragon`),
