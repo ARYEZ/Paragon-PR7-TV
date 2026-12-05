@@ -1,0 +1,160 @@
+"""The library from the NFO files beside the media, in place of Kodi's.
+
+Each video has an NFO with its name (".../05x01 - 1600 Candles - ....mkv" ->
+"....nfo"), as the owner's renamers write them: <episodedetails> for an
+episode, <movie> for a film (a folder's movie.nfo works too). From each:
+
+- title, plot, playcount, genre(s) (several <genre>, or one "A / B" as Kodi
+  splits it);
+- showtitle, season, episode for an episode, and its label as Kodi's genre
+  listings gave it, "<season>x<episode, 2 digits>. <title>" ("5x01. 1600 Candles");
+- duration: <fileinfo><streamdetails><video><durationinseconds>; runtime:
+  <runtime> (minutes) in seconds.
+
+An episode's genres are its show's (tvshow.nfo in the show's folder) when
+there is one: Kodi filtered episodes by their show's genre.
+
+File names are recorded the way Paragon TV's channels, history and satellites
+know them: a Mount maps the folder scanned here to the address Kodi used,
+e.g. /mnt/media/TELEVISION -> nfs://10.0.0.39/mnt/user/TELEVISION.
+"""
+
+import logging
+import os
+import re
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass
+
+from .library import EPISODES, MOVIES, LibraryItem
+
+log = logging.getLogger("pr7tv.nfo")
+
+VIDEO_EXTS = {".mkv", ".mp4", ".m4v", ".avi", ".mov", ".wmv", ".mpg", ".mpeg", ".ts", ".m2ts",
+              ".webm", ".flv", ".divx", ".vob", ".ogv", ".3gp"}
+
+GENRE_SEPARATOR = " / "
+
+
+@dataclass(frozen=True)
+class Mount:
+    """A folder to scan, and the address its files are recorded under."""
+
+    local: str
+    recorded: str
+
+    def record(self, path):
+        relative = os.path.relpath(path, self.local).replace(os.sep, "/")
+        return self.recorded.rstrip("/") + "/" + relative
+
+
+def read_xml(path):
+    """An NFO's root element, or None. Text after the XML (a URL line) is ignored."""
+    try:
+        with open(path, "rb") as handle:
+            data = handle.read()
+    except OSError:
+        return None
+    try:
+        return ET.fromstring(data)
+    except ET.ParseError:
+        pass
+    match = re.search(rb"</(episodedetails|movie|tvshow)\s*>", data)
+    if match:
+        try:
+            return ET.fromstring(data[:match.end()])
+        except ET.ParseError:
+            pass
+    log.warning("can't read %s", path)
+    return None
+
+
+def _text(root, path, default=""):
+    node = root.find(path)
+    if node is None or node.text is None:
+        return default
+    return node.text.strip()
+
+
+def _number(root, path, default=0):
+    try:
+        return int(float(_text(root, path)))
+    except ValueError:
+        return default
+
+
+def genres_of(root):
+    found = []
+    for node in root.findall("genre"):
+        for genre in (node.text or "").split(GENRE_SEPARATOR):
+            genre = genre.strip()
+            if genre and genre not in found:
+                found.append(genre)
+    return tuple(found)
+
+
+def item_from_nfo(root, recorded_file, show_genres=None):
+    """The LibraryItem an NFO describes, or None when it's neither an episode nor a movie."""
+    title = _text(root, "title")
+    common = dict(
+        file=recorded_file,
+        title=title,
+        plot=_text(root, "plot"),
+        playcount=_number(root, "playcount"),
+        duration=_number(root, "fileinfo/streamdetails/video/durationinseconds"),
+        runtime=_number(root, "runtime") * 60,
+        genres=genres_of(root),
+    )
+
+    if root.tag == "episodedetails":
+        season = _number(root, "season", -1)
+        episode = _number(root, "episode", -1)
+        label = title
+        if season >= 0 and episode >= 0:
+            label = "%dx%02d. %s" % (season, episode, title)
+        if show_genres:
+            common["genres"] = tuple(show_genres)
+        return LibraryItem(kind=EPISODES, label=label, showtitle=_text(root, "showtitle"),
+                           season=season, episode=episode, **common)
+
+    if root.tag == "movie":
+        return LibraryItem(kind=MOVIES, label=title, **common)
+
+    return None
+
+
+def _show_genres(folder, cache):
+    """The genres in the tvshow.nfo of an episode's show (its folder or the one above)."""
+    for candidate in (folder, os.path.dirname(folder)):
+        if candidate not in cache:
+            nfo = os.path.join(candidate, "tvshow.nfo")
+            root = read_xml(nfo) if os.path.exists(nfo) else None
+            cache[candidate] = genres_of(root) if root is not None and root.tag == "tvshow" else None
+        if cache[candidate]:
+            return cache[candidate]
+    return None
+
+
+def scan(mount):
+    """Every episode and movie under a mount that has an NFO."""
+    items = []
+    show_cache = {}
+    for folder, dirs, files in os.walk(mount.local):
+        dirs.sort()
+        names = set(files)
+        for name in sorted(files):
+            stem, ext = os.path.splitext(name)
+            if ext.lower() not in VIDEO_EXTS:
+                continue
+            nfo = stem + ".nfo"
+            if nfo not in names and "movie.nfo" in names:
+                nfo = "movie.nfo"
+            if nfo not in names:
+                continue
+            root = read_xml(os.path.join(folder, nfo))
+            if root is None:
+                continue
+            show_genres = _show_genres(folder, show_cache) if root.tag == "episodedetails" else None
+            item = item_from_nfo(root, mount.record(os.path.join(folder, name)), show_genres)
+            if item is not None:
+                items.append(item)
+    return items

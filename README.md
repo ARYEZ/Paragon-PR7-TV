@@ -13,7 +13,7 @@ It installs two ways, from the same code with the same settings and channels:
 
 A box moves between the two without rebuilding anything, and master / satellite boxes work the same either way.
 
-**Status: 0.0.1, the channel engine.** No screen yet.
+**Status: 0.0.2, the channel engine.** No screen yet.
 
 | Done | |
 |---|---|
@@ -21,9 +21,10 @@ A box moves between the two without rebuilding anything, and master / satellite 
 | TV, movie and music genre channels | Built as Paragon TV builds them: MediaLimit, smart distribution (show caps, the Show Cap Editor's caps, spacing), episode history, statistics |
 | Where a channel starts | Resume, Real Time and Random, walked to the saved time |
 | Settings | A box's own Paragon TV settings (settings2.xml, settings.xml) |
+| Library | Read from the NFO files beside the media, files recorded under Paragon TV's addresses |
 
-Next: the library from the NFO files beside your media, the channel rules (bumpers, play in order, ...),
-smart-playlist channels, then the video test on the boxes and the screens.
+Next: the channel rules and global rules (the bumpers between episodes, play in order, ...), smart-playlist
+channels (the holiday channels), songs' tags, then the video test on the boxes and the screens.
 
 ## Same as Paragon TV, checked
 

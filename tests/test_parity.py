@@ -7,7 +7,7 @@ Each scenario then builds the channel again a few times, so the history each
 build leaves (what the next one avoids) is compared too.
 
 The libraries are generated: up to 30 shows of 1-60 episodes across a few
-genres, movies, items with no length (both skip them) or only a runtime, and
+genres, movies, songs (listed with the artist as an array, as Kodi 17 does), items with no length (both skip them) or only a runtime, and
 the settings that change a build (MediaLimit, ShowSeEp, smart distribution,
 episode history and watch-based history, Show Cap Editor caps in any case and
 spacing, channels inside and outside 70-99).
@@ -28,7 +28,7 @@ from pr7tv.engine.config import PtvConfig
 from pr7tv.engine.library import Library, LibraryItem
 from reference_ptv import ReferencePTV, kodi_choice
 
-SCENARIOS = 60
+SCENARIOS = 80
 BUILDS_EACH = 3
 GENRES = ["Comedy", "Drama", "Sci-Fi", "Action & Adventure"]
 WORDS = ["the", "night", "Café", "Ō", "of", "case", "city", "blue", "file", "line,", "one.", "hour"]
@@ -71,11 +71,18 @@ def make_library(rng):
             label="Movie %d %s" % (m, _words(rng, 0, 3)), plot=_words(rng, 0, 40),
             duration=rng.choice([0, rng.randint(4000, 9000)]), runtime=rng.randint(0, 9000),
             genres=tuple(rng.sample(GENRES, rng.randint(1, 3)))))
+    for n in range(rng.randint(0, 60)):
+        artist = "Artist %d" % rng.randint(0, 8)
+        items.append(LibraryItem(
+            kind="songs", file="nfs://10.0.0.39/audio/%s/Song %d.mp3" % (artist, n),
+            label="Song %d %s" % (n, _words(rng, 0, 3)), artist=artist, album="Album %d" % rng.randint(0, 5),
+            track=rng.randint(0, 14), duration=rng.choice([0, rng.randint(120, 420)]),
+            genres=tuple(rng.sample(GENRES, rng.randint(1, 2)))))
     return items
 
 
 def make_settings(rng, number, items):
-    kind = rng.choice([3, 3, 3, 4])
+    kind = rng.choice([3, 3, 3, 4, 12])
     genre = rng.choice(GENRES)
     if rng.random() < 0.2:
         genre = genre.lower()

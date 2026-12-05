@@ -19,7 +19,9 @@ KINDS = (EPISODES, MOVIES, SONGS)
 class LibraryItem:
     """One file, with the fields Paragon TV asked Kodi for.
 
-    label: the title as Kodi listed it (for an episode, its title).
+    title: the plain title. label: the title as Kodi's genre listings gave
+    it, which for an episode is "<season>x<episode, 2 digits>. <title>"
+    ("5x01. 1600 Candles"); folder listings (the bumpers) gave the plain title.
     duration: seconds, from the file's stream details; runtime: seconds, from
     its NFO. Either may be 0. season / episode are -1 when unknown.
     artist / album / track: music only.
@@ -28,6 +30,7 @@ class LibraryItem:
     kind: str
     file: str
     label: str = ""
+    title: str = ""
     showtitle: str = ""
     season: int = -1
     episode: int = -1

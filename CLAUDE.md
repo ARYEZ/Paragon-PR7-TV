@@ -22,15 +22,17 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   - `playlist.py`: channel_N.m3u, parsed exactly as Paragon TV's Playlist.load (split on "\n" only, header
     anywhere, float durations, at most 16385 items).
   - `channel.py`: start modes (Resume / Real Time / Random) and the walk to the saved offset.
-  - `library.py`: `LibraryItem` (the fields Paragon TV asked Kodi for) and `Library.select` (a genre's items in
-    random order, at most N: what Kodi's smart playlist did). Filling it from NFO files is next.
+  - `library.py`: `LibraryItem` (the fields Paragon TV asked Kodi for; `label` as genre listings gave it,
+    `title` plain) and `Library.select` (a genre's items in random order, at most N: Kodi's smart playlist).
+  - `nfo.py`: the library from NFOs (episodedetails / movie / movie.nfo; tvshow.nfo genres for episodes),
+    `Mount(local, recorded)` so files keep Paragon TV's addresses (history and satellites key on them).
   - `entries.py`: an item as an entry "<seconds>,<a>//<b>//<c>\n<file>"; the first part is the group (show).
   - `distribution.py`: smart distribution, spacing, statistics, Show Cap Editor caps.
   - `history.py`: episode history, same JSON files as Paragon TV.
   - `config.py`: Paragon TV's settings2.xml / settings.xml as Paragon TV reads them (ADDON_ONLY: the ones it
     read from settings.xml alone).
   - `builder.py`: genre channels (types 3, 4, 12) end to end, writes <data>/cache/channel_N.m3u.
-- Not yet: NFO library, rules (Rules.py: interleave/bumpers, play in order, no show, (un)watched, plot filter,
+- Not yet: songs (tags; Kodi read them from the files), rules (Rules.py: interleave/bumpers, play in order, no show, (un)watched, plot filter,
   limit duration, rename, don't play), type 0 (user smart playlists), append, the scheduler (replaces the
   preset / startup / shutdown timers: no more killing the player), satellites, web remote, the screens (Qt
   Quick: overlay, EPG, sidebar, speed dial, episode browser; look from the Paragon skin `ARYEZ/skin.paragon`),
@@ -50,9 +52,21 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
 - Known, intended differences (documented in entries.py): titles with " or \ (Paragon TV's regex reading cut
   them); plots with { } broke its reading. Things that can't change a channel: the "favour small shows" weights
   (every eligible episode is taken up to its cap, so they never decide anything; also true in Paragon TV).
-- Unverified until the owner sends real files: Kodi's label format for episodes (the "1x01. " that the guide
-  strips), what music channels' entries look like (Kodi lists artist as an array, which Paragon TV's pattern
-  doesn't match), genre case matching (assumed case-insensitive: the library was on MySQL).
+- Checked against the owner's real files (Epsilon, 2.5.55; **not committed: this repository is public**):
+  settings2.xml, channel_5.m3u (TV genre "Animation Elite"), channel_95.m3u (music genre), an episode and a movie
+  NFO. Episode labels in genre channels are "5x01. Title" (season unpadded, episode 2 digits); bumpers (folder
+  listing) carry the plain title; ShowSeEp is on; songs are "<secs>,<title>////" (Paragon TV's music form never
+  ran); both real m3u files parse; both NFOs read.
+- The owner's set-up (settings2.xml): channels 2-45 TV genre, 46-48 type 0 (special://profile/playlists/video/
+  Halloween / Thanksgiving / Christmas TV.xsp), 50-68 movie genre, 70-77 TV genre (music videos), 90-99 music
+  genre. Channel 1 "Bumpers" (TV genre) has rule 5 = DontAddChannel (a hidden source channel). Channel 5 has no
+  rules but a bumper after every episode: that's the **global rules** (GlobalRulesHandler, GlobalRule_6 =
+  interleave), configured in the box's userdata settings.xml, which we don't have yet (the file sent was the
+  add-on's own resources/settings.xml). Rule ids: 1 rename, 2 no show, 4 only watched, 5 don't add channel,
+  6 interleave, 11 only unwatched, 12 play in order, 17 limit duration, 26 plot filter.
+- Still unverified: genre case matching (assumed case-insensitive: the library was on MySQL); episodes taking
+  their show's genres (Kodi's episode genre filter joins the show; needs a tvshow.nfo to confirm); where the
+  bumper pool comes from (bumpers live under BUMPERS and TELEVISION, so NFOBumpersPath is likely their parent).
 
 ## Rules
 

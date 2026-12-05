@@ -3,9 +3,8 @@
 An entry is the text Paragon TV kept for each item while building a channel,
 "<info>\\n<file>", where info is "<seconds>,<a>//<b>//<c>":
 
-    TV episode   <show>//<episode title>[ (S01E02)]//<plot>
-    movie        <title>////<plot>
-    music        <artist>//[<track>. ]<title>//<album>
+    TV episode   <show>//<label>[ (S01E02)]//<plot>
+    anything else (movie, song)   <label>////<plot>
 
 The first part (the show, for an episode) is what smart distribution and the
 episode history group by. Ported from ChannelList.buildFileList.
@@ -14,6 +13,11 @@ Paragon TV read these fields out of Kodi's JSON text with patterns, so a
 title holding a double quote was cut short there ('Say "Hi"' became 'Say \\');
 here the text is used as it is. Line breaks in a plot become spaces, as they
 did, and info is cut to 2036 characters.
+
+Songs: Paragon TV had a music form, "<artist>//<track>. <title>//<album>",
+but Kodi 17 lists a song's artist as an array, which its pattern never
+matched, so songs were always written like movies ("249,Tourniquet////" in a
+real channel 95). PR7-TV writes what Paragon TV actually wrote.
 """
 
 from dataclasses import dataclass
@@ -41,10 +45,7 @@ def item_seconds(item, probe=None):
 
 
 def info_text(item, seconds, show_season_episode=False):
-    if item.artist and item.album:
-        track = (str(int(item.track)) + ". ") if item.track else ""
-        text = item.artist + "//" + track + item.label + "//" + item.album
-    elif item.showtitle:
+    if item.showtitle:
         title = item.label
         if show_season_episode and item.season >= 0 and item.episode >= 0:
             title += " (S" + _two(item.season) + "E" + _two(item.episode) + ")"
@@ -67,7 +68,7 @@ class Entry:
 
     @property
     def group(self):
-        """What distribution groups by: the show (artist; a movie's title)."""
+        """What distribution groups by: the show (for anything else, its label)."""
         return group_of(self.text)
 
 
@@ -93,6 +94,6 @@ def make_entry(item, show_season_episode=False, probe=None):
     if seconds <= 0:
         return None
     season = episode = -1
-    if item.showtitle and not (item.artist and item.album):
+    if item.showtitle:
         season, episode = item.season, item.episode
     return Entry(info_text(item, seconds, show_season_episode), item.file, season, episode)
