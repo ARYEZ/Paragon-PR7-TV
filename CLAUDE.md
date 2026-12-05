@@ -61,6 +61,20 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   Quick: overlay, EPG, sidebar, speed dial, episode browser; look from the Paragon skin `ARYEZ/skin.paragon`),
   video engine (Qt Multimedia vs libmpv: decided by a test on the boxes), CEC input, the images.
 
+## The screens (pr7tv/ui)
+
+- Qt Quick, drawn at Paragon TV's 1920x1080 coordinates (its window XMLs in script.paragontv
+  resources/skins/default/1080i) and scaled (`qml/Main.qml`). Fonts: every FontSize_N in skin.paragon's
+  Font.xml is Bebas Neue at N px (`ARYEZ/skin.paragon` 720p/Font.xml). Art: `ui/media` (Paragon TV's media).
+- `ui/state.py` (no Qt) decides what shows when (Overlay's showChannelLabel / showInfo / setShowInfo /
+  updateChannelBug / notificationAction / showComingUpOverlay); `qml/Overlay.qml` draws `view`.
+- Known gaps: where Paragon TV drew the info bar's text (labels 502-505 have no position in its XML: placed
+  in the bar for now; ask the owner for a photo); a typed number is shown as typed (Paragon TV's showInfo
+  wrote the current channel over it). "CHANNEL PAUSED BG.png" and resources/images/Default.png are named by
+  Paragon TV but don't exist: nothing is drawn there, as on the boxes.
+- `ui/app.py`: App = Station + QQuickView + keys; StandInPlayer until the engine is chosen.
+  Tests: tests/test_screen_state.py, tests/test_ui.py (renders off-screen; CI installs Qt's libraries).
+
 ## The video test (tools/)
 
 - `video_test.sh` (curl | bash on a live stick: apt packages incl. libmpv2 / VA drivers, NFS mounts ro under

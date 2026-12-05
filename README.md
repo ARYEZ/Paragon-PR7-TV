@@ -13,7 +13,7 @@ It installs two ways, from the same code with the same settings and channels:
 
 A box moves between the two without rebuilding anything, and master / satellite boxes work the same either way.
 
-**Status: 0.0.6, the engine and the station around it.** No screen yet.
+**Status: 0.0.7: the engine, the station and the first screen (the TV overlay).** No video yet.
 
 | Done | |
 |---|---|
@@ -29,9 +29,13 @@ A box moves between the two without rebuilding anything, and master / satellite 
 | Start-up | Channels loaded or rebuilt and placed in time, as Paragon TV's start-up |
 | Television | Live channels, up / down, typed numbers, speed dial, next item, dead items, times saved |
 | Station | All of it together, carrying out the day plan's steps |
+| TV overlay | Channel number, info bar, channel bug, coming up next, paused, the music screen |
 
-Next: the video engine (from the video test on a box, below) behind the station, then the screens and
-satellites.
+Next: the video engine (from the video test on a box, below), the guide (EPG), the sidebar and speed dial,
+then satellites.
+
+Run it: `python -m pr7tv --data FOLDER` (a Paragon TV data folder with a `pr7tv.json`; see
+`pr7tv/engine/station.py`). Screens as pictures: `QT_QPA_PLATFORM=offscreen python tools/screenshots.py OUT`.
 
 ## The video test
 

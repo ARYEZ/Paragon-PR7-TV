@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Draw PR7-TV's screens to PNG files, to compare with Paragon TV on the television.
+
+    QT_QPA_PLATFORM=offscreen python tools/screenshots.py OUT [--logos FOLDER] [--picture IMAGE]
+
+Each state is drawn by the real ScreenState and QML over a still standing in
+for the video: the info bar, coming up next, paused, the music screen and the
+plain picture with the channel bug. --logos: a folder of channel logos named
+as Paragon TV names them ("Animation Elite TV.png").
+"""
+
+import argparse
+import os
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+os.environ.setdefault("QT_QUICK_BACKEND", "software")
+
+from PySide6.QtCore import QUrl  # noqa: E402
+from PySide6.QtGui import QFontDatabase, QGuiApplication  # noqa: E402
+from PySide6.QtQuick import QQuickView  # noqa: E402
+
+from pr7tv.engine.channel import Channel  # noqa: E402
+from pr7tv.engine.config import PtvConfig  # noqa: E402
+from pr7tv.engine.playlist import Playlist, PlaylistItem  # noqa: E402
+from pr7tv.engine.tv import Television  # noqa: E402
+from pr7tv.ui.app import MEDIA, StandInPlayer  # noqa: E402
+from pr7tv.ui.state import ScreenState  # noqa: E402
+
+UI = os.path.join(os.path.dirname(HERE), "pr7tv", "ui")
+
+EPISODES = [
+    PlaylistItem(1309, "nfs://x/TELEVISION/American Dad!/Season 5/a.mkv",
+                 "The Smiths' plans to celebrate Roger's 1,600th birthday are sidetracked when Steve announces "
+                 "that he's finally going through puberty.", "American Dad!", "5x01. 1600 Candles (S05E01)"),
+    PlaylistItem(371, "nfs://x/BUMPERS/Cartoon Conspiracy/b.mkv", "Welcome to Cartoon Conspiracy!",
+                 "Cartoon Conspiracy", "The Calvin And Hobbes Theory (S07E09)"),
+    PlaylistItem(1292, "nfs://x/TELEVISION/Bob's Burgers/Season 15/c.mkv",
+                 "Louise trains Tina to be the last student standing during an all-out cheese throwing battle.",
+                 "Bob's Burgers", "15x05. Don't Stop Be-Cheesin (S15E05)"),
+]
+SONGS = [PlaylistItem(218, "nfs://x/AUDIO/All That Remains/THE FALL OF IDEALS/This Calling.mp3", "", "This Calling", ""),
+         PlaylistItem(249, "nfs://x/AUDIO/Breaking Benjamin/Ember/Tourniquet.mp3", "", "Tourniquet", "")]
+
+
+def channel(number, name, items):
+    c = Channel(number, Playlist(items))
+    c.isValid, c.name = True, name
+    return c
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("out")
+    parser.add_argument("--logos", default="")
+    parser.add_argument("--picture", default=os.path.join(MEDIA, "fanart.jpg"))
+    args = parser.parse_args()
+    os.makedirs(args.out, exist_ok=True)
+
+    app = QGuiApplication(sys.argv[:1])
+    font = QFontDatabase.applicationFontFamilies(
+        QFontDatabase.addApplicationFont(os.path.join(UI, "fonts", "BebasNeue-Regular.ttf")))
+    view = QQuickView()
+    view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
+    view.setSource(QUrl.fromLocalFile(os.path.join(UI, "qml", "Main.qml")))
+    view.resize(1920, 1080)
+    view.show()
+    root = view.rootObject()
+    root.setProperty("media", QUrl.fromLocalFile(MEDIA).toString())
+    if font:
+        root.setProperty("fontFamily", font[0])
+
+    clock = [1_800_000_000.0]
+    player = StandInPlayer(lambda: clock[0])
+    channels = [channel(n, "Animation Elite TV", EPISODES) for n in range(1, 6)]
+    channels += [channel(n, "Music Genre - Metal", SONGS) for n in range(6, 96)]
+    config = PtvConfig({}, {"CurrentChannel": "5", "InfoOnChange": "true", "ShowChannelBug": "true",
+                            "EnableComingUp": "true"})
+    tv = Television(channels, player, config, clock=lambda: clock[0])
+    tv.start(clock[0], False)
+    state = ScreenState(tv, config, args.logos, os.path.join(MEDIA, "icon.png"),
+                        artist_of=lambda path: path.split("/")[-3])
+
+    def shot(name, picture=True):
+        root.setProperty("picture", QUrl.fromLocalFile(args.picture).toString() if picture else "")
+        root.setProperty("view", state.view(clock[0]))
+        for _ in range(5):
+            app.processEvents()
+            time.sleep(0.05)
+        image = view.grabWindow()
+        path = os.path.join(args.out, name + ".png")
+        image.save(path)
+        print(path)
+
+    state.channel_changed(clock[0], typed=True)
+    shot("1-info-bar")
+    clock[0] += 12
+    shot("2-picture-with-channel-bug")
+    clock[0] += 1309 - 12 - 60 - 2           # a minute before the episode ends
+    state.next_check = 0
+    shot("3-coming-up-next")
+    clock[0] += 10
+    player.pause()
+    shot("4-paused")
+    player.resume()
+    tv.last_action = 0
+    tv.tune(95)
+    clock[0] += 40
+    state.channel_changed(clock[0])
+    state.hide_info()
+    shot("5-music-channel", picture=False)
+
+
+if __name__ == "__main__":
+    main()

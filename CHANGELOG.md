@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.0.7
+
+- **The first screen: the TV overlay** (`pr7tv/ui`), Paragon TV's TVOverlay window in Qt Quick, at its 1920x1080
+  places, with its own backgrounds and Bebas Neue: the channel number and the info bar (Now Playing / Coming Up
+  / Already Seen, show, episode, plot, the channel's logo), the faint channel bug, "Coming up next" (90 to 8 s
+  before an item ends, 8 s, once, with the show's art), the pause screen and the music screen (artist fanart,
+  time left, title, artist). What shows when is in `ui/state.py` (no Qt), as Paragon TV's Overlay decided it.
+- **`python -m pr7tv --data FOLDER`** runs it: the station, the overlay and Paragon TV's keys (up / down, numbers,
+  Select, I, right, P / space to pause, Esc). Until the video engine is chosen a stand-in keeps the channels
+  moving in time with no picture.
+- `tools/screenshots.py` draws the screens to PNGs.
+- The artwork is Paragon TV's (`pr7tv/ui/media`); Bebas Neue is the family's copy (SIL OFL, `ui/fonts`).
+
 ## 0.0.6
 
 - **The line-up** (`lineup.py`): start-up as Paragon TV's setupList / setupChannel: each channel loaded with its

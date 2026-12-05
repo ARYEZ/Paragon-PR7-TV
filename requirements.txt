@@ -1,2 +1,4 @@
 # Song tags for the music channels (Debian: python3-mutagen).
 mutagen>=1.45
+# The screens (Qt Quick).
+PySide6-Essentials>=6.8
