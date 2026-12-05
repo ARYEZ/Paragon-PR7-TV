@@ -13,7 +13,7 @@ It installs two ways, from the same code with the same settings and channels:
 
 A box moves between the two without rebuilding anything, and master / satellite boxes work the same either way.
 
-**Status: 0.0.5, the channel engine.** No screen yet.
+**Status: 0.0.6, the engine and the station around it.** No screen yet.
 
 | Done | |
 |---|---|
@@ -26,9 +26,12 @@ A box moves between the two without rebuilding anything, and master / satellite 
 | Rules | Bumpers between episodes (interleave), the holiday plot filter, hidden channels, global rules |
 | Smart-playlist channels | The holiday channels' plot searches |
 | Scheduler | The presets (Alpha to Zeta) and their ten phases, at Paragon TV's times |
+| Start-up | Channels loaded or rebuilt and placed in time, as Paragon TV's start-up |
+| Television | Live channels, up / down, typed numbers, speed dial, next item, dead items, times saved |
+| Station | All of it together, carrying out the day plan's steps |
 
-Next: running the video test on a box (below), then the app around the engine (playing channels, carrying out the
-scheduler's steps, satellites) and the screens.
+Next: the video engine (from the video test on a box, below) behind the station, then the screens and
+satellites.
 
 ## The video test
 

@@ -43,6 +43,17 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
     caught up then), rebuild_pending: set by maintenance with ForceReset, taken by First Startup (no tuning),
     cleared at First Wake. Steps only; the app carries them out. Shutdown actions 0 / 1 were the same key
     presses in Paragon TV: both mean stop the TV.
+  - `lineup.py`: ChannelList.setupList / setupChannel / clearPlaylistHistory / readConfig (ForceChannelReset
+    -> Channel_N_changed for all, then "False" in settings.xml, then "false" after a foreground build).
+  - `tv.py`: Overlay's live-channel model (setChannel catch-up by now - lastAccessTime, outgoing channel saved,
+    paused / always-pause), fixChannel, channelUp/Down, number keys + speed dial (keys 1-4 from
+    SpeedDialChannelN; jumps only with nothing typed), 2 s lock after a change, 5 s label, next item on end
+    (Kodi's RepeatAll), what_to_do_with_nothing_playing, end()'s saved times. `Player` = the engine interface.
+    `tune()` = direct (the scheduler); Paragon TV's preset timer typed digits, so with speed dial 1-4 set a start
+    channel like 19 landed on the speed dial's channel (told the owner).
+  - `station.py`: data folder (Paragon TV layout + pr7tv.json mounts + library.json), turn_on / turn_off
+    (no off while busy = 2.5.55), tick() -> Scheduler steps -> do(): maintenance (scan, ForceReset; renamers /
+    organizer / reloader not ported), startup (on, tune, volume, phase 5 clears the flag), push (not ported).
   - `builder.py`: channels end to end in the order asked, writes <data>/cache/channel_N.m3u, `hidden`.
 - Not yet: the other rules (1 rename, 2 no show, 4 / 11 watched,
   12 play in order, 17 limit duration; none used on the owner's boxes), mixed playlists, append, carrying out the
@@ -71,6 +82,8 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
 - `kodi_choice` stands in for Kodi's database-side "random order, limit N" on both sides.
 - `tests/test_parity.py`: generated libraries + settings, same seed, 3 builds each: m3u, history and stats must
   be identical. `tests/test_playlist.py`: m3u reading against Playlist.load on generated files.
+- Deliberate-break checks: run with `PYTHONDONTWRITEBYTECODE=1 python -B` after deleting __pycache__, or a
+  same-length edit in the same second runs the stale .pyc and "survives" (it fooled several early checks).
 - **Port new parts the same way**: copy the Paragon TV code into the reference if it isn't there, write the
   PR7-TV version, compare on generated input, and check the test fails when the port is broken on purpose.
 - Known, intended differences (documented in entries.py): titles with " or \ (Paragon TV's regex reading cut

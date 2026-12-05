@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.0.6
+
+- **The line-up** (`lineup.py`): start-up as Paragon TV's setupList / setupChannel: each channel loaded with its
+  time played or rebuilt (changed, Force Channel Reset, the reset settings Automatic to Every Time, thread mode,
+  satellites), what's more than 12 hours behind cut from channels that played over two days, then the start
+  modes. Settings are written back in Paragon TV's own format. Checked against Paragon TV's own start-up on
+  250 generated set-ups.
+- **The television** (`tv.py`): channels stay live (each moves on by the time since it was last seen), channel
+  up / down skipping hidden channels, typed numbers and speed dial, the two-second lock after a change, the next
+  item when one ends, dead items skipped (three, then off), and every channel's time saved when it goes off.
+  The video engine plugs in behind a small Player interface.
+- **The station** (`station.py`): library (kept in library.json, scanned again at maintenance), line-up,
+  television and day plan together; the scheduler's steps carried out without restarting or killing anything.
+  Tuning is direct: the scheduler doesn't type digits, so a speed dial key can't get in the way (in Paragon TV a
+  start channel beginning with a speed dial digit, like 19 with 1 -> 5, ends on the speed dial's channel).
+
 ## 0.0.5
 
 - **The video test** (`tools/video_test.sh`, `tools/video_test.py`), to choose the engine on a real box booted

@@ -1,0 +1,193 @@
+"""The station: library, channels, television and day plan together. Still no screen.
+
+Owns one data folder laid out like Paragon TV's (settings2.xml, settings.xml,
+cache/channel_N.m3u, cache/history/...; a box's own folder can be copied in
+as it is) plus PR7-TV's own pr7tv.json saying where the media is:
+
+    {"video": [{"local": "/mnt/pr7tv/TELEVISION",
+                "recorded": "nfs://10.0.0.39/mnt/user/TELEVISION"}, ...],
+     "music": [{"local": "/mnt/pr7tv/AUDIO", "recorded": "nfs://10.0.0.39/mnt/user/AUDIO"}]}
+
+"recorded" is the address Paragon TV knew the files by, so channels and
+history carry over. The scanned library is kept in library.json, so start-up
+doesn't walk the server; maintenance scans again.
+
+The scheduler's steps are carried out here, without restarting or killing
+anything: a shutdown turns the television off (but not while it's still
+starting up or rebuilding, as Paragon TV 2.5.55), a startup turns it on
+(rebuilding when maintenance asked for it) and tunes straight to the
+channel, maintenance scans the library again and asks for the rebuild.
+"""
+
+import dataclasses
+import json
+import logging
+import os
+import threading
+import time as _time
+
+from .builder import ChannelBuilder
+from .config import PtvConfig
+from .library import Library, LibraryItem
+from .lineup import Lineup
+from .music import scan_music
+from .nfo import Mount, scan
+from .schedule import Scheduler
+from .tv import Television
+
+log = logging.getLogger("pr7tv.station")
+
+NOT_PORTED_TASKS = ("NFOBumpers", "NFOMovies", "NFOTelevision", "OrganizeChannels", "ReloadConfig")
+
+
+def load_library(path):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return None
+    items = []
+    for row in data.get("items", []):
+        row["genres"] = tuple(row.get("genres", ()))
+        items.append(LibraryItem(**row))
+    return Library(items)
+
+
+def save_library(path, library):
+    rows = [dataclasses.asdict(item) for item in library.items]
+    with open(path + ".new", "w", encoding="utf-8") as handle:
+        json.dump({"items": rows}, handle)
+    os.replace(path + ".new", path)
+
+
+class Station:
+    def __init__(self, data_dir, player, clock=_time.time, rng=None):
+        import random
+        self.data_dir = data_dir
+        self.player = player
+        self.clock = clock
+        self.rng = rng or random.Random()
+        self.config = PtvConfig.from_folder(data_dir)
+        self.sources = self._sources()
+        self.library = load_library(self._library_path()) or Library([])
+        self.builder = ChannelBuilder(self.config, self.library, data_dir, rng=self.rng)
+        self.scheduler = Scheduler(self.config)
+        self.tv = None
+        self.busy = threading.Lock()
+
+    def _library_path(self):
+        return os.path.join(self.data_dir, "library.json")
+
+    def _sources(self):
+        try:
+            with open(os.path.join(self.data_dir, "pr7tv.json"), encoding="utf-8") as handle:
+                data = json.load(handle)
+        except (OSError, ValueError):
+            data = {}
+        return {kind: [Mount(m["local"], m["recorded"]) for m in data.get(kind, [])] for kind in ("video", "music")}
+
+    @property
+    def on(self):
+        return self.tv is not None and not self.tv.stopped
+
+    # -- library ----------------------------------------------------------------------
+
+    def scan(self):
+        """Read the library from the media again (maintenance's Update Video / Music Library)."""
+        items = []
+        for mount in self.sources["video"]:
+            items.extend(scan(mount))
+        for mount in self.sources["music"]:
+            items.extend(scan_music(mount))
+        self.library.items[:] = items
+        save_library(self._library_path(), self.library)
+        log.info("library: %d items", len(items))
+        return len(items)
+
+    # -- on and off ---------------------------------------------------------------------------
+
+    def turn_on(self, rebuild=False):
+        """Start the television: the line-up (rebuilding what's due), then the channel it was on."""
+        with self.busy:
+            if self.on:
+                return True
+            if rebuild:
+                self.config.set_addon("ForceChannelReset", "true")
+            force_reset = self.config.get("ForceChannelReset") == "true"
+            started = self.clock()
+            channels = Lineup(self.config, self.builder, clock=self.clock, rng=self.rng).setup(started)
+            if not any(channel.isValid for channel in channels):
+                log.error("no channel can be shown")
+                return False
+            self.tv = Television(channels, self.player, self.config, clock=self.clock)
+            self.tv.start(started, force_reset)
+            return True
+
+    def turn_off(self):
+        """Stop the television and save where every channel is. Not while it's still starting up."""
+        if not self.busy.acquire(blocking=False):
+            log.warning("still starting up (rebuilding?) - leaving it on")
+            return False
+        try:
+            if self.on:
+                self.tv.stop()
+            return True
+        finally:
+            self.busy.release()
+
+    # -- the day plan ----------------------------------------------------------------------------
+
+    def tick(self):
+        """Every 10 s: whatever the scheduler says is due. The steps done."""
+        done = []
+        for step in self.scheduler.due(_datetime(self.clock())):
+            self.do(step)
+            done.append(step)
+            if step.kind == "maintenance":
+                for late in self.scheduler.maintenance_done(_datetime(self.clock())):
+                    self.do(late)
+                    done.append(late)
+        return done
+
+    def do(self, step):
+        if step.kind == "shutdown":
+            self.turn_off()
+        elif step.kind == "maintenance":
+            self.maintenance(step.tasks)
+        elif step.kind == "push":
+            if step.push:
+                log.warning("push to satellites: not ported yet")
+        elif step.kind == "startup":
+            self.startup(step)
+
+    def maintenance(self, tasks):
+        for task in tasks:
+            if task in NOT_PORTED_TASKS:
+                log.warning("maintenance: %s not ported yet", task)
+        if "VideoLibrary" in tasks or "MusicLibrary" in tasks:
+            self.scan()
+        if "ForceReset" in tasks:
+            self.config.set_addon("ForceChannelReset", "true")
+        self.config.set_addon("LastMaintenanceRun", _time.strftime("%Y-%m-%d %H:%M",
+                                                                   _time.localtime(self.clock())))
+
+    def startup(self, step):
+        if not self.on and not self.turn_on():
+            return
+        if step.tune and not step.rebuild:
+            try:
+                self.tv.tune(int(step.channel.strip()))
+            except ValueError:
+                log.error("startup: channel %r isn't a number", step.channel)
+        if step.volume and hasattr(self.player, "set_volume"):
+            try:
+                self.player.set_volume(int(step.volume))
+            except ValueError:
+                pass
+        if step.phase == 5:
+            self.config.set_addon("ForceChannelReset", "false")
+
+
+def _datetime(timestamp):
+    from datetime import datetime
+    return datetime.fromtimestamp(timestamp)
