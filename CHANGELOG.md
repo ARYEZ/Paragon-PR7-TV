@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.0.3
+
+- **Rules and global rules** (`pr7tv/engine/rules.py`), the ones the owner's boxes use: Interleave Another
+  Channel (the bumper after every episode), Plot Keyword Filter (the holiday episodes kept off the everyday
+  channels) and Don't Play This Channel (channel 1, the hidden bumper channel). A channel's own rules, then the
+  global ones, with Paragon TV's options, types and excluded channels. A channel using a rule not ported yet
+  says so instead of being built differently.
+- **Smart-playlist channels** (type 0, `pr7tv/engine/xsp.py`): the Halloween, Thanksgiving and Christmas
+  channels' plot searches, shuffled when the playlist says random.
+- Every Paragon TV default setting (`defaults.py`, checked against its settings.xml).
+- Tests: channels 1, N and a holiday channel built together, with rules, against Paragon TV's own builder;
+  rule loading against Paragon TV's own loader (400 generated set-ups).
+
 ## 0.0.2
 
 - **The library from the NFO files** (`pr7tv/engine/nfo.py`): episodes and movies with their NFO beside them, titles,

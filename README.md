@@ -13,7 +13,7 @@ It installs two ways, from the same code with the same settings and channels:
 
 A box moves between the two without rebuilding anything, and master / satellite boxes work the same either way.
 
-**Status: 0.0.2, the channel engine.** No screen yet.
+**Status: 0.0.3, the channel engine.** No screen yet.
 
 | Done | |
 |---|---|
@@ -22,9 +22,11 @@ A box moves between the two without rebuilding anything, and master / satellite 
 | Where a channel starts | Resume, Real Time and Random, walked to the saved time |
 | Settings | A box's own Paragon TV settings (settings2.xml, settings.xml) |
 | Library | Read from the NFO files beside the media, files recorded under Paragon TV's addresses |
+| Rules | Bumpers between episodes (interleave), the holiday plot filter, hidden channels, global rules |
+| Smart-playlist channels | The holiday channels' plot searches |
 
-Next: the channel rules and global rules (the bumpers between episodes, play in order, ...), smart-playlist
-channels (the holiday channels), songs' tags, then the video test on the boxes and the screens.
+Next: songs' tags, the scheduler (the morning rebuild and the presets, without killing anything), then the
+video test on the boxes and the screens.
 
 ## Same as Paragon TV, checked
 

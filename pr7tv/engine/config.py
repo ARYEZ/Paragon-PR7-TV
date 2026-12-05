@@ -8,7 +8,7 @@ two files from the add-on's data folder (userdata/addon_data/script.paragontv):
 - settings.xml: the add-on's options as Kodi saved them.
 
 A setting is looked up in settings2.xml first, then settings.xml, then
-Paragon TV's default (DEFAULTS), which is the order Paragon TV used; the
+Paragon TV's default (defaults.py), which is the order Paragon TV used; the
 ones in ADDON_ONLY Paragon TV read from settings.xml alone. Both
 files are lines of <setting id="..." value="..." />; a " in a value is
 written &quot;.
@@ -17,22 +17,10 @@ written &quot;.
 import os
 import re
 
+from .defaults import DEFAULTS
+
 _RE_ID = re.compile('setting id="(.*?)"')
 _RE_VALUE = re.compile(' value="(.*?)"')
-
-# Paragon TV's defaults (resources/settings.xml) for what the engine reads.
-DEFAULTS = {
-    "ChannelResetSetting": "0",
-    "StartMode": "1",
-    "MediaLimit": "1",
-    "ShowSeEp": "false",
-    "ShowCapOverrides": "",
-    "EpisodeHistory_Enabled": "true",
-    "WatchBasedHistory": "false",
-    "DistributionStats_Enabled": "true",
-    "NFOBumpersPath": "",
-    "SatelliteMode": "false",
-}
 
 # Read by Paragon TV with ADDON.getSetting (settings.xml), not settings2.xml.
 ADDON_ONLY = {"ChannelResetSetting", "StartMode", "MediaLimit", "ShowSeEp",
@@ -109,14 +97,17 @@ class PtvConfig:
         return (self.settings2.get("Channel_%d_1" % number, ""),
                 self.settings2.get("Channel_%d_2" % number, ""))
 
-    def channel_count(self):
-        """The highest channel number that's set up (Paragon TV's findMaxChannels)."""
+    def channel_count(self, resolve=lambda path: path):
+        """The highest channel number that's set up (Paragon TV's findMaxChannels).
+
+        resolve turns a type 0 channel's playlist (special://profile/...) into a path.
+        """
         highest = 0
         for number in range(1, 1000):
             kind = self.channel_type(number)
             setting1 = self.channel_settings(number)[0]
             if kind == TYPE_PLAYLIST:
-                if setting1 and os.path.exists(setting1):
+                if setting1 and os.path.exists(resolve(setting1)):
                     highest = number
             elif kind < 8 or kind == TYPE_MUSIC_GENRE:
                 if setting1:

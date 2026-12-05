@@ -37,6 +37,26 @@ def kodi_choice(items, kind, genre, limit, salt):
     return chosen[:limit] if limit > 0 else chosen
 
 
+def _hash_order(items, salt):
+    return sorted(items, key=lambda item: hashlib.sha1((salt + "\0" + item.file).encode("utf-8")).hexdigest())
+
+
+def kodi_smart(items, path, salt):
+    """What Kodi gives for a user's smart playlist: its matches, in random order when it says so.
+
+    Kodi's own selection can't run here; PR7-TV's reading of the playlist
+    (xsp.py) stands in for it on both sides, so the comparison covers what
+    comes after.
+    """
+    from pr7tv.engine.library import Library
+    from pr7tv.engine.xsp import matches, read_xsp
+    playlist = read_xsp(path)
+    chosen = [item for item in Library(items).items if matches(playlist, item)]
+    if playlist.random:
+        chosen = _hash_order(chosen, salt)
+    return chosen[:playlist.limit] if playlist.limit > 0 else chosen
+
+
 def kodi_file(item):
     """One item as Kodi 17's Files.GetDirectory lists it."""
     return {
@@ -96,6 +116,19 @@ class ReferencePTV:
         xbmc.executeJSONRPC = self._rpc
         import xbmcvfs
 
+        # The stub's translatePath turns special://profile/<anything> into the
+        # profile folder itself, and its file functions can't see special://
+        # at all; Kodi maps the path under the profile.
+        def translate(path):
+            if path.startswith("special://profile/"):
+                return os.path.join(profile, path[len("special://profile/"):])
+            return path
+
+        xbmc.translatePath = translate
+        xbmcvfs.translatePath = translate
+        real = xbmcvfs._real
+        xbmcvfs._real = lambda path: real(translate(path) if path else path)
+
         class File(xbmcvfs.File):
             """Kodi's File: read() is text, readBytes() bytes (the stub's read() was bytes)."""
 
@@ -139,17 +172,23 @@ class ReferencePTV:
         raise AssertionError("unexpected JSON-RPC: " + request)
 
     def _smart_playlist(self, path):
-        """The items of a genre .xsp the add-on wrote, chosen as kodi_choice chooses."""
+        """The items of a .xsp: the add-on's genre ones as kodi_choice, a user's as kodi_smart."""
         with open(path, "r", encoding="utf-8") as handle:
             xsp = handle.read()
+        if 'field="genre"' not in xsp:
+            return kodi_smart(self.items, path, self.salt)
         kind = re.search(r'<smartplaylist type="(.*?)">', xsp).group(1)
         genre = re.search(r"<value>(.*?)</value>", xsp).group(1)
         genre = genre.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
         limit = re.search(r"<limit>(\d+)</limit>", xsp)
         return kodi_choice(self.items, kind, genre, int(limit.group(1)) if limit else 0, self.salt)
 
-    def build(self, number, settings2, settings, items, salt, seed):
-        """Build channel `number` the add-on's way. The m3u's text."""
+    def build(self, numbers, settings2, settings, items, salt, seed):
+        """Build the channels, in order, the add-on's way: {number: (m3u text, shown?)}.
+
+        As its setupChannel does for each: the channel's rules, then the
+        global ones, then makeChannelList, then the channel's final rules.
+        """
         cache = os.path.join(self.profile, "cache")
         for folder in ("", "generated", "stored", "history"):
             os.makedirs(os.path.join(cache, folder), exist_ok=True)
@@ -160,16 +199,32 @@ class ReferencePTV:
         self.items = items
         self.salt = salt
 
+        Globals = self.Globals
         cl = self.ChannelListModule.ChannelList()
         cl.myOverlay = Overlay()
         cl.background = True
-        cl.mediaLimit = self.Globals.MEDIA_LIMIT[int(self.Globals.ADDON.getSetting("MediaLimit"))]
-        cl.showSeasonEpisode = self.Globals.ADDON.getSetting("ShowSeEp") == "true"
-        cl.channels = [self.Channel() for _ in range(number)]
-        cl.settingChannel = number
+        cl.forceReset = False
+        cl.mediaLimit = Globals.MEDIA_LIMIT[int(Globals.ADDON.getSetting("MediaLimit"))]
+        cl.showSeasonEpisode = Globals.ADDON.getSetting("ShowSeEp") == "true"
+        cl.findMaxChannels()
+        cl.channels = [self.Channel() for _ in range(max(max(numbers), cl.maxChannels))]
+        handler = importlib.import_module("GlobalRulesHandler").GlobalRulesHandler()
 
-        kind = int(settings2["Channel_%d_type" % number])
         random.seed(seed)
-        assert cl.makeChannelList(number, kind, settings2.get("Channel_%d_1" % number, ""), "")
-        with open(os.path.join(cache, "channel_%d.m3u" % number), "r", encoding="utf-8") as handle:
-            return handle.read()
+        built = {}
+        for number in numbers:
+            channel = cl.channels[number - 1]
+            kind = int(settings2["Channel_%d_type" % number])
+            channel.loadRules(number)
+            if handler.isChannelTypeEnabled(kind):
+                handler.applyGlobalRules(channel, kind)
+            cl.settingChannel = number
+            assert cl.makeChannelList(number, kind, settings2.get("Channel_%d_1" % number, ""), "")
+            path = os.path.join(cache, "channel_%d.m3u" % number)
+            channel.setPlaylist(path)
+            channel.isSetup = True
+            channel.isValid = True
+            cl.runActions(Globals.RULES_ACTION_FINAL_MADE, number, channel)
+            with open(path, "r", encoding="utf-8") as handle:
+                built[number] = (handle.read(), channel.isValid)
+        return built

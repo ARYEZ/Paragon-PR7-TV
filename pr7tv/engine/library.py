@@ -67,6 +67,11 @@ class Library:
                     seen.setdefault(genre.strip().lower(), genre.strip())
         return sorted(seen.values(), key=str.lower)
 
+    def smart(self, playlist, rng=_random):
+        """What a smart playlist (xsp.SmartPlaylist) selects from the library."""
+        from .xsp import select
+        return select(playlist, self, rng)
+
     def select(self, kind, genre, limit=0, rng=_random):
         """A genre's items as a smart playlist gives them: random order, at most limit (0: all)."""
         chosen = self.in_genre(kind, genre)

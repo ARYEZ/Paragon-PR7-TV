@@ -31,9 +31,12 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   - `history.py`: episode history, same JSON files as Paragon TV.
   - `config.py`: Paragon TV's settings2.xml / settings.xml as Paragon TV reads them (ADDON_ONLY: the ones it
     read from settings.xml alone).
-  - `builder.py`: genre channels (types 3, 4, 12) end to end, writes <data>/cache/channel_N.m3u.
-- Not yet: songs (tags; Kodi read them from the files), rules (Rules.py: interleave/bumpers, play in order, no show, (un)watched, plot filter,
-  limit duration, rename, don't play), type 0 (user smart playlists), append, the scheduler (replaces the
+  - `rules.py`: channel + global rules (5 hidden, 6 interleave from a source channel, 26 plot filter);
+    other ids raise UnportedRule. `xsp.py`: type 0 smart playlists (plot/title/genre/tvshow/filename/path,
+    contains/is/..., match all/one, order random or none, limit). `defaults.py`: every Paragon TV default.
+  - `builder.py`: channels end to end in the order asked, writes <data>/cache/channel_N.m3u, `hidden`.
+- Not yet: songs (tags; Kodi read them from the files), the other rules (1 rename, 2 no show, 4 / 11 watched,
+  12 play in order, 17 limit duration; none used on the owner's boxes), mixed playlists, append, the scheduler (replaces the
   preset / startup / shutdown timers: no more killing the player), satellites, web remote, the screens (Qt
   Quick: overlay, EPG, sidebar, speed dial, episode browser; look from the Paragon skin `ARYEZ/skin.paragon`),
   video engine (Qt Multimedia vs libmpv: decided by a test on the boxes), CEC input, the images.
@@ -64,9 +67,19 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   interleave), configured in the box's userdata settings.xml, which we don't have yet (the file sent was the
   add-on's own resources/settings.xml). Rule ids: 1 rename, 2 no show, 4 only watched, 5 don't add channel,
   6 interleave, 11 only unwatched, 12 play in order, 17 limit duration, 26 plot filter.
-- Still unverified: genre case matching (assumed case-insensitive: the library was on MySQL); episodes taking
-  their show's genres (Kodi's episode genre filter joins the show; needs a tvshow.nfo to confirm); where the
-  bumper pool comes from (bumpers live under BUMPERS and TELEVISION, so NFOBumpersPath is likely their parent).
+- The owner's saved settings.xml (Epsilon) **holds secrets (Sonarr API key, web remote PIN): never copy it
+  anywhere**. What matters here: MediaLimit 3 (100), ShowSeEp, StartMode 1 (Real Time), ChannelResetSetting 4
+  (Never), WatchBasedHistory, ShowCapOverrides "Rick and Morty:3,The Cleveland Show:2,The Simpsons:3",
+  GlobalRules on for TV genre only, GlobalRule_6 (interleave channel 1, 1-1) and 26 (Christmas, Santa,
+  Thanksgiving, Pilgrims, Halloween), excluded "01, 70-79", NFOBumpersPath nfs://10.0.0.39/mnt/user/BUMPERS/.
+- **Bumpers come from channel 1, not the Bumpers Directory**: Paragon TV's interleave prefers a pool built from
+  NFOBumpersPath (Files.GetDirectory, genre "Bumpers") and falls back to walking the source channel. The real
+  channel_5.m3u has bumpers from TELEVISION as well as BUMPERS, cycling show by show in channel 1's distributed
+  order, episode numbers stripped (getItemEpisodeTitle): the fallback. So the pool comes up empty on the boxes
+  (most likely Kodi's folder listing carries no genre); PR7-TV ports what runs. Whether to switch to the
+  intended pool is the owner's call (asked).
+- Confirmed by the owner: episodes group by their show's genre (tvshow.nfo). Still assumed: genre / xsp text
+  matching ignores case (the library was on MySQL); a type 0 playlist with no order comes in library order.
 
 ## Rules
 
