@@ -36,10 +36,17 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   - `rules.py`: channel + global rules (5 hidden, 6 interleave from a source channel, 26 plot filter);
     other ids raise UnportedRule. `xsp.py`: type 0 smart playlists (plot/title/genre/tvshow/filename/path,
     contains/is/..., match all/one, order random or none, limit). `defaults.py`: every Paragon TV default.
+  - `schedule.py`: Paragon TV's preset timer (ptv_preset_timer.py): PRESETS order = the weekday setting's
+    values 1-10, fixed ANCHORS / OFFSETS / INITIAL_SHUTDOWN (not read from settings), satellites follow the
+    master's preset (MASTER_TO_SATELLITE; master_preset() raising OSError = retry in 10 min, else cached for
+    the day), +-30 s window once a day, maintenance blocks due() until maintenance_done() (First Startup
+    caught up then), rebuild_pending: set by maintenance with ForceReset, taken by First Startup (no tuning),
+    cleared at First Wake. Steps only; the app carries them out. Shutdown actions 0 / 1 were the same key
+    presses in Paragon TV: both mean stop the TV.
   - `builder.py`: channels end to end in the order asked, writes <data>/cache/channel_N.m3u, `hidden`.
 - Not yet: the other rules (1 rename, 2 no show, 4 / 11 watched,
-  12 play in order, 17 limit duration; none used on the owner's boxes), mixed playlists, append, the scheduler (replaces the
-  preset / startup / shutdown timers: no more killing the player), satellites, web remote, the screens (Qt
+  12 play in order, 17 limit duration; none used on the owner's boxes), mixed playlists, append, carrying out the
+  scheduler's steps (maintenance's renamers / library scans / rebuild, the push, TV on / off, volume), satellites, web remote, the screens (Qt
   Quick: overlay, EPG, sidebar, speed dial, episode browser; look from the Paragon skin `ARYEZ/skin.paragon`),
   video engine (Qt Multimedia vs libmpv: decided by a test on the boxes), CEC input, the images.
 

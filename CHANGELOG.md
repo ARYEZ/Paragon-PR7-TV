@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.0.4
+
+- **Songs** from their tags for the music channels (`music.py`, mutagen): title, genres, artist, album, track
+  and the length in whole seconds, as Kodi read them; the owner's own MP3 gives the line on the box,
+  "218,This Calling////".
+- **The scheduler** (`schedule.py`): Paragon TV's presets, Alpha to Zeta, with its fixed times, weekday choice,
+  satellites following the master's preset (asked again every 10 minutes while the master can't be reached),
+  and its ten phases: overnight shutdown, maintenance, startups (with the channel and volume, no tuning while a
+  rebuild was asked for), shutdowns, the push. Maintenance holds everything back until it's done, then First
+  Startup runs at once if its time went by, as Paragon TV's timer did. It only says what's due: carrying the
+  steps out (without restarting or killing anything) is the app's job.
+- Tests: Paragon TV's own preset timer and the scheduler tick through the same simulated days (60 generated
+  set-ups, three days each, every 10 s) and must do the same steps at the same moments.
+
 ## 0.0.3
 
 - **Rules and global rules** (`pr7tv/engine/rules.py`), the ones the owner's boxes use: Interleave Another
