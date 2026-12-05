@@ -13,7 +13,7 @@ It installs two ways, from the same code with the same settings and channels:
 
 A box moves between the two without rebuilding anything, and master / satellite boxes work the same either way.
 
-**Status: 0.0.4, the channel engine.** No screen yet.
+**Status: 0.0.5, the channel engine.** No screen yet.
 
 | Done | |
 |---|---|
@@ -27,8 +27,20 @@ A box moves between the two without rebuilding anything, and master / satellite 
 | Smart-playlist channels | The holiday channels' plot searches |
 | Scheduler | The presets (Alpha to Zeta) and their ten phases, at Paragon TV's times |
 
-Next: the video test on the boxes, then the app around the engine (playing channels, carrying out the
+Next: running the video test on a box (below), then the app around the engine (playing channels, carrying out the
 scheduler's steps, satellites) and the screens.
+
+## The video test
+
+On one box booted from a PR7-OS (or Debian 13) live USB stick, in a terminal on the live desktop:
+
+```
+curl -fsSL https://raw.githubusercontent.com/ARYEZ/Paragon-PR7-TV/main/tools/video_test.sh | bash
+```
+
+About ten minutes; it changes nothing on the box's own disk, and writes `~/pr7tv-video-test.txt`, which
+decides between Qt Multimedia and mpv. Add `-s -- --soak 30` after `bash` for a 30-minute run of random
+channel changes per engine.
 
 ## Same as Paragon TV, checked
 

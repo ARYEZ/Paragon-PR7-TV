@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.5
+
+- **The video test** (`tools/video_test.sh`, `tools/video_test.py`), to choose the engine on a real box booted
+  from a PR7-OS / Debian 13 live stick: one command installs what it needs in the live session, mounts the
+  server's shares read-only and plays the same files with Qt Multimedia and with mpv, full screen. It measures
+  channel changes (picture after, starting at the right moment), playing (frames, drops, CPU, hardware decoding,
+  codecs), the gap to the next show, and optionally a long run of random changes, and writes a report to send.
+
 ## 0.0.4
 
 - **Songs** from their tags for the music channels (`music.py`, mutagen): title, genres, artist, album, track

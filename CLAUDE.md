@@ -50,6 +50,18 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   Quick: overlay, EPG, sidebar, speed dial, episode browser; look from the Paragon skin `ARYEZ/skin.paragon`),
   video engine (Qt Multimedia vs libmpv: decided by a test on the boxes), CEC input, the images.
 
+## The video test (tools/)
+
+- `video_test.sh` (curl | bash on a live stick: apt packages incl. libmpv2 / VA drivers, NFS mounts ro under
+  /mnt/pr7tv, venv with PySide6 + mpv from PyPI, runs video_test.py, ~/pr7tv-video-test.txt) and
+  `video_test.py` (each engine in its own process: tune at 40 % = picture after / start error (Qt: setPosition
+  before play, re-seek measured if it didn't take), 20 s play = fps shown / drops / CPU / longest gap /
+  hw decoding (mpv hwdec-current; Qt from its qt.multimedia.ffmpeg log), next show = empty-screen gap, --soak).
+- python-mpv: player["x"] is an OPTION; properties via player._get_property; events via register_event_callback
+  + as_dict (event_callback names didn't fire); end-file reason "stop" comes with every new loadfile.
+- Tried here (this container: libmpv2 from apt, PySide6 from pip) with --offscreen on generated clips and a
+  truncated file; the real decision needs the owner's report from a box.
+
 ## Same as Paragon TV: the parity tests
 
 - `tests/reference/paragontv`: an unchanged copy of Paragon TV's builder at a known commit (see its README) and
