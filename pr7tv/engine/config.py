@@ -56,16 +56,47 @@ def read_settings_file(path):
     return values
 
 
+def write_settings_file(path, values, sort=False):
+    """Write {id: value} as Paragon TV wrote settings2.xml (" as &quot;), atomically."""
+    names = sorted(values) if sort else list(values)
+    lines = ["<settings>\n"]
+    for name in names:
+        lines.append('    <setting id="%s" value="%s" />\n' % (name, str(values[name]).replace('"', "&quot;")))
+    lines.append("</settings>\n")
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path + ".new", "w", encoding="utf-8") as handle:
+        handle.write("".join(lines))
+    os.replace(path + ".new", path)
+
+
 class PtvConfig:
-    def __init__(self, settings2=None, settings=None):
+    """Paragon TV's two settings files. `folder` is where they're saved (None: in memory only)."""
+
+    def __init__(self, settings2=None, settings=None, folder=None):
         self.settings2 = dict(settings2 or {})
         self.settings = dict(settings or {})
+        self.folder = folder
 
     @classmethod
     def from_folder(cls, folder):
         """The settings in a Paragon TV data folder."""
         return cls(read_settings_file(os.path.join(folder, "settings2.xml")),
-                   read_settings_file(os.path.join(folder, "settings.xml")))
+                   read_settings_file(os.path.join(folder, "settings.xml")), folder)
+
+    def set(self, name, value):
+        """Paragon TV's ADDON_SETTINGS.setSetting: into settings2.xml, saved at once."""
+        self.settings2[name] = str(value)
+        self.save_settings2()
+
+    def set_addon(self, name, value):
+        """Paragon TV's ADDON.setSetting: into settings.xml (Kodi kept it sorted by id)."""
+        self.settings[name] = str(value)
+        if self.folder:
+            write_settings_file(os.path.join(self.folder, "settings.xml"), self.settings, sort=True)
+
+    def save_settings2(self):
+        if self.folder:
+            write_settings_file(os.path.join(self.folder, "settings2.xml"), self.settings2)
 
     def get(self, name):
         if name in self.settings2 and name not in ADDON_ONLY:

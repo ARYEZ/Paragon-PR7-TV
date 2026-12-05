@@ -228,3 +228,69 @@ class ReferencePTV:
             with open(path, "r", encoding="utf-8") as handle:
                 built[number] = (handle.read(), channel.isValid)
         return built
+
+
+class FakeTime:
+    """time.time() frozen at `now` for the add-on's ChannelList (sleep does nothing)."""
+
+    def __init__(self, now):
+        self.now = now
+
+    def time(self):
+        return self.now
+
+    def sleep(self, seconds):
+        pass
+
+
+def setup_list(reference, settings2, settings, items, salt, seed, now, time_started, m3us):
+    """Paragon TV's start-up (ChannelList.setupList) on these files. What it left behind:
+
+    {"channels": [per channel: valid, position, offset, played, paused, mode, name, file],
+     "settings2": settings2.xml afterwards, "settings": the add-on settings afterwards,
+     "m3u": {number: text}}.
+    """
+    profile = reference.profile
+    cache = os.path.join(profile, "cache")
+    for folder in ("", "generated", "stored", "history"):
+        os.makedirs(os.path.join(cache, folder), exist_ok=True)
+    for name in os.listdir(cache):
+        if name.startswith("channel_") and name.endswith(".m3u"):
+            os.remove(os.path.join(cache, name))
+    for folder in ("history", "distribution_stats"):
+        if os.path.isdir(os.path.join(cache, folder)):
+            for name in os.listdir(os.path.join(cache, folder)):
+                os.remove(os.path.join(cache, folder, name))
+    for number, text in m3us.items():
+        with open(os.path.join(cache, "channel_%d.m3u" % number), "w", encoding="utf-8") as handle:
+            handle.write(text)
+    write_settings(os.path.join(profile, "settings2.xml"), settings2)
+    reference.xbmcaddon.SETTINGS.clear()
+    reference.xbmcaddon.SETTINGS.update(settings)
+    reference.Globals.ADDON_SETTINGS.loadSettings()
+    reference.items = items
+    reference.salt = salt
+
+    module = reference.ChannelListModule
+    module.time = FakeTime(now)
+    cl = module.ChannelList()
+    overlay = Overlay()
+    overlay.timeStarted = time_started
+    cl.myOverlay = overlay
+    random.seed(seed)
+    channels = cl.setupList()
+
+    from pr7tv.engine.config import read_settings_file
+    state = []
+    for channel in channels:
+        state.append(dict(valid=channel.isValid, position=channel.playlistPosition,
+                          offset=channel.showTimeOffset, played=channel.totalTimePlayed,
+                          paused=channel.isPaused, mode=channel.mode, name=channel.name,
+                          file=os.path.basename(channel.fileName)))
+    m3u = {}
+    for name in os.listdir(cache):
+        if name.startswith("channel_") and name.endswith(".m3u"):
+            with open(os.path.join(cache, name), encoding="utf-8") as handle:
+                m3u[int(name[8:-4])] = handle.read()
+    return {"channels": state, "settings2": read_settings_file(os.path.join(profile, "settings2.xml")),
+            "settings": dict(reference.xbmcaddon.SETTINGS), "m3u": m3u}

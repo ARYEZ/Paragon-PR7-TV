@@ -30,7 +30,11 @@ class Channel:
         self.isPaused = False
         self.isValid = False
         self.isRandom = False
+        self.isSetup = False
         self.mode = 0
+        self.lastAccessTime = 0
+        self.fileName = ""
+        self.rules = []
 
     def totalDuration(self):
         return self.playlist.totalDuration
@@ -40,6 +44,19 @@ class Channel:
 
     def currentDuration(self):
         item = self.currentItem()
+        return item.duration if item is not None else 0
+
+    def setShowTime(self, seconds):
+        self.showTimeOffset = seconds // 1
+
+    def setAccessTime(self, when):
+        self.lastAccessTime = when // 1
+
+    def setPaused(self, paused):
+        self.isPaused = paused
+
+    def itemDuration(self, index):
+        item = self.playlist.item(index)
         return item.duration if item is not None else 0
 
     def setShowPosition(self, show):
