@@ -1,0 +1,153 @@
+"""PR7-TV builds the same channels Paragon TV does.
+
+Paragon TV's own builder (tests/reference) and PR7-TV's engine build the same
+channel from the same library and settings, from the same random state, and
+must write the same m3u, the same episode history and the same statistics.
+Each scenario then builds the channel again a few times, so the history each
+build leaves (what the next one avoids) is compared too.
+
+The libraries are generated: up to 30 shows of 1-60 episodes across a few
+genres, movies, items with no length (both skip them) or only a runtime, and
+the settings that change a build (MediaLimit, ShowSeEp, smart distribution,
+episode history and watch-based history, Show Cap Editor caps in any case and
+spacing, channels inside and outside 70-99).
+
+Not compared: titles holding " or \\ (Paragon TV cut them short; see
+entries.py) and plots with { } (they broke its reading of Kodi's replies).
+"""
+
+import json
+import os
+import random
+import string
+
+import pytest
+
+from pr7tv.engine.builder import ChannelBuilder
+from pr7tv.engine.config import PtvConfig
+from pr7tv.engine.library import Library, LibraryItem
+from reference_ptv import ReferencePTV, kodi_choice
+
+SCENARIOS = 60
+BUILDS_EACH = 3
+GENRES = ["Comedy", "Drama", "Sci-Fi", "Action & Adventure"]
+WORDS = ["the", "night", "Café", "Ō", "of", "case", "city", "blue", "file", "line,", "one.", "hour"]
+
+
+class ParityLibrary(Library):
+    """A Library that chooses the way the reference's stand-in Kodi chooses."""
+
+    salt = ""
+
+    def select(self, kind, genre, limit=0, rng=None):
+        return kodi_choice(self.items, kind, genre, limit, self.salt)
+
+
+def _words(rng, low, high):
+    return " ".join(rng.choice(WORDS) for _ in range(rng.randint(low, high)))
+
+
+def make_library(rng):
+    items = []
+    for s in range(rng.randint(1, 30)):
+        show = "Show %d %s" % (s, _words(rng, 0, 2))
+        genres = rng.sample(GENRES, rng.randint(1, 2))
+        if rng.random() < 0.2:
+            genres = [g.upper() if rng.random() < 0.5 else g.lower() for g in genres]
+        for e in range(rng.randint(1, 60)):
+            duration = rng.choice([0, rng.randint(600, 3600)])
+            runtime = rng.choice([0, 0, rng.randint(600, 3600)])
+            plot = _words(rng, 0, 30)
+            if rng.random() < 0.1:
+                plot += "\nSecond line.\r\nThird."
+            items.append(LibraryItem(
+                kind="episodes", file="nfs://10.0.0.39/tv/%s/S%02dE%02d.mkv" % (show, e // 20 + 1, e % 20 + 1),
+                label="%s %d" % (_words(rng, 1, 4), e), showtitle=show,
+                season=e // 20 + 1, episode=e % 20 + 1, plot=plot,
+                duration=duration, runtime=runtime, genres=tuple(genres)))
+    for m in range(rng.randint(0, 40)):
+        items.append(LibraryItem(
+            kind="movies", file="nfs://10.0.0.39/movies/Movie %d.mkv" % m,
+            label="Movie %d %s" % (m, _words(rng, 0, 3)), plot=_words(rng, 0, 40),
+            duration=rng.choice([0, rng.randint(4000, 9000)]), runtime=rng.randint(0, 9000),
+            genres=tuple(rng.sample(GENRES, rng.randint(1, 3)))))
+    return items
+
+
+def make_settings(rng, number, items):
+    kind = rng.choice([3, 3, 3, 4])
+    genre = rng.choice(GENRES)
+    if rng.random() < 0.2:
+        genre = genre.lower()
+    settings2 = {"Channel_%d_type" % number: str(kind), "Channel_%d_1" % number: genre}
+    if rng.random() < 0.3:
+        settings2["Channel_%d_smartdist" % number] = rng.choice(["false", "true"])
+    for name in ("EpisodeHistory_Enabled", "WatchBasedHistory", "DistributionStats_Enabled"):
+        if rng.random() < 0.5:
+            settings2[name] = rng.choice(["true", "false"])
+
+    settings = {"MediaLimit": str(rng.randint(0, 7)), "ShowSeEp": rng.choice(["true", "false"])}
+    shows = sorted({i.showtitle for i in items if i.showtitle})
+    if shows and rng.random() < 0.5:
+        caps = []
+        for show in rng.sample(shows, rng.randint(1, min(4, len(shows)))):
+            name = show.upper() if rng.random() < 0.3 else show
+            caps.append(" %s : %d " % (name, rng.randint(-5, 120)))
+        if rng.random() < 0.3:
+            caps.append("broken:%s" % rng.choice(string.ascii_letters))
+        settings["ShowCapOverrides"] = ",".join(caps)
+    return settings2, settings
+
+
+def _without_times(path):
+    if not os.path.exists(path):
+        return None
+    with open(path, "r", encoding="utf-8") as handle:
+        data = json.load(handle)
+    data.pop("timestamp", None)
+    data.pop("last_updated", None)
+    for show in data.get("shows", {}).values():
+        show.pop("current_cycle_start", None)
+    return data
+
+
+@pytest.fixture(scope="module")
+def reference(tmp_path_factory):
+    return ReferencePTV(str(tmp_path_factory.mktemp("ptv-profile")))
+
+
+@pytest.mark.parametrize("scenario", range(SCENARIOS))
+def test_same_channel_as_paragon_tv(reference, tmp_path, scenario):
+    rng = random.Random(scenario)
+    number = rng.choice([1, 2, 5, 70, 85, 99, 100])
+    items = make_library(rng)
+    settings2, settings = make_settings(rng, number, items)
+
+    for name in ("history", "distribution_stats"):
+        folder = os.path.join(reference.profile, "cache", name)
+        if os.path.isdir(folder):
+            for leftover in os.listdir(folder):
+                os.remove(os.path.join(folder, leftover))
+
+    library = ParityLibrary(items)
+    builder = ChannelBuilder(PtvConfig(settings2, settings), library, str(tmp_path))
+    ours_cache = os.path.join(str(tmp_path), "cache")
+    theirs_cache = os.path.join(reference.profile, "cache")
+
+    for build in range(BUILDS_EACH):
+        seed = rng.randint(0, 2 ** 32)
+        salt = "%d-%d" % (scenario, build)
+        library.salt = salt
+
+        theirs = reference.build(number, settings2, settings, items, salt, seed)
+        builder.rng = random.Random(seed)
+        builder.build(number)
+        with open(builder.m3u_path(number), "r", encoding="utf-8") as handle:
+            ours = handle.read()
+
+        assert ours == theirs, "scenario %d, build %d: the channels differ" % (scenario, build)
+        for relative in ("history/channel_%d_history.json" % number,
+                         "distribution_stats/channel_%d_stats.json" % number):
+            assert _without_times(os.path.join(ours_cache, relative)) == \
+                _without_times(os.path.join(theirs_cache, relative)), \
+                "scenario %d, build %d: %s differs" % (scenario, build, relative)
