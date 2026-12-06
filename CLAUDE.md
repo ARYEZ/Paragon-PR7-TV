@@ -62,7 +62,7 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
 - Not yet: the other rules (1 rename, 2 no show, 4 / 11 watched,
   12 play in order, 17 limit duration; none used on the owner's boxes), mixed playlists, append, carrying out the
   scheduler's steps (maintenance's renamers / library scans / rebuild, the push, TV on / off, volume), satellites, web remote, the rest of the screens
-  (the sidebar's Favorites / On Demand / Playback / Paragon Home / Video Info, Kodi's OK dialog; the overlay, guide, sidebar, speed dial and Kodi's select dialog are done), CEC input, the images. Kodi's
+  (the sidebar's Favorites / On Demand / Playback / Paragon Home, Kodi's OK dialog; the overlay, guide, sidebar, speed dial and Kodi's select dialog are done), CEC input, the images. Kodi's
   zip:// items (songs inside zip files, a few in channel 95) don't play in mpv yet: they die and are skipped.
 
 ## The screens (pr7tv/ui)
@@ -144,6 +144,11 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   first channel, live).
 - With no library.json (a new data folder, a try-out) App reads the library from the shares in a background
   thread after turning on (`_scan_if_empty`; not under station.busy, which would block turning off).
+- `ui/videoinfo.py` (no Qt) + `qml/VideoInfo.qml`: VideoInfoWindow / VideoInfo.xml. No text in the window:
+  PTV.NowPlaying.Landscape (ScreenState.show_art of the playing file) and four ptv_flags badges. Resolution
+  live (Kodi 17 VideoDimsToResolutionDescription), the rest read at open (populateVideoInfo's icons and
+  aliases). MpvPlayer.media_info: current-tracks (FFmpeg names = Kodi's, but DTS -> "dca" / "dtshd_ma" /
+  "dtshd_hra" by codec-profile). Arrows / Select / Back close (button 999 + onAction); fades 0.2 s.
 - `ui/select.py` (no Qt) + `qml/SelectDialog.qml`: Kodi's select dialog as skin.paragon draws it (720p
   DialogSelect.xml -> DialogSelect include, list 3; drawn at 1280x720 scaled 1.5). CGUIListContainer's
   MoveUp / MoveDown with wrap (3 rows a page, (185 - 51) / 51 + 1; a 4th peeks out, clipped), scroll 0.25 s.

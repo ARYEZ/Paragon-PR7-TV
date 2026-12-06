@@ -110,3 +110,16 @@ def test_paused_and_music():
     music = state.view(clock())["music"]
     assert music["title"] == "This Calling" and music["artist"] == "All That Remains"
     assert music["time_left"] == "3:08" == time_left_text(188)
+
+
+def test_music_fanart_is_the_artists_first(tmp_path):
+    """updateNowPlayingArt: the artist's folder (above the album's) first, then the album's; .jpg or .png."""
+    from pr7tv.ui.state import ScreenState
+    album = tmp_path / "AUDIO" / "Artist" / "Album"
+    album.mkdir(parents=True)
+    (album / "fanart.jpg").write_bytes(b"")
+    state = ScreenState.__new__(ScreenState)
+    state.local_path = lambda recorded: str(album / "song.mp3")
+    assert state.music_fanart("x") == str(album / "fanart.jpg")
+    (album.parent / "fanart.png").write_bytes(b"")
+    assert state.music_fanart("x") == str(album.parent / "fanart.png")

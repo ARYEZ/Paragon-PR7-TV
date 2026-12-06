@@ -203,12 +203,14 @@ class ScreenState:
         return view
 
     def music_fanart(self, recorded):
-        """The artist's fanart.jpg (the album's folder or the artist's), or "" for the default."""
+        """Overlay.updateNowPlayingArt's PTV.NowPlaying.MusicFanart: fanart.jpg / .png in the folder above the
+        song's (the artist's), then in the song's own (the album's); "" for the default."""
         local = self.local_path(recorded)
         if local:
             folder = os.path.dirname(local)
-            for candidate in (folder, os.path.dirname(folder)):
-                path = os.path.join(candidate, "fanart.jpg")
-                if os.path.exists(path):
-                    return path
+            for candidate in (os.path.dirname(folder), folder):
+                for name in ("fanart.jpg", "fanart.png"):
+                    path = os.path.join(candidate, name)
+                    if os.path.exists(path):
+                        return path
         return ""

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.19
+
+- **Video Info** (the sidebar's last row): Paragon TV's window over the picture, with what's playing's
+  landscape picture and its badges: resolution (Blu-ray for 1080...), audio codec, audio channels (5.1...),
+  video codec, picked as Paragon TV picked them. An arrow, Enter or Back closes it.
+- The music screen's background is looked for as Paragon TV does: the artist's folder (above the album's)
+  first, then the album's, fanart.jpg or fanart.png. It took the album's first and only .jpg.
+
 ## 0.0.18
 
 - **Special Programming.** Picking an episode in a show's episode list plays it in place of the channel

@@ -190,6 +190,18 @@ class MpvPlayer(Player):
     def set_volume(self, volume):
         self.mpv.volume = max(0, min(100, int(volume)))
 
+    def media_info(self):
+        """What Video Info shows: {"width", "height", "video_codec", "audio_codec", "audio_channels"} of the
+        file playing (FFmpeg's codec names; DTS as Kodi 17 named it)."""
+        from .videoinfo import kodi_audio_codec
+        video = self._property("current-tracks/video") or {}
+        audio = self._property("current-tracks/audio") or {}
+        params = self._property("video-params") or {}
+        return {"width": params.get("w") or video.get("demux-w"), "height": params.get("h") or video.get("demux-h"),
+                "video_codec": video.get("codec") or "",
+                "audio_codec": kodi_audio_codec(audio.get("codec") or "", audio.get("codec-profile") or ""),
+                "audio_channels": audio.get("demux-channel-count") or (self._property("audio-params") or {}).get("channel-count")}
+
     def set_mute(self, muted):
         """The sidebar's Silence (Kodi's Mute): stays across files."""
         self.mpv.mute = bool(muted)

@@ -6,7 +6,7 @@
 Each state is drawn by the real ScreenState and QML over a still standing in
 for the video: the info bar, coming up next, paused, the music screen, the
 plain picture with the channel bug, the guide, a "Tune in at" notification, the sidebar, the speed dial and
-Kodi's select dialog (assigning a channel), a show's seasons and episodes. --logos: a folder of channel logos named
+Kodi's select dialog (assigning a channel), a show's seasons and episodes, Video Info. --logos: a folder of channel logos named
 as Paragon TV names them ("Animation Elite TV.png").
 """
 
@@ -32,6 +32,7 @@ from pr7tv.ui.guide import Guide, tune_in_note  # noqa: E402
 from pr7tv.engine.library import EPISODES as LIBRARY_EPISODES, LibraryItem  # noqa: E402
 from pr7tv.ui.episodes import EpisodeBrowser  # noqa: E402
 from pr7tv.ui.select import Select  # noqa: E402
+from pr7tv.ui.videoinfo import VideoInfo  # noqa: E402
 from pr7tv.ui.sidebar import Sidebar  # noqa: E402
 from pr7tv.ui.speeddial import SpeedDial  # noqa: E402
 from pr7tv.ui.fonts import load_font, metrics  # noqa: E402
@@ -101,6 +102,8 @@ def main():
     note = [None]
     select = [None]
     browser = [None]
+    info = VideoInfo(os.path.join(MEDIA, "ptv_flags"))
+    media = {"width": 1920, "height": 1080, "video_codec": "h264", "audio_codec": "eac3", "audio_channels": 6}
     sidebar = Sidebar()
     # speed dial: channel slots 1 and 3 set (their pictures: the logos, when --logos has them)
     config.set_addon("SpeedDialChannel1", "5")
@@ -117,6 +120,7 @@ def main():
         root.setProperty("speedDial", dial.view() if dial.open else {"open": False})
         root.setProperty("select", select[0].view() if select[0] else {"open": False})
         root.setProperty("episodes", browser[0].view() if browser[0] else {"open": False})
+        root.setProperty("videoInfo", info.view(media) if info.open else {"open": False})
         for _ in range(5):
             app.processEvents()
             time.sleep(0.05)
@@ -197,6 +201,10 @@ def main():
     browser[0].select()
     browser[0].down()
     shot("12-episodes")
+    browser[0] = None
+    dial.close()
+    info.show(media, args.picture)
+    shot("13-video-info")
 
 
 if __name__ == "__main__":

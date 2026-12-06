@@ -23,7 +23,7 @@ def test_screenshots_render(tmp_path):
     # the info bar's background is drawn over the picture at the top
     top = info.pixelColor(300, 120)
     assert top.red() < 40 and top.green() < 40 and top.blue() < 40
-    for name in ("2-picture-with-channel-bug", "3-coming-up-next", "4-paused", "5-music-channel", "6-guide", "7-tune-in-later", "8-sidebar", "9-speed-dial", "10-select", "11-seasons", "12-episodes"):
+    for name in ("2-picture-with-channel-bug", "3-coming-up-next", "4-paused", "5-music-channel", "6-guide", "7-tune-in-later", "8-sidebar", "9-speed-dial", "10-select", "11-seasons", "12-episodes", "13-video-info"):
         assert os.path.getsize(str(tmp_path / (name + ".png"))) > 10000
 
 
@@ -174,6 +174,14 @@ for key in (Qt.Key.Key_S, Qt.Key.Key_Up, Qt.Key.Key_Up, Qt.Key.Key_Return):
 clock[0] += 0.3
 app.redraw()
 assert app.view.rootObject().property("blackout") and app.view.rootObject().property("note")["message"] == "Blackout Activated"
+# Video Info (the last row, Up from the first): opens, and any arrow closes it
+for key in (Qt.Key.Key_S, Qt.Key.Key_Up, Qt.Key.Key_Return):
+    assert app.key(key, "")
+clock[0] += 0.3
+app.redraw()
+assert app.video_info.open and app.view.rootObject().property("videoInfo")["open"]
+assert app.key(Qt.Key.Key_5, "5") and app.video_info.open        # other keys do nothing
+assert app.key(Qt.Key.Key_Left, "") and not app.video_info.open
 clock[0] += 3
 app.redraw()
 assert app.key(Qt.Key.Key_P, "") and app.player.is_paused()

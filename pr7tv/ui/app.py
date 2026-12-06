@@ -28,6 +28,7 @@ from .sidebar import SLIDE_SECONDS, Sidebar
 from .select import CLOSE_SECONDS, Select
 from .speeddial import SpeedDial, find_show_art, load_overlay
 from .state import COMING_UP_CHECK, ScreenState
+from .videoinfo import VideoInfo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MEDIA = os.path.join(HERE, "media") + os.sep
@@ -38,7 +39,6 @@ BACK_KEYS = (Qt.Key.Key_Escape, Qt.Key.Key_Backspace)
 SELECT_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
 NOT_YET = {
     "favorites": "Favorites", "browse": "On Demand", "settings": "Playback", "homespeeddial": "Paragon Home",
-    "codecinfo": "Video Info",
 }
 
 
@@ -53,6 +53,9 @@ class StandInPlayer(Player):
         self.paused_at = None
         self.muted = False
         self.length_of = lambda path: 0
+
+    def media_info(self):
+        return {}                 # no picture, nothing to report
 
     def set_mute(self, muted):
         self.muted = bool(muted)
@@ -128,6 +131,7 @@ class App:
         self.after_dialog = None      # (when, row): the dialog's answer, once it has faded out
         self.episodes = None          # a show's seasons and episodes (EpisodeBrowser) while they're up
         self.back_to_live_at = None   # when to tune back after Special Programming (1 s after its note)
+        self.video_info = VideoInfo(os.path.join(MEDIA, "ptv_flags"))
         self.muted = False
         self.blackout = False
         self.note = None
@@ -280,6 +284,7 @@ class App:
                 self.sidebar.close()
             if self.speed_dial:
                 self.speed_dial.close()
+            self.video_info.close()
             self.after_sidebar = self.dialog = self.flow = self.after_dialog = self.episodes = None
         root.setProperty("guide", guide.view() if guide and guide.open else {"open": False})
         sidebar = self.sidebar.view(self.clock(), self.time_left()) if self.sidebar else {"open": False}
@@ -288,6 +293,7 @@ class App:
                          else {"open": False})
         root.setProperty("select", self.dialog.view() if self.dialog else {"open": False})
         root.setProperty("episodes", self.episodes.view() if self.episodes and self.episodes.open else {"open": False})
+        root.setProperty("videoInfo", self.video_info.view(self.player.media_info() if self.video_info.open else {}))
         root.setProperty("blackout", self.blackout)
         if self.note and self.clock() >= self.note_until:
             self.note = None
@@ -378,11 +384,29 @@ class App:
             if hasattr(self.player, "set_mute"):
                 self.player.set_mute(self.muted)
             self.notify("Muted" if self.muted else "Unmuted")
+        elif action == "codecinfo":
+            self.video_info.show(self.player.media_info(), self.now_playing_art())
         elif action == "blackout":
             self.blackout = not self.blackout
             self.notify("Blackout Activated" if self.blackout else "Blackout Deactivated")
         else:
             self.not_yet(action)
+
+    def now_playing_art(self):
+        """PTV.NowPlaying.Landscape: the playing show's folder art (Special Programming's episode, or the
+        channel's item)."""
+        tv = self.station.tv
+        path = tv.on_demand
+        if path is None:
+            item = tv.channels[tv.current - 1].playlist.item(tv.playing_index) if tv.current else None
+            path = item.filename if item else ""
+        return self.state.show_art(path) if path else ""
+
+    def video_info_key(self, key):
+        """Video Info: an arrow, Select or Back closes it; other keys do nothing."""
+        if key in (Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_Left, Qt.Key.Key_Right) + SELECT_KEYS + BACK_KEYS:
+            self.video_info.close()
+        return True
 
     def speed_dial_key(self, key):
         """A key while the speed dial is up."""
@@ -514,6 +538,8 @@ class App:
             return False
         if self.dialog:
             return self.select_key(key)
+        if self.video_info.open:
+            return self.video_info_key(key)
         if self.episodes:
             return self.episodes_key(key)
         if self.guide and self.guide.open:
