@@ -159,8 +159,12 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
 - The day plan in the app: App.schedule_tick (10 s) runs the scheduler's due steps; maintenance in a thread
   (Station.maintenance(tasks, notify)), the scheduler holding later phases until App calls
   maintenance_done; toasts = ptv_preset_timer's notify texts (station.step_note), queued as Kodi's
-  CGUIDialogKaiToast. **The owner uses the NFO renamers** (next: port with parity tests against
-  nfo_renamer_*.py; they change files on the server) and not the organizer / config reloader.
+  CGUIDialogKaiToast. **The owner uses the NFO renamers** (master only, in its maintenance), not the organizer / config
+  reloader. `engine/renamers/`: Paragon TV's three scripts **unchanged** (sha256 pinned in
+  tests/test_renamers.py), run in their IN_KODI mode (the movies one imports xbmcvfs unconditionally) with
+  stand-in xbmc / xbmcvfs modules over the local mount (renamers/kodi.py; put in sys.modules only while
+  importing), recursive, before the library scan; their stdout goes to the log. Station.local_path maps
+  NFO*Path (nfs://...) to the mount. They ran on Python 2 in Kodi, here Python 3.
 - `ui/filebrowser.py` (no Qt) + `qml/FileBrowser.qml`: On Demand = Dialog().browse(1, ..., "video", mask) ->
   CGUIDialogFileBrowser (skin FileBrowser.xml): sources = the video mounts (named by share), "..", folders
   then masked files by natural label, hidden left out; Backspace = Kodi's Back (up, closes at the root),

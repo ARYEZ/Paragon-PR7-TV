@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.0.26
+
+- **The NFO renamers in the morning maintenance** (the master's presets, as in Paragon TV): Paragon TV's own
+  nfo_renamer_bumpers / _movies / _television, unchanged (a test pins them to the owner's Paragon TV
+  2.5.55), run the way Kodi ran them, on the master's mount of the share their setting names
+  (NFOBumpersPath / NFOMoviesPath / NFOTelevisionPath), before the library is read. The same toasts:
+  "Renaming TV Show files...", then "NFO Renamer: TV Shows complete" (or "failed"), and "TV Shows Renamed" in
+  "Maintenance completed". The master's mounts must be writable; a try-out's are read-only, so nothing on
+  the server changes from a PC.
+- Kodi ran them on Python 2; here they run on Python 3. They read and write the same names for ordinary
+  (UTF-8) file names; worth a look at the first real morning's log on the master.
+
 ## 0.0.25
 
 - **The day plan, as Paragon TV's preset timer shows it**: each phase's toast ("Phase 2: Maintenance - Alpha",

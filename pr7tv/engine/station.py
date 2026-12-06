@@ -29,6 +29,7 @@ import time as _time
 from .builder import ChannelBuilder
 from .config import PtvConfig
 from .library import Library, LibraryItem
+from . import renamers
 from .lineup import Lineup
 from .music import scan_music
 from .nfo import Mount, scan
@@ -37,7 +38,7 @@ from .tv import Television
 
 log = logging.getLogger("pr7tv.station")
 
-NOT_PORTED_TASKS = ("NFOBumpers", "NFOMovies", "NFOTelevision", "OrganizeChannels", "ReloadConfig")
+NOT_PORTED_TASKS = ("OrganizeChannels", "ReloadConfig")
 
 
 # library.json's layout: 2 = episodes' show titles from tvshow.nfo and their aired dates (0.0.16). An older
@@ -203,7 +204,19 @@ class Station:
         elif step.kind == "startup":
             self.startup(step)
 
-    def maintenance(self, tasks, notify=lambda message: None):
+    def local_path(self, recorded):
+        """A Kodi address (nfs://...) as the folder or file on this machine's mounts, or None."""
+        wanted = recorded.rstrip("/")
+        for mounts in self.sources.values():
+            for mount in mounts:
+                prefix = mount.recorded.rstrip("/")
+                if wanted == prefix:
+                    return mount.local
+                if wanted.startswith(prefix + "/"):
+                    return os.path.join(mount.local, *wanted[len(prefix) + 1:].split("/"))
+        return None
+
+    def maintenance(self, tasks, notify=lambda message, heading="PTV Scheduler", seconds=5.0: None):
         """ptv_preset_timer's execute_phase1_maintenance: its tasks in its order, with its notifications
         (notify(message): Paragon TV's "PTV Scheduler" toasts). Kodi's Update Library is the scan of that
         kind's shares (which also drops what's gone: Kodi's Clean Library, which only ran after an update)."""
@@ -212,7 +225,12 @@ class Station:
                               ("NFOTelevision", "Renaming TV Show files...")):
             if task in tasks:
                 notify(message)
-                log.warning("maintenance: %s not ported yet", task)
+                toast = renamers.run(task, self.config, self.local_path)
+                if toast:
+                    notify(toast, heading="NFO Renamer", seconds=3.0)   # the script's --silent toast
+                    # Paragon TV counted it once the script had run, whatever it reported
+                    completed.append({"NFOBumpers": "Bumpers Renamed", "NFOMovies": "Movies Renamed",
+                                      "NFOTelevision": "TV Shows Renamed"}[task])
         for kind, update, clean in (("video", "VideoLibrary", "CleanVideo"), ("music", "MusicLibrary", "CleanMusic")):
             if update in tasks:
                 notify("Updating %s library..." % kind)

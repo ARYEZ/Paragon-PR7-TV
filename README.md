@@ -28,7 +28,7 @@ A box moves between the two without rebuilding anything, and master / satellite 
 | Scheduler | The presets (Alpha to Zeta) and their ten phases, at Paragon TV's times |
 | Start-up | Channels loaded or rebuilt and placed in time, as Paragon TV's start-up |
 | Television | Live channels, up / down, typed numbers, speed dial, next item, dead items, times saved |
-| Station | All of it together, carrying out the day plan's steps |
+| Station | All of it together, carrying out the day plan's steps: shutdowns and startups, maintenance (NFO renamers, library, rebuild) with Paragon TV's notifications |
 | TV overlay | Channel number, info bar, channel bug, coming up next, paused, the music screen |
 | Video | mpv (chosen by the video test), drawn under the overlay and guide; channel changes, the next show, pause |
 | Guide (EPG) | Five channels by an hour and a half, moving about, the selected show's info and art, Select to tune or "Tune in at ..." |

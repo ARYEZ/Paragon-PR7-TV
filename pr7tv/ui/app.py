@@ -419,7 +419,8 @@ class App:
 
                 def work(tasks=step.tasks):
                     try:
-                        self.station.maintenance(tasks, notify=lambda m: notes.append((self._toast(m), 5.0)))
+                        self.station.maintenance(tasks, notify=lambda m, heading="PTV Scheduler", seconds=5.0:
+                                                 notes.append((self._toast(m, heading), seconds)))
                     except Exception:                    # noqa: BLE001 - a failed run still ends maintenance
                         logging.getLogger("pr7tv").exception("maintenance failed")
                     self.maintenance_done = True

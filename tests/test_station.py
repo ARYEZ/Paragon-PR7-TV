@@ -180,3 +180,17 @@ def test_reading_one_kind_keeps_the_other(tmp_path):
     station.sources["music"] = [type(station.sources["video"][0])(str(tmp_path / "audio"), "nfs://10.0.0.39/mnt/user/AUDIO")]
     station.library.items.append(song)
     assert station.scan(("video",)) == 7 and song in station.library.items
+
+
+def test_maintenance_runs_the_renamers_first(tmp_path):
+    station, player, clock, data = _station(tmp_path)
+    station.config.set_addon("NFOTelevisionPath", "nfs://10.0.0.39/mnt/user/TELEVISION/")
+    said = []
+    station.maintenance(("NFOTelevision", "VideoLibrary", "CleanVideo", "ForceReset"),
+                        notify=lambda message, heading="PTV Scheduler", seconds=5.0: said.append((heading, message)))
+    assert said == [("PTV Scheduler", "Renaming TV Show files..."), ("NFO Renamer", "TV Shows complete"),
+                    ("PTV Scheduler", "Updating video library..."), ("PTV Scheduler", "Cleaning video library..."),
+                    ("PTV Scheduler", "Channel reset scheduled for next startup"),
+                    ("PTV Scheduler", "Maintenance completed: TV Shows Renamed, Video Library Updated, Video Library Cleaned...")]
+    assert len(station.library.items) == 6 and station.config.get("ForceChannelReset") == "true"
+    assert station.local_path("nfs://10.0.0.39/mnt/user/TELEVISION/") == str(tmp_path / "media")
