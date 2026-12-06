@@ -38,20 +38,50 @@ def re_hex(value):
     return len(value) == 8 and all(c in "0123456789abcdef" for c in value)
 
 
+def _key(control):
+    size = int(control["font"].split("_")[-1])
+    return (round(control["x"]), round(control["y"]), round(control["width"]), round(control["height"]), size,
+            control["align"], control["aligny"], _colour(control["textcolor"], "#ffffffff"),
+            _colour(control["shadowcolor"], "#00000000"))
+
+
+def _focused_row_labels(path, lists):
+    """The labels of a list's focusedlayout, placed on its first row (the sidebar's menu)."""
+    import xml.etree.ElementTree as ET
+    from kodi_layout import controls
+    found = []
+    for listing in lists:
+        node = [c for c in ET.parse(path).iter("control") if c.get("id") == listing["id"]][0]
+        layout = node.find("focusedlayout")
+        group = ET.Element("window")
+        inner = ET.SubElement(ET.SubElement(group, "controls"), "control", type="group")
+        ET.SubElement(inner, "posx").text = str(listing["x"])
+        ET.SubElement(inner, "posy").text = str(listing["y"])
+        ET.SubElement(inner, "width").text = str(listing["width"])
+        ET.SubElement(inner, "height").text = layout.get("height")
+        inner.extend(list(layout))
+        tmp = path + ".row.xml"
+        ET.ElementTree(group).write(tmp)
+        try:
+            found += [c for c in controls(tmp) if c["type"] == "label"]
+        finally:
+            os.remove(tmp)
+    return found
+
+
 def xml_labels():
     from kodi_layout import controls
     found = []
-    for name in ("script.paragontv.TVOverlay.xml", "script.paragontv.EPG.xml"):
-        for control in controls(os.path.join(WINDOWS, name)):
+    for name in ("script.paragontv.TVOverlay.xml", "script.paragontv.EPG.xml", "script.paragontv.Sidebar.xml"):
+        path = os.path.join(WINDOWS, name)
+        every = controls(path)
+        every += _focused_row_labels(path, [c for c in every if c["type"] == "list"])
+        for control in every:
             if control["type"] not in ("label", "textbox") or not control["font"]:
                 continue
             if not re.fullmatch(r"(?i)fontsize_\d+", control["font"]):
                 continue                  # other fonts (ParagonTv12: the guide's hidden date label)
-            size = int(control["font"].split("_")[-1])
-            found.append((round(control["x"]), round(control["y"]), round(control["width"]),
-                          round(control["height"]), size, control["align"], control["aligny"],
-                          _colour(control["textcolor"], "#ffffffff"),
-                          _colour(control["shadowcolor"], "#00000000")))
+            found.append(_key(control))
     return found
 
 
@@ -74,7 +104,10 @@ root.setWidth(1920); root.setHeight(1080)             # scale 1: the overlay's c
 root.setProperty("guide", {"open": True, "rows": [{"number": n, "name": "x", "logo": "", "logo_set": False,
                                                    "y": 277, "cells": []} for n in range(5)],
                            "times": ["", "", ""], "info": {"title": "", "line2": "", "plot": "", "art": ""}})
-app.processEvents()
+root.setProperty("sidebar", {"open": True, "selected": 0, "label": "x", "clock": "", "time_left": ""})
+import time
+for _ in range(20):                                   # the sidebar slides in
+    app.processEvents(); time.sleep(0.03)
 H = {1: "left", 2: "right", 4: "center"}
 out = []
 def items(item):                     # the visual tree: what repeaters make isn't in the QObject one

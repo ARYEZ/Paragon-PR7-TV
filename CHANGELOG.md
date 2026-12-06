@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.0.14
+
+- **The sidebar.** C, M, S or the Menu key (or Left while the info is up) slides in Paragon TV's sidebar:
+  the time at the top, the time left of what's playing at the bottom, the menu with the focused row lit.
+  Up / Down go round, Enter picks, Back or Right closes; what you picked happens once it has slid out.
+  Working: **EPG Guide**, **Speed Dial**, **Silence** (mute, "Muted" / "Unmuted") and **Blackout** (a black
+  screen over the picture, "Blackout Activated" / "Deactivated"). Favorites, On Demand, Playback, Paragon Home
+  and Video Info say they aren't in PR7-TV yet.
+- **The speed dial.** Three show slots and four channel slots with their pictures (a channel's landscape
+  logo, a show's landscape / fanart / banner) and Paragon TV's frames on the focused slot; arrows move as in
+  Paragon TV, Enter on a channel slot jumps there (Direct Jump). It opens on the slot it was closed on, as
+  Kodi does. Assignments come from the box's speeddial.json and settings. Not yet: a show slot's episode
+  list, assigning a slot and the slot menu (they need Kodi's select dialog, next).
+- G no longer opens the guide: the sidebar does, as in Paragon TV.
+
 ## 0.0.13
 
 - **Crisp text.** On a graphics card Qt Quick draws text from "distance fields" by default, which rounded

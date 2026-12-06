@@ -5,7 +5,7 @@
 
 Each state is drawn by the real ScreenState and QML over a still standing in
 for the video: the info bar, coming up next, paused, the music screen, the
-plain picture with the channel bug, the guide and a "Tune in at" notification. --logos: a folder of channel logos named
+plain picture with the channel bug, the guide, a "Tune in at" notification, the sidebar and the speed dial. --logos: a folder of channel logos named
 as Paragon TV names them ("Animation Elite TV.png").
 """
 
@@ -28,6 +28,8 @@ from pr7tv.engine.playlist import Playlist, PlaylistItem  # noqa: E402
 from pr7tv.engine.tv import Television  # noqa: E402
 from pr7tv.ui.app import MEDIA, StandInPlayer  # noqa: E402
 from pr7tv.ui.guide import Guide, tune_in_note  # noqa: E402
+from pr7tv.ui.sidebar import Sidebar  # noqa: E402
+from pr7tv.ui.speeddial import SpeedDial  # noqa: E402
 from pr7tv.ui.fonts import load_font, metrics  # noqa: E402
 from pr7tv.ui.state import ScreenState  # noqa: E402
 
@@ -93,12 +95,20 @@ def main():
     guide = Guide(tv, config, args.logos, clock=lambda: clock[0], local_path=lambda path: None,
                   default_logo=os.path.join(MEDIA, "Default.png"))
     note = [None]
+    sidebar = Sidebar()
+    # speed dial: channel slots 1 and 3 set (their pictures: the logos, when --logos has them)
+    config.set_addon("SpeedDialChannel1", "5")
+    config.set_addon("SpeedDialChannel3", "3")
+    import tempfile
+    dial = SpeedDial(tv, config, tempfile.mkdtemp(), args.logos)
 
     def shot(name, picture=True):
         root.setProperty("picture", QUrl.fromLocalFile(args.picture).toString() if picture else "")
         root.setProperty("view", state.view(clock[0]))
         root.setProperty("guide", guide.view() if guide.open else {"open": False})
         root.setProperty("note", note[0])
+        root.setProperty("sidebar", sidebar.view(clock[0], 1309 - (player.position() or 0)))
+        root.setProperty("speedDial", dial.view() if dial.open else {"open": False})
         for _ in range(5):
             app.processEvents()
             time.sleep(0.05)
@@ -137,6 +147,19 @@ def main():
     note[0] = tune_in_note(result) if result and result[0] == "later" else None
     state.hide_info()
     shot("7-tune-in-later")
+    note[0] = None
+    guide.close()
+    sidebar.show()
+    sidebar.down()
+    shot("8-sidebar")
+    sidebar.close()
+    root.setProperty("sidebar", sidebar.view(clock[0]))
+    for _ in range(20):               # let it slide out
+        app.processEvents()
+        time.sleep(0.05)
+    dial.show()
+    dial.move("right")
+    shot("9-speed-dial")
 
 
 if __name__ == "__main__":

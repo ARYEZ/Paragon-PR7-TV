@@ -23,7 +23,7 @@ def test_screenshots_render(tmp_path):
     # the info bar's background is drawn over the picture at the top
     top = info.pixelColor(300, 120)
     assert top.red() < 40 and top.green() < 40 and top.blue() < 40
-    for name in ("2-picture-with-channel-bug", "3-coming-up-next", "4-paused", "5-music-channel", "6-guide", "7-tune-in-later"):
+    for name in ("2-picture-with-channel-bug", "3-coming-up-next", "4-paused", "5-music-channel", "6-guide", "7-tune-in-later", "8-sidebar", "9-speed-dial"):
         assert os.path.getsize(str(tmp_path / (name + ".png"))) > 10000
 
 
@@ -47,7 +47,7 @@ for n in range(1, 5):
 data = os.path.join(tmp, "data"); os.makedirs(data)
 write_settings_file(os.path.join(data, "settings2.xml"), {"Channel_1_type": "3", "Channel_1_1": "Comedy",
                                                           "Channel_2_type": "3", "Channel_2_1": "Drama"})
-write_settings_file(os.path.join(data, "settings.xml"), {"InfoOnChange": "true"}, sort=True)
+write_settings_file(os.path.join(data, "settings.xml"), {"InfoOnChange": "true", "SpeedDialChannel2": "1"}, sort=True)
 json.dump({"video": [{"local": media, "recorded": "nfs://10.0.0.39/mnt/user/TELEVISION"}]},
           open(os.path.join(data, "pr7tv.json"), "w"))
 clock = [1_800_000_000.0]
@@ -59,11 +59,22 @@ app.redraw()
 view = app.view.rootObject().property("view")
 assert view["on"] and view["info"] and view["channel"] in (1, 2), view
 start = app.station.tv.current
+
+def open_guide():                                  # the sidebar's first row, once it has slid out
+    assert app.key(Qt.Key.Key_C, "") and app.sidebar.open
+    app.redraw()
+    sidebar = app.view.rootObject().property("sidebar")
+    assert sidebar["open"] and sidebar["label"] == "EPG Guide" and sidebar["clock"], sidebar
+    assert sidebar["time_left"].count(":") == 2, sidebar
+    assert app.key(Qt.Key.Key_Return, "") and not app.sidebar.open and not app.guide.open
+    clock[0] += 0.3
+    app.redraw()
+    return app.guide.open
 clock[0] += 3
 assert app.key(Qt.Key.Key_Up, "")
 assert app.station.tv.current != start
 clock[0] += 3
-assert app.key(Qt.Key.Key_G, "") and app.guide.open          # the guide (the sidebar will open it)
+assert open_guide()
 app.redraw()
 guide = app.view.rootObject().property("guide")
 assert guide["open"] and len(guide["rows"]) == 5 and guide["rows"][2]["number"] == app.station.tv.current, guide
@@ -71,10 +82,36 @@ assert app.key(Qt.Key.Key_Right, "") and app.key(Qt.Key.Key_Return, "") and not 
 app.redraw()
 note = app.view.rootObject().property("note")
 assert note and note["message"].startswith("Tune in at "), note    # the next show isn't on yet
-assert app.key(Qt.Key.Key_G, "") and app.key(Qt.Key.Key_Escape, "") and not app.guide.open and app.station.on
+assert open_guide() and app.key(Qt.Key.Key_Escape, "") and not app.guide.open and app.station.on
 clock[0] += 8
 app.redraw()
 assert app.view.rootObject().property("note") is None
+# the sidebar: Down to Speed Dial; channel slot 2 holds channel 1
+for key in (Qt.Key.Key_M, Qt.Key.Key_Down, Qt.Key.Key_Return):
+    assert app.key(key, "")
+clock[0] += 0.3
+app.redraw()
+assert app.speed_dial.open
+dial = app.view.rootObject().property("speedDial")
+assert dial["open"] and dial["focus"] == 0 and dial["channels"] == ["", "", "", ""], dial
+for key in (Qt.Key.Key_Right, Qt.Key.Key_Down, Qt.Key.Key_Return):
+    assert app.key(key, "")
+assert not app.speed_dial.open and app.station.tv.current == 1
+# Silence and Blackout (rows 7 and 8, going up from the first round the end)
+clock[0] += 3
+for key in (Qt.Key.Key_S, Qt.Key.Key_Up, Qt.Key.Key_Up, Qt.Key.Key_Up, Qt.Key.Key_Return):
+    assert app.key(key, "")
+assert app.key(Qt.Key.Key_Up, "") and app.after_sidebar   # sliding out: keys are swallowed
+clock[0] += 0.3
+app.redraw()
+assert app.player.muted and app.view.rootObject().property("note")["message"] == "Muted"
+for key in (Qt.Key.Key_S, Qt.Key.Key_Up, Qt.Key.Key_Up, Qt.Key.Key_Return):
+    assert app.key(key, "")
+clock[0] += 0.3
+app.redraw()
+assert app.view.rootObject().property("blackout") and app.view.rootObject().property("note")["message"] == "Blackout Activated"
+clock[0] += 3
+app.redraw()
 assert app.key(Qt.Key.Key_P, "") and app.player.is_paused()
 app.redraw()
 assert app.view.rootObject().property("view")["paused"]

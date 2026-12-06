@@ -62,7 +62,8 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
 - Not yet: the other rules (1 rename, 2 no show, 4 / 11 watched,
   12 play in order, 17 limit duration; none used on the owner's boxes), mixed playlists, append, carrying out the
   scheduler's steps (maintenance's renamers / library scans / rebuild, the push, TV on / off, volume), satellites, web remote, the rest of the screens
-  (sidebar, speed dial, episode browser; the overlay and guide are done), CEC input, the images. Kodi's
+  (the sidebar's Favorites / On Demand / Playback / Paragon Home / Video Info, the episode browser, Kodi's select
+  dialog for assigning speed dial slots and their menus; the overlay, guide, sidebar and speed dial are done), CEC input, the images. Kodi's
   zip:// items (songs inside zip files, a few in channel 95) don't play in mpv yet: they die and are skipped.
 
 ## The screens (pr7tv/ui)
@@ -106,8 +107,23 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   (the _c.png or the missing Default.png), and the XML shows the channel name only when the image has no file
   name: a channel without a logo shows neither (as on the boxes). Select: ignored within 2 s of the last
   (lastActionTime, set when the window was made); "tune" = Overlay's showEPG -> setChannel(newChannel), even for
-  the same channel. Opened with G until the sidebar exists. Tests: tests/test_guide.py against
+  the same channel. Opened from the sidebar. Tests: tests/test_guide.py against
   tests/reference_epg.py (EPGWindow with stand-in window / buttons / player; its slow-info timer runs at once).
+- `ui/sidebar.py` (no Qt): SidebarWindow. The menu's words are drawn in SIDEBAR BG.png; only the focused row
+  is drawn (ptvButtonFocus + black FontSize_38; the other rows' and 6002-6004's labels have an empty <font/>).
+  Up / Down wrap (no <onup> / <ondown>: CGUIBaseContainer::OnUp wraps), Select picks, Back / Right close; first
+  row on every open (populateMenu). Slides 0.3 s; the chosen action runs once it has slid out (doModal returns
+  after WindowClose): App.after_sidebar, keys swallowed meanwhile. Opened by C / M / S / Menu (Paragon TV:
+  actions 117 context menu, 109, 83 / 115) and Left while the info is up. Silence = Kodi's Mute (mpv mute),
+  Blackout = black over the overlay (dialogs and notifications above it), each with Paragon TV's 2 s
+  notification. System.Time as a 12-hour region (assumed the boxes'), TimeRemaining(hh:mm:ss).
+- `ui/speeddial.py` (no Qt): SpeedDialWindow. Assignments: speeddial.json, the settings when it's missing or
+  empty, then the settings win where set (the window's own read). Pictures: logos "<name>_landscape.png" /
+  "genre_<lower>_landscape.png" / "<name>.png"; shows: the show folder's landscape / fanart / banner (Kodi's
+  local art; the library route of findShowLandscape). Buttons navigate by their XML <onup> etc. (no wrap);
+  Kodi refocuses the button the window closed on (CGUIWindow::Save/RestoreControlStates, defaultcontrol
+  not "always", the window object kept by Overlay). Direct jump to a channel works; the rest (episode list,
+  assigning, menus) shows a "isn't in PR7-TV yet" note for now.
 - `ui/app.py`: App = Station + QQuickView + keys; `video=True` (python -m pr7tv, unless --no-video or mpv
   can't load) plays with mpv, else StandInPlayer (keeps time, no picture; the tests and screenshots use it).
 - `ui/video.py`: **mpv, the owner's choice from the video test** (PR7-OS PC, GTX 1070: picture after a change

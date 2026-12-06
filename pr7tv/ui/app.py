@@ -1,4 +1,4 @@
-"""PR7-TV's window: the station, the overlay and guide, the remote's keys. Qt starts here.
+"""PR7-TV's window: the station, the overlay, sidebar, speed dial and guide, the remote's keys. Qt starts here.
 
     python -m pr7tv --data FOLDER [--windowed]
 
@@ -23,11 +23,23 @@ from ..engine.station import Station
 from ..engine.tv import Player
 from .guide import Guide, tune_in_note
 from .fonts import load_font, metrics
+from .sidebar import SLIDE_SECONDS, Sidebar
+from .speeddial import SpeedDial, find_show_art
 from .state import COMING_UP_CHECK, ScreenState
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MEDIA = os.path.join(HERE, "media") + os.sep
 NOTE_SECONDS = 7.0     # Paragon TV's notification time for "Tune in at ..."
+SHORT_NOTE_SECONDS = 2.0   # ... and for "Muted", "Blackout Activated" and the like
+SIDEBAR_KEYS = (Qt.Key.Key_C, Qt.Key.Key_M, Qt.Key.Key_S, Qt.Key.Key_Menu)   # context menu, M, S
+BACK_KEYS = (Qt.Key.Key_Escape, Qt.Key.Key_Backspace)
+SELECT_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+NOT_YET = {
+    "favorites": "Favorites", "browse": "On Demand", "settings": "Playback", "homespeeddial": "Paragon Home",
+    "codecinfo": "Video Info", "playshow": "The episode list", "assign show": "Assigning a show",
+    "assign channel": "Assigning a channel", "show menu": "The speed dial menu",
+    "channel menu": "The speed dial menu",
+}
 
 
 class StandInPlayer(Player):
@@ -39,7 +51,11 @@ class StandInPlayer(Player):
         self.start = 0.0
         self.since = 0.0
         self.paused_at = None
+        self.muted = False
         self.length_of = lambda path: 0
+
+    def set_mute(self, muted):
+        self.muted = bool(muted)
 
     def play(self, path, start=0.0):
         self.path, self.start, self.since, self.paused_at = path, float(start), self.clock(), None
@@ -104,6 +120,11 @@ class App:
         self.station = Station(data_dir, self.player, clock=clock)
         self.state = None
         self.guide = None
+        self.sidebar = None
+        self.speed_dial = None
+        self.after_sidebar = None     # (when, action): what the sidebar was closed with, once it has slid out
+        self.muted = False
+        self.blackout = False
         self.note = None
         self.note_until = 0.0
         self.view = QQuickView()
@@ -150,6 +171,11 @@ class App:
         # doesn't ship (so nothing is drawn); kept as a name that doesn't exist.
         self.guide = Guide(tv, self.station.config, logos, clock=self.clock, local_path=self._local_path,
                            default_logo=os.path.join(MEDIA, "Default.png"))
+        self.sidebar = Sidebar()
+        self.speed_dial = SpeedDial(tv, self.station.config, self.station.data_dir, logos,
+                                    show_art=lambda name, path: find_show_art(
+                                        name, path, self.station.library.items, self._local_path))
+        self.after_sidebar = None
         return True
 
     def _length_of(self, path):
@@ -171,6 +197,15 @@ class App:
                 return item.artist
         return ""
 
+    def time_left(self):
+        """Seconds left of what's playing (Kodi's TimeRemaining), or None when nothing plays."""
+        tv = self.station.tv
+        if tv is None or tv.stopped or not tv.current or not self.player.is_playing():
+            return None
+        item = tv.channels[tv.current - 1].playlist.item(tv.playing_index)
+        position = self.player.position()
+        return item.duration - position if item and position is not None else None
+
     def tv_tick(self):
         self.player.check_end()
         tv = self.station.tv
@@ -179,6 +214,9 @@ class App:
 
     def redraw(self):
         self.player.check_end()
+        if self.after_sidebar and self.clock() >= self.after_sidebar[0]:
+            action, self.after_sidebar = self.after_sidebar[1], None
+            self.sidebar_action(action)
         tv = self.station.tv
         if self.state is None or tv is None or tv is not self.state.tv:
             if tv is not None and not tv.stopped:
@@ -192,7 +230,19 @@ class App:
         guide = self.guide
         if guide and guide.open and (tv is None or tv.stopped or guide.tv is not tv):
             self.close_guide()
+        off = tv is None or tv.stopped
+        if off:
+            if self.sidebar:
+                self.sidebar.close()
+            if self.speed_dial:
+                self.speed_dial.close()
+            self.after_sidebar = None
         root.setProperty("guide", guide.view() if guide and guide.open else {"open": False})
+        sidebar = self.sidebar.view(self.clock(), self.time_left()) if self.sidebar else {"open": False}
+        root.setProperty("sidebar", sidebar)
+        root.setProperty("speedDial", self.speed_dial.view() if self.speed_dial and self.speed_dial.open
+                         else {"open": False})
+        root.setProperty("blackout", self.blackout)
         if self.note and self.clock() >= self.note_until:
             self.note = None
         root.setProperty("note", self.note)
@@ -239,6 +289,76 @@ class App:
             self.close_guide()
         return True
 
+    # -- the sidebar and the speed dial -----------------------------------------------------------
+
+    def notify(self, message, seconds=SHORT_NOTE_SECONDS, heading="Paragon TV"):
+        """Kodi's Notification(heading, message, time, Paragon TV's icon)."""
+        self.note = {"heading": heading, "message": message, "image": os.path.join(MEDIA, "icon.png")}
+        self.note_until = self.clock() + seconds
+
+    def not_yet(self, what):
+        self.notify("%s isn't in PR7-TV yet" % NOT_YET.get(what, what), heading="PR7-TV")
+
+    def open_sidebar(self):
+        self.sidebar.show()
+
+    def sidebar_key(self, key):
+        """A key while the sidebar is up (or sliding out: those are swallowed)."""
+        sidebar = self.sidebar
+        if not sidebar.open:
+            return True
+        if key == Qt.Key.Key_Up:
+            sidebar.up()
+        elif key == Qt.Key.Key_Down:
+            sidebar.down()
+        elif key in SELECT_KEYS:
+            self.after_sidebar = (self.clock() + SLIDE_SECONDS, sidebar.select())
+        elif key in BACK_KEYS or key == Qt.Key.Key_Right:
+            sidebar.close()
+        return True
+
+    def sidebar_action(self, action):
+        """Overlay.showSidebar, once the sidebar has closed with an action."""
+        tv = self.station.tv
+        if tv is None or tv.stopped:
+            return
+        if action == "epg":
+            self.open_guide()
+        elif action == "speeddial":
+            self.speed_dial.show()
+        elif action == "mute":
+            self.muted = not self.muted
+            if hasattr(self.player, "set_mute"):
+                self.player.set_mute(self.muted)
+            self.notify("Muted" if self.muted else "Unmuted")
+        elif action == "blackout":
+            self.blackout = not self.blackout
+            self.notify("Blackout Activated" if self.blackout else "Blackout Deactivated")
+        else:
+            self.not_yet(action)
+
+    def speed_dial_key(self, key):
+        """A key while the speed dial is up."""
+        dial, now = self.speed_dial, self.clock()
+        moves = {Qt.Key.Key_Up: "up", Qt.Key.Key_Down: "down", Qt.Key.Key_Left: "left", Qt.Key.Key_Right: "right"}
+        if key in moves:
+            dial.move(moves[key])
+        elif key in SELECT_KEYS:
+            what, value = dial.select()
+            if what == "channel":
+                tv = self.station.tv
+                if tv.set_channel(value):
+                    self.state.channel_changed(now)
+            else:
+                self.not_yet(what)
+        elif key in BACK_KEYS:
+            dial.close()
+        elif key in (Qt.Key.Key_C, Qt.Key.Key_Menu):
+            # the context menu (a long press): the slot's menu, with Direct Jump and Long Press for Menu on
+            if dial.direct() and self.station.config.get("SpeedDialHoldForMenu") == "true":
+                self.not_yet("show menu")
+        return True
+
     def quit(self):
         self.shutdown()            # while the window is still up
         QGuiApplication.quit()
@@ -272,9 +392,13 @@ class App:
             return False
         if self.guide and self.guide.open:
             return self.guide_key(key)
+        if self.sidebar.open or self.after_sidebar:
+            return self.sidebar_key(key)
+        if self.speed_dial.open:
+            return self.speed_dial_key(key)
         before = tv.current
-        if key == Qt.Key.Key_G:
-            self.open_guide()
+        if key in SIDEBAR_KEYS or (key == Qt.Key.Key_Left and self.state.info_until > now):
+            self.open_sidebar()
             return True
         if key in (Qt.Key.Key_Up, Qt.Key.Key_PageUp):
             tv.channel_up()

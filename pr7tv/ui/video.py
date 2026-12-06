@@ -190,6 +190,10 @@ class MpvPlayer(Player):
     def set_volume(self, volume):
         self.mpv.volume = max(0, min(100, int(volume)))
 
+    def set_mute(self, muted):
+        """The sidebar's Silence (Kodi's Mute): stays across files."""
+        self.mpv.mute = bool(muted)
+
     def check_end(self):
         """Called often on the Qt thread: hand over mpv's reports about the file now playing."""
         while self._events:

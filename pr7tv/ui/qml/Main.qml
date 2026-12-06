@@ -1,5 +1,6 @@
-// The whole screen: the picture (mpv's, drawn under this scene by video.py), then the overlay, the guide and
-// notifications, drawn at 1920x1080 and scaled to the screen.
+// The whole screen: the picture (mpv's, drawn under this scene by video.py), then the overlay (with the
+// blackout over it, as Paragon TV adds it to the overlay window), the dialogs (guide, speed dial, sidebar)
+// and notifications, drawn at 1920x1080 and scaled to the screen.
 import QtQuick
 
 Rectangle {
@@ -8,6 +9,9 @@ Rectangle {
     property alias view: overlay.view
     property alias guide: guide.view
     property alias note: note.note
+    property alias sidebar: sidebar.view
+    property alias speedDial: speedDial.view
+    property bool blackout: false
     property string media: ""
     property string fontFamily: "Bebas Neue"
     property string picture: ""        // a still, for screenshots
@@ -24,7 +28,10 @@ Rectangle {
         y: (screen.height - 1080 * scale) / 2
 
         Overlay { id: overlay; media: screen.media; fontFamily: screen.fontFamily }
+        Rectangle { anchors.fill: parent; color: "black"; visible: screen.blackout }   // black.png, 1920x1080
         Guide { id: guide; media: screen.media; fontFamily: screen.fontFamily }
+        SpeedDial { id: speedDial; media: screen.media }
+        Sidebar { id: sidebar; media: screen.media; fontFamily: screen.fontFamily }
         Notification { id: note; media: screen.media; fontFamily: screen.fontFamily }
     }
 }
