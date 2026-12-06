@@ -46,6 +46,9 @@ trap 'for m in "${MOUNTS[@]}"; do sudo umount "$m" 2>/dev/null || true; done' EX
 [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || die "run this in a terminal on the desktop (it needs the screen)"
 command -v apt-get >/dev/null || die "this needs a Debian-based system (PR7-OS or Debian 13)"
 mkdir -p "$WORK"
+# Work from the home folder: the data folder is replaced below, and a terminal sitting in it would be
+# left in a folder that's gone (pip then fails with "No such file or directory").
+cd "$HOME" || die "can't go to $HOME"
 
 say "Checking this account may install and mount (your password may be asked)"
 sudo -v || die "this account ($USER) isn't allowed to use sudo. Log in as the computer's admin account
@@ -66,14 +69,17 @@ if [ -n "$BOX" ]; then
     say "Copying Paragon TV's data and logos from $BOX (its root password may be asked)"
     rm -rf "$DATA.new"
     mkdir -p "$DATA.new"
-    scp -q -r -o StrictHostKeyChecking=accept-new \
+    # One SSH connection for all three copies, so the box's password is asked once.
+    SSH_OPTS=(-o StrictHostKeyChecking=accept-new -o ControlMaster=auto -o ControlPersist=60
+              -o "ControlPath=$WORK/.ssh-%r@%h:%p")
+    scp -q -r "${SSH_OPTS[@]}" \
         "root@$BOX:/storage/.kodi/userdata/addon_data/script.paragontv/." "$DATA.new/" \
         || die "couldn't copy from $BOX (is SSH on? LibreELEC settings > Services > SSH)"
-    scp -q -r "root@$BOX:/storage/.kodi/addons/script.paragontv/resources/logos/." "$DATA.new/logos/" 2>/dev/null \
+    scp -q -r "${SSH_OPTS[@]}" "root@$BOX:/storage/.kodi/addons/script.paragontv/resources/logos/." "$DATA.new/logos/" 2>/dev/null \
         || mkdir -p "$DATA.new/logos"
     # The Paragon skin's Bebas Neue, which the boxes draw with (its licence keeps it out of PR7-TV's code).
     mkdir -p "$DATA.new/fonts"
-    scp -q "root@$BOX:/storage/.kodi/addons/skin.paragon/fonts/BebasNeue.ttf" "$DATA.new/fonts/" 2>/dev/null \
+    scp -q "${SSH_OPTS[@]}" "root@$BOX:/storage/.kodi/addons/skin.paragon/fonts/BebasNeue.ttf" "$DATA.new/fonts/" 2>/dev/null \
         || echo "  (no skin.paragon font on $BOX; PR7-TV's own Bebas Neue will do)"
     rm -rf "$DATA"
     mv "$DATA.new" "$DATA"
