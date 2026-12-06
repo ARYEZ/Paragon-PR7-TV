@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.21
+
+- **A favorite show's pop-up comes 60 seconds before it starts**, on the second (the owner's choice). Paragon
+  TV used the "Notification Time" setting (5 minutes) and only checked once a minute, so it could come up to a
+  minute late; that setting isn't used now.
+
 ## 0.0.20
 
 - **Favorites** (the sidebar's third row), the parts the owner uses:

@@ -53,8 +53,14 @@ def test_the_popup_and_its_cooldown(tmp_path):
     assert fav.next_scan == now[0] + 10                    # 10 s after coming on
     now[0] += 10
     fav.tick()
+    assert fav.popup is None and "Archer" in fav.next_airing       # starts in 190 s: not yet
+    now[0] += 129
+    fav.tick()
+    assert fav.popup is None                               # 61 s before
+    now[0] += 1
+    fav.tick()                                             # 60 s before, between scans
     assert fav.popup == {"title": "archer", "channel": 1, "image": str(tmp_path / "Comedy.png"),
-                         "logo": str(tmp_path / "Comedy.png"), "time": "Starts in 3 minutes"}
+                         "logo": str(tmp_path / "Comedy.png"), "time": "Starting Now"}
     assert fav.pending_channel() == 1
     assert "Show: archer" in open(str(tmp_path / "favorite_shows_schedule.txt")).read()
     now[0] += 16

@@ -8,8 +8,10 @@
   comes on and every 60 s after, but only if there were favorites when it came on (Paragon TV started its
   timer only then); and once more after shows are added. Each scan writes favorite_shows_schedule.txt.
 - **The pop-up** (checkFavoriteShowNotifications / showFavoriteShowNotification): with
-  EnableFavoriteShows, a favorite starting within FavoriteShowAdvance minutes (or up to a minute ago), not
-  shown for it within FavoriteShowsCooldown minutes: the overlay's favorite group (TVOverlay.xml) for 15 s,
+  EnableFavoriteShows, a favorite starting within the next 60 seconds (or up to a minute ago), not shown for
+  it within FavoriteShowsCooldown minutes. **The owner's choice: 60 seconds before, on the second** (Paragon
+  TV used FavoriteShowAdvance, 5 minutes, and only checked at each scan, so up to a minute late): the last
+  scan's airings are checked every tick, and FavoriteShowAdvance isn't read. the overlay's favorite group (TVOverlay.xml) for 15 s,
   with the show's art (the library's, by title "contains"; else the channel's landscape logo, its logo, the
   icon), its title and channel (number and logo). Select jumps there, Back dismisses (the overlay's
   onAction, before anything else).
@@ -31,6 +33,7 @@ from .state import ascii_name
 SCAN_EVERY = 60.0
 FIRST_SCAN = 10.0
 POPUP_SECONDS = 15.0
+ALERT_BEFORE = 60          # seconds before a favorite starts (the owner's choice)
 LOOK_AHEAD = 1800
 
 
@@ -148,6 +151,8 @@ class Favorites:
         if self.next_scan is not None and now >= self.next_scan:
             self.rescan()
             self.next_scan = self.clock() + SCAN_EVERY
+        elif self.next_airing:
+            self.check(now)            # between scans too, so the pop-up comes 60 s before, on time
 
     def rescan(self):
         now = self.clock()
@@ -165,7 +170,7 @@ class Favorites:
         """checkFavoriteShowNotifications."""
         if self.config.get("EnableFavoriteShows") != "true":
             return
-        before = int(self.config.get("FavoriteShowAdvance")) * 60
+        before = ALERT_BEFORE
         cooldown = int(self.config.get("FavoriteShowsCooldown")) * 60
         for show, (number, start, end, title) in self.next_airing.items():
             until = start - now

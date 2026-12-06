@@ -38,7 +38,7 @@ A box moves between the two without rebuilding anything, and master / satellite 
 | Seasons and episodes | A speed dial show's seasons, then a season's episodes with year, thumbnail and plot |
 | Special Programming | The chosen episode in place of the channel, back to the channel live when it ends or on X |
 | Video Info | What's playing: its picture and resolution, audio and video badges |
-| Favorites | Favorite shows: the pop-up when one is about to start, adding from the library, upcoming airings |
+| Favorites | Favorite shows: the pop-up 60 seconds before one starts, adding from the library, upcoming airings |
 
 Not yet: the sidebar's On Demand, Playback and Paragon Home; typing a favorite's name. Then satellites.
 
