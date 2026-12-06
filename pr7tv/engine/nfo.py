@@ -11,8 +11,10 @@ episode, <movie> for a film (a folder's movie.nfo works too). From each:
 - duration: <fileinfo><streamdetails><video><durationinseconds>; runtime:
   <runtime> (minutes) in seconds.
 
-An episode's genres are its show's (tvshow.nfo in the show's folder) when
-there is one: Kodi filtered episodes by their show's genre.
+An episode's genres and show title are its show's (tvshow.nfo in the show's
+folder) when there is one: Kodi filtered episodes by their show's genre, and an
+episode's showtitle in Kodi's library is its show's <title> (the episode NFO's
+own <showtitle> only when there's no tvshow.nfo).
 
 File names are recorded the way Paragon TV's channels, history and satellites
 know them: a Mount maps the folder scanned here to the address Kodi used,
@@ -95,7 +97,7 @@ def genres_of(root):
     return tuple(found)
 
 
-def item_from_nfo(root, recorded_file, show_genres=None):
+def item_from_nfo(root, recorded_file, show_genres=None, show_title=""):
     """The LibraryItem an NFO describes, or None when it's neither an episode nor a movie."""
     title = _text(root, "title")
     common = dict(
@@ -116,7 +118,7 @@ def item_from_nfo(root, recorded_file, show_genres=None):
             label = "%dx%02d. %s" % (season, episode, title)
         if show_genres:
             common["genres"] = tuple(show_genres)
-        return LibraryItem(kind=EPISODES, label=label, showtitle=_text(root, "showtitle"),
+        return LibraryItem(kind=EPISODES, label=label, showtitle=show_title or _text(root, "showtitle"),
                            season=season, episode=episode, aired=_text(root, "aired"), **common)
 
     if root.tag == "movie":
@@ -125,16 +127,17 @@ def item_from_nfo(root, recorded_file, show_genres=None):
     return None
 
 
-def _show_genres(folder, cache, errors=None):
-    """The genres in the tvshow.nfo of an episode's show (its folder or the one above)."""
+def _show(folder, cache, errors=None):
+    """(genres, title) from the tvshow.nfo of an episode's show (its folder or the one above), or (None, "")."""
     for candidate in (folder, os.path.dirname(folder)):
         if candidate not in cache:
             nfo = os.path.join(candidate, "tvshow.nfo")
             root = read_xml(nfo, errors) if os.path.exists(nfo) else None
-            cache[candidate] = genres_of(root) if root is not None and root.tag == "tvshow" else None
+            cache[candidate] = (genres_of(root), _text(root, "title")) \
+                if root is not None and root.tag == "tvshow" else None
         if cache[candidate]:
             return cache[candidate]
-    return None
+    return None, ""
 
 
 def scan(mount, errors=None):
@@ -157,8 +160,8 @@ def scan(mount, errors=None):
             root = read_xml(os.path.join(folder, nfo), errors)
             if root is None:
                 continue
-            show_genres = _show_genres(folder, show_cache, errors) if root.tag == "episodedetails" else None
-            item = item_from_nfo(root, mount.record(os.path.join(folder, name)), show_genres)
+            show_genres, show_title = _show(folder, show_cache, errors) if root.tag == "episodedetails" else (None, "")
+            item = item_from_nfo(root, mount.record(os.path.join(folder, name)), show_genres or None, show_title)
             if item is not None:
                 items.append(item)
     return items

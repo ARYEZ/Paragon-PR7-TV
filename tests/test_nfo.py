@@ -126,3 +126,16 @@ def test_files_without_an_nfo_or_with_a_broken_one_are_left_out(tmp_path):
     _put(root, "Show/Season 1/01x02 - B.nfo", "<episodedetails><title>B")
     _put(root, "Show/Season 1/notes.txt", "")
     assert scan(Mount(root, SERVER)) == []
+
+
+def test_the_show_title_is_the_tvshow_nfos(tmp_path):
+    """Kodi's showtitle is the show's <title> (tvshow.nfo); the episode's own <showtitle> only without one."""
+    root = str(tmp_path)
+    _put(root, "Bobs/Season 1/01x01 - Pilot.mkv", "")
+    _put(root, "Bobs/Season 1/01x01 - Pilot.nfo",
+         "<episodedetails><title>Pilot</title><season>1</season><episode>1</episode></episodedetails>")
+    _put(root, "Bobs/tvshow.nfo", "<tvshow><title>Bob's Burgers</title><genre>Comedy</genre></tvshow>")
+    _put(root, "Lone/01x01 - A.mkv", "")
+    _put(root, "Lone/01x01 - A.nfo", "<episodedetails><title>A</title><showtitle>Lone Show</showtitle></episodedetails>")
+    shows = {item.title: item.showtitle for item in scan(Mount(root, SERVER))}
+    assert shows == {"Pilot": "Bob's Burgers", "A": "Lone Show"}

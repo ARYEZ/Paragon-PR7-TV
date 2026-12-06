@@ -10,6 +10,8 @@
   "-thumb.jpg", the year from the NFO's aired date.
 - With no library saved yet (as in a try-out), PR7-TV reads it from the shares in the background once it's
   on; the terminal says "library: N items" when it's done. Until then the shows list is empty.
+- An episode's show title is its show's (the <title> in tvshow.nfo), as in Kodi's library; the episode
+  NFO's own <showtitle> only counts when the show has no tvshow.nfo.
 
 ## 0.0.15
 
