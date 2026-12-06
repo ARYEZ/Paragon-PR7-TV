@@ -197,10 +197,11 @@ class App:
 
         def scan():
             log = logging.getLogger("pr7tv")
-            log.info("library: none saved yet - reading it from the shares in the background")
+            log.info("library: none saved yet - reading it from the shares in the background (TV and films first)")
             try:
-                station.scan()
-            except Exception:                      # noqa: BLE001 - a failed read leaves it empty
+                station.scan(("video",))           # the shows first: songs' tags take longest
+                station.scan(("music",))
+            except Exception:                      # noqa: BLE001 - a failed read leaves what it had
                 log.exception("library: reading it failed")
         threading.Thread(target=scan, name="library-scan", daemon=True).start()
 

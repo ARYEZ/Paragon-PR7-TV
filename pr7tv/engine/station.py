@@ -40,11 +40,19 @@ log = logging.getLogger("pr7tv.station")
 NOT_PORTED_TASKS = ("NFOBumpers", "NFOMovies", "NFOTelevision", "OrganizeChannels", "ReloadConfig")
 
 
+# library.json's layout: 2 = episodes' show titles from tvshow.nfo and their aired dates (0.0.16). An older
+# file is read again from the shares rather than used.
+LIBRARY_VERSION = 2
+
+
 def load_library(path):
     try:
         with open(path, encoding="utf-8") as handle:
             data = json.load(handle)
     except (OSError, ValueError):
+        return None
+    if data.get("version") != LIBRARY_VERSION:
+        log.info("library: %s is from an older PR7-TV - it will be read again", path)
         return None
     items = []
     for row in data.get("items", []):
@@ -56,7 +64,7 @@ def load_library(path):
 def save_library(path, library):
     rows = [dataclasses.asdict(item) for item in library.items]
     with open(path + ".new", "w", encoding="utf-8") as handle:
-        json.dump({"items": rows}, handle)
+        json.dump({"version": LIBRARY_VERSION, "items": rows}, handle)
     os.replace(path + ".new", path)
 
 
@@ -92,8 +100,9 @@ class Station:
 
     # -- library ----------------------------------------------------------------------
 
-    def scan(self):
-        """Read the library from the media again (maintenance's Update Video / Music Library).
+    def scan(self, kinds=("video", "music")):
+        """Read the library from the media again (maintenance's Update Video / Music Library). kinds: the
+        shares to read ("video", "music"); the others keep what the library had from them.
 
         A share that can't be read (not mounted, the server down) keeps what the library had from it,
         rather than losing it: in Paragon TV, Kodi's Clean Library dropped such shows, and the next
@@ -105,7 +114,12 @@ class Station:
         items = []
         for kind, scanner in (("video", scan), ("music", scan_music)):
             for mount in self.sources[kind]:
-                items.extend(self._scan_mount(mount, scanner, previous))
+                if kind in kinds:
+                    log.info("library: reading %s", mount.local)
+                    items.extend(self._scan_mount(mount, scanner, previous))
+                else:
+                    prefix = mount.recorded.rstrip("/") + "/"
+                    items.extend(item for item in previous if item.file.startswith(prefix))
         self.library.items[:] = items
         save_library(self._library_path(), self.library)
         log.info("library: %d items", len(items))

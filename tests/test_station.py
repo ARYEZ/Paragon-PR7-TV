@@ -157,3 +157,26 @@ def test_a_folder_that_cant_be_listed_keeps_its_shows(tmp_path, monkeypatch):
 
     monkeypatch.setattr(os, "scandir", flaky_scandir)
     assert station.scan() == 6 and _files(station) == before
+
+
+def test_an_older_library_file_is_read_again(tmp_path):
+    station, player, clock, data = _station(tmp_path)
+    assert station.scan() == 6
+    path = os.path.join(data, "library.json")
+    saved = json.load(open(path))
+    assert saved["version"] == 2
+    del saved["version"]                               # as 0.0.15 and before wrote it
+    json.dump(saved, open(path, "w"))
+    assert Station(data, player, clock=clock).library.items == []
+
+
+def test_reading_one_kind_keeps_the_other(tmp_path):
+    from pr7tv.engine.library import LibraryItem
+    station, player, clock, data = _station(tmp_path)
+    station.sources["music"] = []
+    song = LibraryItem(kind="songs", file="nfs://10.0.0.39/mnt/user/AUDIO/a.mp3", title="A")
+    station.library.items[:] = [song]
+    assert station.scan(("video",)) == 6               # no music share listed: the song goes
+    station.sources["music"] = [type(station.sources["video"][0])(str(tmp_path / "audio"), "nfs://10.0.0.39/mnt/user/AUDIO")]
+    station.library.items.append(song)
+    assert station.scan(("video",)) == 7 and song in station.library.items

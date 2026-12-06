@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.17
+
+- The first library read (no library saved yet) reads the TV and film shares first and saves them, then the
+  music: the shows are there for the speed dial without waiting for every song's tags. The terminal says
+  which share it's reading ("library: reading /mnt/...") and "library: N items" after each part.
+- A library saved by an older PR7-TV is read again (it had show titles from the episode NFOs, not
+  tvshow.nfo), so a try-out picks up 0.0.16's show titles without deleting anything.
+
 ## 0.0.16
 
 - **A show's seasons and episodes.** A speed dial show slot (or "Play Show" in its menu) opens Paragon TV's
