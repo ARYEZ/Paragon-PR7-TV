@@ -40,9 +40,14 @@ Item {
         horizontalAlignment: main.horizontalAlignment; verticalAlignment: Text.AlignTop
         elide: main.elide; wrapMode: main.wrapMode; clip: main.clip
         lineHeightMode: main.lineHeightMode; lineHeight: main.lineHeight
+        maximumLineCount: main.maximumLineCount; renderType: main.renderType
     }
     Text {
         id: main
+        // Crisp outlines, as Kodi's FreeType glyphs: Qt Quick's default ("distance field") text rounds off
+        // Bebas Neue's corners at these sizes on a graphics card and looked hand-drawn. Curves stay sharp
+        // at any size and when the screen is scaled.
+        renderType: Text.CurveRendering
         x: 0
         y: label.lineBaseline - qtMetrics.ascent        // Qt's baseline onto Kodi's
         width: label.width

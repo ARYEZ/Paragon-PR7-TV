@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.13
+
+- **Crisp text.** On a graphics card Qt Quick draws text from "distance fields" by default, which rounded
+  off Bebas Neue's corners at the screens' sizes and made the letters look hand-drawn (the software
+  renderer the screenshots and tests use didn't show it). Labels now draw their glyphs as outlines
+  (`Text.CurveRendering`), sharp like Kodi's FreeType text; placement is unchanged.
+- The font loads with a check: if Qt can't read the box's Bebas Neue as Bebas Neue, the bundled one is used
+  (before, the screens asked for "Bebas Neue" by name and Qt quietly drew another font). The terminal
+  says which file: `font: .../BebasNeue.ttf (Bebas Neue)`.
+
 ## 0.0.12
 
 - **Checked against the boxes.** Kodi screenshots and a photo from a box showed two things the window files
