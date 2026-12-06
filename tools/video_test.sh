@@ -37,8 +37,12 @@ trap cleanup EXIT
 command -v apt-get >/dev/null || die "this needs a Debian-based live system (PR7-OS or Debian 13)"
 mkdir -p "$WORK"
 
+say "Checking this account may install and mount (your password may be asked; on a live stick it's \"live\")"
+sudo -v || die "this account ($USER) isn't allowed to use sudo. Log in as the computer's admin account
+(on PR7-OS: aryez, not aryez-remote) and run this again"
+
 if [ -z "${PR7TV_SKIP_APT:-}" ]; then
-    say "Installing what the test needs (the live session's password may be asked; on PR7-OS it's \"live\")"
+    say "Installing what the test needs"
     sudo apt-get update -q || die "apt-get update failed (is the network up?)"
     for pkg in python3-venv python3-pip nfs-common libmpv2 vainfo pciutils curl \
                intel-media-va-driver i965-va-driver mesa-va-drivers \
