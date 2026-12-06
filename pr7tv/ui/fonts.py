@@ -44,3 +44,21 @@ def metrics(path):
     # a text box's lines by (GetLineHeight = size->metrics.height, rounded to whole pixels).
     return {"upm": upm, "ascender": max(y_max, ascender), "descender": min(y_min, descender),
             "height": ascender - descender + gap}
+
+
+def load_font(data_dir=None):
+    """Register the screens' font with Qt: (path, family). The box's Bebas Neue when it's in the data folder
+    and Qt reads it as Bebas Neue, else the bundled one. Without this check a file Qt couldn't read left
+    the screens asking for "Bebas Neue" by name, and Qt quietly drew some other font."""
+    import logging
+    from PySide6.QtGui import QFontDatabase
+    log = logging.getLogger("pr7tv.fonts")
+    for path in dict.fromkeys((font_path(data_dir), BUNDLED)):
+        font_id = QFontDatabase.addApplicationFont(path)
+        families = QFontDatabase.applicationFontFamilies(font_id) if font_id >= 0 else []
+        family = next((name for name in families if "bebas" in name.lower()), None)
+        if family:
+            log.info("font: %s (%s)", path, family)
+            return path, family
+        log.warning("font: Qt couldn't read %s as Bebas Neue (%s); trying the next", path, families or "no font")
+    raise RuntimeError("no Bebas Neue could be loaded")

@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 os.environ.setdefault("QT_QUICK_BACKEND", "software")
 
 from PySide6.QtCore import QUrl  # noqa: E402
-from PySide6.QtGui import QFontDatabase, QGuiApplication  # noqa: E402
+from PySide6.QtGui import QGuiApplication  # noqa: E402
 from PySide6.QtQuick import QQuickView  # noqa: E402
 
 from pr7tv.engine.channel import Channel  # noqa: E402
@@ -28,7 +28,7 @@ from pr7tv.engine.playlist import Playlist, PlaylistItem  # noqa: E402
 from pr7tv.engine.tv import Television  # noqa: E402
 from pr7tv.ui.app import MEDIA, StandInPlayer  # noqa: E402
 from pr7tv.ui.guide import Guide, tune_in_note  # noqa: E402
-from pr7tv.ui.fonts import font_path, metrics  # noqa: E402
+from pr7tv.ui.fonts import load_font, metrics  # noqa: E402
 from pr7tv.ui.state import ScreenState  # noqa: E402
 
 UI = os.path.join(os.path.dirname(HERE), "pr7tv", "ui")
@@ -63,8 +63,8 @@ def main():
     os.makedirs(args.out, exist_ok=True)
 
     app = QGuiApplication(sys.argv[:1])
-    font_file = font_path(args.data)
-    font = QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(font_file))
+    font_file, family = load_font(args.data)
+    font = [family]
     view = QQuickView()
     view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
     view.rootContext().setContextProperty("kodiFont", metrics(font_file))

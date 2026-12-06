@@ -16,13 +16,13 @@ import sys
 import time
 
 from PySide6.QtCore import QObject, Qt, QTimer, QUrl
-from PySide6.QtGui import QColor, QFontDatabase, QGuiApplication, QKeyEvent
+from PySide6.QtGui import QColor, QGuiApplication, QKeyEvent
 from PySide6.QtQuick import QQuickView
 
 from ..engine.station import Station
 from ..engine.tv import Player
 from .guide import Guide, tune_in_note
-from .fonts import font_path, metrics
+from .fonts import load_font, metrics
 from .state import COMING_UP_CHECK, ScreenState
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -109,14 +109,12 @@ class App:
         self.view = QQuickView()
         self.view.setColor(QColor("black"))
         self.view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
-        font = font_path(data_dir)          # the box's Bebas Neue if it was copied in, else ours
-        families = QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(font))
+        font, family = load_font(data_dir)  # the box's Bebas Neue if it was copied in and reads, else ours
         self.view.rootContext().setContextProperty("kodiFont", metrics(font))
         self.view.setSource(QUrl.fromLocalFile(os.path.join(HERE, "qml", "Main.qml")))
         root = self.view.rootObject()
         root.setProperty("media", QUrl.fromLocalFile(MEDIA).toString())
-        if families:
-            root.setProperty("fontFamily", families[0])
+        root.setProperty("fontFamily", family)
         if video:
             from .video import attach_video
             root.setProperty("video", True)            # see-through: the picture is under the scene
