@@ -153,3 +153,15 @@ def test_no_popup_for_the_channel_being_watched(tmp_path):
     now[0] += 1
     fav.tick()
     assert fav.popup["channel"] == 1
+
+
+def test_a_show_taken_off_the_list_doesnt_pop_up(tmp_path):
+    now = [10_000.0]
+    tv = TV([_channel(1, [("Bob", 200), ("Archer", 600)], now[0])], current=0)
+    fav, _ = _favorites(tmp_path, tv, ["Archer"], clock=lambda: now[0])
+    now[0] += 10
+    fav.tick()
+    fav.shows = []                                         # Clear All, between scans
+    now[0] += 140
+    fav.tick()
+    assert fav.popup is None

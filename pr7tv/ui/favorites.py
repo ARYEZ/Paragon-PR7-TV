@@ -153,7 +153,7 @@ class Favorites:
         if self.next_scan is not None and now >= self.next_scan:
             self.rescan()
             self.next_scan = self.clock() + SCAN_EVERY
-        elif self.next_airing:
+        elif self.next_airing and self.shows:
             self.check(now)            # between scans too, so the pop-up comes 60 s before, on time
 
     def rescan(self):
@@ -176,6 +176,8 @@ class Favorites:
         cooldown = int(self.config.get("FavoriteShowsCooldown")) * 60
         for show, (number, start, end, title) in self.next_airing.items():
             until = start - now
+            if show not in self.shows:
+                continue               # taken off the list since the scan
             if number == self.tv.current:
                 continue               # on the channel being watched: no pop-up (the owner's choice)
             if -60 < until <= before and now - self.last_notified.get(show, 0) > cooldown:
