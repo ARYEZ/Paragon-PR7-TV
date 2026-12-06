@@ -1,5 +1,5 @@
 // The whole screen: the picture (mpv's, drawn under this scene by video.py), then the overlay (with the
-// blackout over it, as Paragon TV adds it to the overlay window), the dialogs (guide, speed dial, sidebar)
+// blackout over it, as Paragon TV adds it to the overlay window), the dialogs (guide, speed dial, sidebar, Kodi's select)
 // and notifications, drawn at 1920x1080 and scaled to the screen.
 import QtQuick
 
@@ -11,6 +11,7 @@ Rectangle {
     property alias note: note.note
     property alias sidebar: sidebar.view
     property alias speedDial: speedDial.view
+    property alias select: selectDialog.view
     property bool blackout: false
     property string media: ""
     property string fontFamily: "Bebas Neue"
@@ -32,6 +33,7 @@ Rectangle {
         Guide { id: guide; media: screen.media; fontFamily: screen.fontFamily }
         SpeedDial { id: speedDial; media: screen.media }
         Sidebar { id: sidebar; media: screen.media; fontFamily: screen.fontFamily }
+        SelectDialog { id: selectDialog; media: screen.media; fontFamily: screen.fontFamily }
         Notification { id: note; media: screen.media; fontFamily: screen.fontFamily }
     }
 }

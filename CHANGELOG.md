@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.15
+
+- **Kodi's select dialog**, as the Paragon skin draws it (its background, the heading, the list with the lit
+  row, three rows to a page and going round), fading in and out as in Kodi.
+- **The speed dial is complete but for the episode list**: Enter on an empty slot assigns it (a channel: the
+  current one or one from the list; a show: from the library's shows), the slot menu (Enter with "Show Menu"
+  as the default action, or a long press: C / Menu) jumps, changes or removes. Changes are saved to the
+  data folder's speeddial.json and settings, as Paragon TV saves them.
+- The number keys 1-4 go by the speed dial as Paragon TV's did (speeddial.json first), see changes made in
+  the speed dial at once, and show Paragon TV's "Speed Dial N / Channel X" notification.
+
 ## 0.0.14
 
 - **The sidebar.** C, M, S or the Menu key (or Left while the info is up) slides in Paragon TV's sidebar:

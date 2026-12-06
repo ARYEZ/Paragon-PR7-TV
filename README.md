@@ -33,10 +33,11 @@ A box moves between the two without rebuilding anything, and master / satellite 
 | Video | mpv (chosen by the video test), drawn under the overlay and guide; channel changes, the next show, pause |
 | Guide (EPG) | Five channels by an hour and a half, moving about, the selected show's info and art, Select to tune or "Tune in at ..." |
 | Sidebar | Slides in with the menu keys (C, M, S, Menu) or Left while the info is up; EPG Guide, Speed Dial, Silence, Blackout, the time and time left |
-| Speed dial | Three show and four channel slots with their pictures and frames, Select jumps to a slot's channel |
+| Speed dial | Three show and four channel slots with their pictures and frames; jump to a channel, assign, change or remove a slot, the slot menu (long press) |
+| Kodi's select dialog | As the Paragon skin draws it, for the speed dial's menus and lists |
 
-Not yet: the sidebar's Favorites, On Demand, Playback, Paragon Home and Video Info, and in the speed dial the
-episode list (a show slot), assigning slots and the slot menu (Kodi's select dialog). Then satellites.
+Not yet: the sidebar's Favorites, On Demand, Playback, Paragon Home and Video Info, and a show slot's episode
+list. Then satellites.
 
 Run it: `python -m pr7tv --data FOLDER` (a Paragon TV data folder with a `pr7tv.json`; see
 `pr7tv/engine/station.py`; `--windowed`, `--no-video`, `--no-schedule`). Screens as pictures:

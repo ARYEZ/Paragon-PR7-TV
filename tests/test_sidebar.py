@@ -6,7 +6,8 @@ import os
 from pr7tv.engine.config import PtvConfig
 from pr7tv.engine.library import EPISODES, LibraryItem
 from pr7tv.ui.sidebar import MENU, Sidebar, hh_mm_ss, kodi_time
-from pr7tv.ui.speeddial import SpeedDial, find_channel_art, find_show_art, load
+from pr7tv.ui.select import Select
+from pr7tv.ui.speeddial import SpeedDial, all_shows, find_channel_art, find_show_art, load
 
 
 class Chan:
@@ -83,9 +84,23 @@ def test_channel_and_show_pictures(tmp_path):
     assert find_show_art("Archer", "", items, local) == ""
 
 
+def run(flow, *answers):
+    """Run a speed dial flow, answering its dialogs: (what it ends with, the dialogs it asked)."""
+    answers, asked = list(answers), []
+    try:
+        request = next(flow)
+        while True:
+            asked.append(request)
+            request = flow.send(answers.pop(0) if answers else -1)
+    except StopIteration as end:
+        return end.value, asked
+
+
 def test_speed_dial_keys_and_select(tmp_path):
     tv = TV(["A", "B", "C"])
-    dial = SpeedDial(tv, _config(SpeedDialChannel2="3", SpeedDialShow1="Bob|0|/x"), str(tmp_path), str(tmp_path))
+    tv.current = 2
+    config = _config(SpeedDialChannel2="3", SpeedDialShow1="Bob|0|/x")
+    dial = SpeedDial(tv, config, str(tmp_path), str(tmp_path))
     dial.show()
     assert dial.focus == 9201 and dial.view()["focus"] == 0
     dial.move("up")
@@ -93,20 +108,52 @@ def test_speed_dial_keys_and_select(tmp_path):
     dial.move("right")
     dial.move("down")
     assert dial.focus == 9302
-    assert dial.select() == ("channel", 3) and not dial.open
+    assert run(dial.press()) == (("channel", 3), []) and not dial.open
     dial.show()
     assert dial.focus == 9302                        # Kodi focuses the button it closed on
     dial.move("down")
-    assert dial.select() == ("assign channel", 3) and dial.open
+    # an empty slot: assign it, from the list
+    end, asked = run(dial.press(), 1, 1)
+    assert end is None and dial.open
+    assert asked == [("select", "Assign Channel", ["Current Channel (2)", "Select from List"]),
+                     ("select", "Select Channel", ["1 - A", "2 - B", "3 - C"])]
+    assert dial.channels == {2: 3, 3: 2} and config.get("SpeedDialChannel3") == "2"
+    saved = json.load(open(str(tmp_path / "speeddial.json")))
+    assert saved["channels"] == {"2": 3, "3": 2}
+    # the long press menu: remove it again
+    end, asked = run(dial.context(), 2)
+    assert asked == [("select", "Channel 3 Action", ["Jump to Channel 2 (B)", "Change Assignment", "Remove Assignment"])]
+    assert dial.channels == {2: 3} and config.get("SpeedDialChannel3") == "0"
     dial.move("left")
-    assert dial.focus == 9203 and dial.select() == ("assign show", 3)
+    assert dial.focus == 9203
+    end, asked = run(dial.press())                   # an empty show slot: no shows in the library
+    assert asked == [("ok", "No Shows", "No shows found in your channels.")] and "3" not in dial.shows
     dial.move("up")
     dial.move("up")
-    assert dial.select() == ("playshow", {"title": "Bob", "channel": 0, "path": "/x"})
-    menu = SpeedDial(tv, _config(SpeedDialChannel1="2", SpeedDialDefaultAction="1"), str(tmp_path), str(tmp_path))
+    assert run(dial.press())[0] == ("playshow", {"title": "Bob", "channel": 4 - 4, "path": "/x"})
+    menu = SpeedDial(tv, _config(SpeedDialChannel1="2", SpeedDialDefaultAction="1"), str(tmp_path / "m"), str(tmp_path))
     menu.show()
     menu.move("right")
-    assert menu.select() == ("channel menu", 1) and menu.open
+    end, asked = run(menu.press(), 0)
+    assert asked[0][1] == "Channel 1 Action" and end == ("channel", 2) and not menu.open
+    menu.show()
+    assert run(menu.press(), -1) == (None, [asked[0]]) and menu.open     # backed out: nothing
+
+
+def test_assigning_a_show(tmp_path):
+    items = [LibraryItem(kind=EPISODES, file="f%d" % n, showtitle=title)
+             for n, title in enumerate(["the Simpsons", "Show 10", "Archer", "Show 9", "Archer"])]
+    assert [s["name"] for s in all_shows(items)] == ["Archer", "Show 9", "Show 10", "the Simpsons"]
+    assert all_shows(items)[0]["path"] == "videodb://tvshows/titles/3/"
+    config = _config()
+    dial = SpeedDial(TV(["A"]), config, str(tmp_path), str(tmp_path), library_items=lambda: items)
+    dial.show()
+    end, asked = run(dial.press(), 3)
+    assert asked[0][:2] == ("select", "Select Show for Slot 1")
+    assert dial.shows == {"1": {"title": "the Simpsons", "path": "videodb://tvshows/titles/1/", "channel": 0}}
+    assert load(str(tmp_path), config)[1] == dial.shows
+    end, asked = run(dial.press())                   # Direct Jump: plays it
+    assert end[0] == "playshow" and not asked
 
 
 def test_a_channel_past_the_last_has_no_picture(tmp_path):
@@ -114,3 +161,19 @@ def test_a_channel_past_the_last_has_no_picture(tmp_path):
     dial = SpeedDial(TV(["A"]), _config(SpeedDialChannel1="1", SpeedDialChannel2="40"), str(tmp_path), str(tmp_path))
     dial.show()
     assert dial.channel_images == [str(tmp_path / "A.png"), "", "", ""]
+
+
+def test_the_select_dialog_moves_as_kodis_list():
+    select = Select("Heading", ["a", "b", "c", "d", "e"])
+    select.up()
+    assert (select.offset, select.cursor, select.selected) == (2, 2, 4)      # wrapped to the last page
+    for _ in range(3):
+        select.up()
+    assert (select.offset, select.cursor) == (1, 0)                         # the list scrolled
+    select.down(); select.down(); select.down()
+    assert (select.offset, select.cursor) == (2, 2)
+    select.down()
+    assert (select.offset, select.cursor) == (0, 0)                         # wrapped to the top
+    select.down()
+    assert select.choose() == 1 and not select.open
+    assert Select("H", ["x"]).cancel() == -1

@@ -62,8 +62,8 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
 - Not yet: the other rules (1 rename, 2 no show, 4 / 11 watched,
   12 play in order, 17 limit duration; none used on the owner's boxes), mixed playlists, append, carrying out the
   scheduler's steps (maintenance's renamers / library scans / rebuild, the push, TV on / off, volume), satellites, web remote, the rest of the screens
-  (the sidebar's Favorites / On Demand / Playback / Paragon Home / Video Info, the episode browser, Kodi's select
-  dialog for assigning speed dial slots and their menus; the overlay, guide, sidebar and speed dial are done), CEC input, the images. Kodi's
+  (the sidebar's Favorites / On Demand / Playback / Paragon Home / Video Info, the episode browser, Kodi's OK
+  dialog; the overlay, guide, sidebar, speed dial and Kodi's select dialog are done), CEC input, the images. Kodi's
   zip:// items (songs inside zip files, a few in channel 95) don't play in mpv yet: they die and are skipped.
 
 ## The screens (pr7tv/ui)
@@ -122,8 +122,21 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   "genre_<lower>_landscape.png" / "<name>.png"; shows: the show folder's landscape / fanart / banner (Kodi's
   local art; the library route of findShowLandscape). Buttons navigate by their XML <onup> etc. (no wrap);
   Kodi refocuses the button the window closed on (CGUIWindow::Save/RestoreControlStates, defaultcontrol
-  not "always", the window object kept by Overlay). Direct jump to a channel works; the rest (episode list,
-  assigning, menus) shows a "isn't in PR7-TV yet" note for now.
+  not "always", the window object kept by Overlay). Its flows (press / context and the menus / assigning)
+  are generators yielding ("select", heading, labels) and getting the row sent in (App.start_flow /
+  resume_flow; the answer arrives 0.2 s after the choice, once the dialog has faded out). Shows to assign:
+  the library's show titles in natural, case-blind order, ids by order in the library
+  ("videodb://tvshows/titles/<id>/", Paragon TV's path; Kodi's ids differ, only used to find art / episodes).
+  Changes are saved at once to speeddial.json and the settings (Paragon TV: the settings at once, the JSON
+  when it stopped: same result). The number keys go by the overlay's read (load_overlay: JSON, else the
+  settings), and by the window's dict once it has opened (Paragon TV shared it), with Paragon TV's 1 s
+  "Speed Dial N / Channel X" notification. Kodi's OK dialog ("No Shows") is a notification for now.
+- `ui/select.py` (no Qt) + `qml/SelectDialog.qml`: Kodi's select dialog as skin.paragon draws it (720p
+  DialogSelect.xml -> DialogSelect include, list 3; drawn at 1280x720 scaled 1.5). CGUIListContainer's
+  MoveUp / MoveDown with wrap (3 rows a page, (185 - 51) / 51 + 1; a 4th peeks out, clipped), scroll 0.25 s.
+  Background fades 0.4 s, content 0.3 s zooming from 98 %, out 0.2 s. The skin defines ListFocusAnimation
+  twice; Kodi keeps the first (IncludesAnimations.xml: CGUIIncludes inserts into a map), a small slide when
+  the list scrolls, not drawn here.
 - `ui/app.py`: App = Station + QQuickView + keys; `video=True` (python -m pr7tv, unless --no-video or mpv
   can't load) plays with mpv, else StandInPlayer (keeps time, no picture; the tests and screenshots use it).
 - `ui/video.py`: **mpv, the owner's choice from the video test** (PR7-OS PC, GTX 1070: picture after a change

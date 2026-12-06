@@ -42,8 +42,9 @@ NAVIGATION = {
 SHOW_ART = ("landscape.jpg", "landscape.png", "fanart.jpg", "fanart.png", "banner.jpg", "banner.png")
 
 
-def load(data_dir, config):
-    """(channels {slot: channel}, shows {"slot": info}) as the speed dial window ends up with them."""
+def load_overlay(data_dir, config):
+    """Overlay.loadSpeedDial: speeddial.json, else (missing or empty) the settings. The number keys 1-4 go by
+    these until the speed dial window has been opened (whose read the overlay then shares)."""
     channels, shows = {}, {}
     loaded = False
     path = os.path.join(data_dir, "speeddial.json")
@@ -74,7 +75,13 @@ def load(data_dir, config):
             info = config.get("SpeedDialShow%d" % slot)
             if info:
                 shows[str(slot)] = info
-    # the window's own read of the settings
+    return channels, shows
+
+
+def load(data_dir, config):
+    """(channels {slot: channel}, shows {"slot": info}) as the speed dial window ends up with them: the
+    overlay's, then the window's own read of the settings (loadSpeedDialSettings) over them."""
+    channels, shows = load_overlay(data_dir, config)
     for slot in range(1, 4):
         info = config.get("SpeedDialShow%d" % slot)
         if info:
@@ -140,29 +147,64 @@ def find_channel_art(logos_dir, name):
     return ""
 
 
+def all_shows(library_items):
+    """SpeedDialWindow.getAllShows: the library's TV shows by label (Kodi's VideoLibrary.GetTVShows sorted by
+    label, ascending: case aside and numbers by value). Their ids are their order in the library, as Kodi
+    numbers shows as it adds them; the path is Paragon TV's "videodb://tvshows/titles/<id>/"."""
+    ids = {}
+    for item in library_items:
+        if item.kind == EPISODES and item.showtitle and item.showtitle not in ids:
+            ids[item.showtitle] = len(ids) + 1
+    titles = sorted(ids, key=natural_key)
+    return [{"name": title, "channel": 0, "path": "videodb://tvshows/titles/%d/" % ids[title]} for title in titles]
+
+
+def natural_key(text):
+    """StringUtils::AlphaNumericCompare, near enough: case ignored, runs of digits compared as numbers."""
+    import re
+    return [(0, int(part), "") if part.isdigit() else (1, 0, part) for part in re.split(r"(\d+)", text.lower()) if part]
+
+
 class SpeedDial:
-    def __init__(self, tv, config, data_dir, logos_dir, show_art=lambda name, path: ""):
-        """show_art(name, path) -> a show's picture (find_show_art with the library)."""
+    """The window and its flows. Flows (press, context) are generators: they yield ("select", heading, labels)
+    for each Kodi select dialog and get the chosen row (-1: backed out) sent in, or ("ok", heading, message)
+    for Kodi's OK dialog; they end returning what the overlay does next: ("channel", n), ("playshow", info) or
+    None (the window stays up)."""
+
+    def __init__(self, tv, config, data_dir, logos_dir, show_art=lambda name, path: "", library_items=lambda: []):
+        """show_art(name, path) -> a show's picture (find_show_art with the library); library_items() -> the
+        library's items (for the list of shows to assign)."""
         self.tv = tv
         self.config = config
         self.data_dir = data_dir
         self.logos_dir = logos_dir
         self.show_art = show_art
+        self.library_items = library_items
         self.open = False
         self.focus = SHOWS[0]
-        self.channels, self.shows = {}, {}
+        self.channels, self.shows = load(data_dir, config)
         self.show_images = [""] * 3
         self.channel_images = [""] * 4
+        self._art = {}
 
     def show(self):
+        """Overlay.showSpeedDialMenu: the assignments read afresh, the pictures looked up (afresh each open)."""
         self.channels, self.shows = load(self.data_dir, self.config)
+        self._art = {}
+        self.refresh()
+        self.open = True
+
+    def refresh(self):
+        """updateWindowProperties."""
         self.show_images = []
         for slot in range(1, 4):
             info = self.shows.get(str(slot))
             image = ""
             if info:
-                name, path = show_name_and_path(info)
-                image = self.show_art(name, path)
+                key = show_name_and_path(info)
+                if key not in self._art:
+                    self._art[key] = self.show_art(*key)
+                image = self._art[key]
             self.show_images.append(image)
         self.channel_images = []
         for slot in range(1, 5):
@@ -171,7 +213,23 @@ class SpeedDial:
             if number and number <= self.tv.max_channels:
                 image = find_channel_art(self.logos_dir, self.tv.channels[number - 1].name)
             self.channel_images.append(image)
-        self.open = True
+
+    def save(self):
+        """Overlay.saveSpeedDial: speeddial.json and the settings. Paragon TV wrote the JSON file when it
+        stopped and each setting as it was changed; both are written at once here, which ends the same."""
+        import time
+        data = {"channels": {str(k): v for k, v in self.channels.items()}, "shows": self.shows,
+                "version": "1.0", "lastUpdated": time.strftime("%Y-%m-%d %H:%M:%S")}
+        try:
+            with open(os.path.join(self.data_dir, "speeddial.json"), "w") as handle:
+                json.dump(data, handle, indent=2)
+        except OSError:
+            pass
+        for slot in range(1, 5):
+            self.config.set_addon("SpeedDialChannel%d" % slot, str(self.channels.get(slot, 0)))
+        for slot in range(1, 4):
+            info = self.shows.get(str(slot))
+            self.config.set_addon("SpeedDialShow%d" % slot, str(info) if info else "")
 
     def move(self, direction):
         self.focus = NAVIGATION[self.focus].get(direction, self.focus)
@@ -185,29 +243,100 @@ class SpeedDial:
         except ValueError:
             return True
 
-    def select(self):
-        """Select on the focused slot: what Paragon TV does next.
+    # -- the flows ---------------------------------------------------------------------------
 
-        ("channel", n): closed, tune to n. ("playshow", info): closed, the show's episodes (the episode
-        browser). ("show menu" / "channel menu", slot): its menu (SpeedDialDefaultAction "Show Menu").
-        ("assign show" / "assign channel", slot): an empty slot, offered for assigning. The menus and
-        assigning are Kodi select dialogs.
-        """
+    def press(self):
+        """Select on the focused slot (onClick -> handleShowButton / handleChannelButton)."""
         if self.focus in SHOWS:
             slot = self.focus - 9200
             if str(slot) not in self.shows:
-                return ("assign show", slot)
+                return (yield from self.assign_show(slot))
             if self.direct():
                 self.open = False
                 return ("playshow", self.shows[str(slot)])
-            return ("show menu", slot)
+            return (yield from self.show_menu(slot))
         slot = self.focus - 9300
         if slot not in self.channels:
-            return ("assign channel", slot)
+            return (yield from self.assign_channel(slot))
         if self.direct():
             self.open = False
             return ("channel", self.channels[slot])
-        return ("channel menu", slot)
+        return (yield from self.channel_menu(slot))
+
+    def context(self):
+        """The context menu key (a long press): with Direct Jump and "Long Press for Menu" on, the focused
+        slot's menu (which does nothing for an empty slot)."""
+        if self.direct() and self.config.get("SpeedDialHoldForMenu") == "true":
+            if self.focus in SHOWS:
+                return (yield from self.show_menu(self.focus - 9200))
+            return (yield from self.channel_menu(self.focus - 9300))
+        return None
+
+    def show_menu(self, slot):
+        if str(slot) not in self.shows:
+            return None
+        choice = yield ("select", "Show %d Action" % slot, ["Play Show", "Change Assignment", "Remove Assignment"])
+        if choice == 0:
+            self.open = False
+            return ("playshow", self.shows[str(slot)])
+        if choice == 1:
+            return (yield from self.assign_show(slot))
+        if choice == 2:
+            del self.shows[str(slot)]
+            self.save()
+            self.refresh()
+        return None
+
+    def channel_menu(self, slot):
+        if slot not in self.channels:
+            return None
+        channel = self.channels[slot]
+        name = self.tv.channels[channel - 1].name if channel <= self.tv.max_channels else "Unknown"
+        options = ["Jump to Channel %d (%s)" % (channel, name), "Change Assignment", "Remove Assignment"]
+        choice = yield ("select", "Channel %d Action" % slot, options)
+        if choice == 0:
+            self.open = False
+            return ("channel", channel)
+        if choice == 1:
+            return (yield from self.assign_channel(slot))
+        if choice == 2:
+            del self.channels[slot]
+            self.save()
+            self.refresh()
+        return None
+
+    def assign_show(self, slot):
+        shows = all_shows(self.library_items())
+        if not shows:
+            yield ("ok", "No Shows", "No shows found in your channels.")
+            return None
+        choice = yield ("select", "Select Show for Slot %d" % slot, [show["name"] for show in shows])
+        if choice >= 0:
+            show = shows[choice]
+            self.shows[str(slot)] = {"title": show["name"], "path": show.get("path", ""), "channel": show.get("channel", 0)}
+            self.save()
+            self.refresh()
+        return None
+
+    def assign_channel(self, slot):
+        current = self.tv.current
+        choice = yield ("select", "Assign Channel", ["Current Channel (%d)" % current, "Select from List"])
+        if choice == 0:
+            self.channels[slot] = current
+        elif choice == 1:
+            listed = ["%d - %s" % (n, self.tv.channels[n - 1].name)
+                      for n in range(1, self.tv.max_channels + 1) if self.tv.channels[n - 1].isValid]
+            if not listed:
+                return None
+            pick = yield ("select", "Select Channel", listed)
+            if pick < 0:
+                return None
+            self.channels[slot] = int(listed[pick].split(" - ")[0])
+        else:
+            return None
+        self.save()
+        self.refresh()
+        return None
 
     def view(self):
         return {"open": self.open, "focus": BUTTONS.index(self.focus),

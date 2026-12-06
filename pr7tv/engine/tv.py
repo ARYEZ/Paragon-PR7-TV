@@ -215,20 +215,22 @@ class Television:
         return self.set_channel(self.fix_channel(self.current - 1, False))
 
     def press_digit(self, digit):
-        """A number key. A speed dial key (1-4) with nothing typed yet jumps at once."""
+        """A number key. A speed dial key (1-4) with nothing typed yet jumps at once: then the channel it
+        jumped to is returned (Paragon TV said so in a notification), else None."""
         if self._locked():
-            return
+            return None
         self._expire_input()
         if self.input_channel < 0 and digit in self.speed_dial:
             target = self.speed_dial[digit]
             if target <= self.max_channels and self.channels[target - 1].isValid:
                 self.set_channel(target)
-                return
+                return target
         if self.input_channel < 0:
             self.input_channel = digit
         elif self.input_channel < 100:
             self.input_channel = self.input_channel * 10 + digit
         self.input_at = self.clock()
+        return None
 
     def press_select(self):
         """Select: tune to the typed number. False when nothing was typed (Paragon TV showed the info)."""

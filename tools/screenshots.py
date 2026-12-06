@@ -5,7 +5,8 @@
 
 Each state is drawn by the real ScreenState and QML over a still standing in
 for the video: the info bar, coming up next, paused, the music screen, the
-plain picture with the channel bug, the guide, a "Tune in at" notification, the sidebar and the speed dial. --logos: a folder of channel logos named
+plain picture with the channel bug, the guide, a "Tune in at" notification, the sidebar, the speed dial and
+Kodi's select dialog (assigning a channel). --logos: a folder of channel logos named
 as Paragon TV names them ("Animation Elite TV.png").
 """
 
@@ -28,6 +29,7 @@ from pr7tv.engine.playlist import Playlist, PlaylistItem  # noqa: E402
 from pr7tv.engine.tv import Television  # noqa: E402
 from pr7tv.ui.app import MEDIA, StandInPlayer  # noqa: E402
 from pr7tv.ui.guide import Guide, tune_in_note  # noqa: E402
+from pr7tv.ui.select import Select  # noqa: E402
 from pr7tv.ui.sidebar import Sidebar  # noqa: E402
 from pr7tv.ui.speeddial import SpeedDial  # noqa: E402
 from pr7tv.ui.fonts import load_font, metrics  # noqa: E402
@@ -95,6 +97,7 @@ def main():
     guide = Guide(tv, config, args.logos, clock=lambda: clock[0], local_path=lambda path: None,
                   default_logo=os.path.join(MEDIA, "Default.png"))
     note = [None]
+    select = [None]
     sidebar = Sidebar()
     # speed dial: channel slots 1 and 3 set (their pictures: the logos, when --logos has them)
     config.set_addon("SpeedDialChannel1", "5")
@@ -109,6 +112,7 @@ def main():
         root.setProperty("note", note[0])
         root.setProperty("sidebar", sidebar.view(clock[0], 1309 - (player.position() or 0)))
         root.setProperty("speedDial", dial.view() if dial.open else {"open": False})
+        root.setProperty("select", select[0].view() if select[0] else {"open": False})
         for _ in range(5):
             app.processEvents()
             time.sleep(0.05)
@@ -160,6 +164,13 @@ def main():
     dial.show()
     dial.move("right")
     shot("9-speed-dial")
+    select[0] = Select("Select Channel", ["%d - %s" % (n, c.name) for n, c in enumerate(channels[:12], 1)])
+    select[0].down()
+    root.setProperty("select", select[0].view())
+    for _ in range(12):               # let it fade in
+        app.processEvents()
+        time.sleep(0.05)
+    shot("10-select")
 
 
 if __name__ == "__main__":

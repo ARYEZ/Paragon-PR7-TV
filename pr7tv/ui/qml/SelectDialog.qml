@@ -1,0 +1,103 @@
+// Kodi's select dialog as skin.paragon draws it (720p DialogSelect.xml, the DialogSelect include: a 1280x720
+// window, here scaled to 1920x1080). It only draws; Select (select.py) decides what, as `view`.
+// The heading has no height: the skin's default label gives it 30. Rows are 51 apart; the list scrolls
+// in 0.25 s (quadratic, out) and clips to its 185 px, so a fourth row peeks out at the bottom.
+import QtQuick
+
+Item {
+    id: root
+    width: 1920
+    height: 1080
+    visible: !!view.open || background.opacity > 0
+
+    property var view: ({ open: false })
+    property string media: ""
+    property string fontFamily: "Bebas Neue"
+
+    function art(name) { return root.media ? root.media + name : "" }
+
+    component Label: KodiLabel { family: root.fontFamily }
+
+    Item {
+        width: 1280; height: 720
+        transformOrigin: Item.TopLeft
+        scale: 1.5
+
+        // BackgroundTransition: fades in over 0.4 s, out over 0.2 s
+        Image {
+            id: background
+            anchors.fill: parent
+            source: root.art("SETTINGS BG.png")
+            opacity: 0
+        }
+
+        // DialogAnimation: fades in over 0.3 s zooming from 98 % about (640, 360), out over 0.2 s to 102 %
+        Item {
+            id: content
+            anchors.fill: parent
+            opacity: 0
+
+            Label {
+                x: 60; y: 205; width: 580; height: 30; font: 70 / 1.5
+                align: Text.AlignHCenter; valign: Text.AlignVCenter; text: root.view.heading || ""
+            }
+
+            Item {
+                x: 100; y: 270; width: 553; height: 185
+                clip: true
+                Item {
+                    id: rows
+                    y: -51 * (root.view.offset || 0)
+                    Behavior on y { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
+                    Repeater {
+                        model: root.view.labels || []
+                        Item {
+                            y: 51 * index
+                            property bool focused: index === (root.view.offset || 0) + (root.view.cursor || 0)
+                            BorderImage {
+                                width: 450; height: 40; visible: !parent.focused
+                                border { left: 30; right: 30 }
+                                source: root.art("buttons/catbullet_nofo.png")
+                            }
+                            Label {
+                                x: 30; width: 407; height: 40; font: 30 / 1.5; shadow: "#77000000"
+                                valign: Text.AlignVCenter; text: modelData; visible: !parent.focused
+                            }
+                            BorderImage {
+                                width: 450; height: 47; visible: parent.focused
+                                border { left: 20; right: 20 }
+                                source: root.art("buttons/focus.png")
+                            }
+                            Label {
+                                x: 30; width: 407; height: 45; font: 30 / 1.5; color: "black"
+                                valign: Text.AlignVCenter; text: modelData; visible: parent.focused
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    states: State {
+        name: "open"; when: !!root.view.open
+        PropertyChanges { target: background; opacity: 1 }
+        PropertyChanges { target: content; opacity: 1 }
+    }
+    transitions: [
+        Transition {
+            to: "open"
+            NumberAnimation { target: background; property: "opacity"; duration: 400; easing.type: Easing.OutCubic }
+            NumberAnimation { target: content; property: "opacity"; duration: 300; easing.type: Easing.OutCubic }
+            NumberAnimation { target: content; property: "scale"; from: 0.98; to: 1; duration: 300; easing.type: Easing.OutCubic }
+        },
+        Transition {
+            from: "open"
+            NumberAnimation { targets: [background, content]; property: "opacity"; duration: 200; easing.type: Easing.InCubic }
+            SequentialAnimation {
+                NumberAnimation { target: content; property: "scale"; from: 1; to: 1.02; duration: 200; easing.type: Easing.InCubic }
+                PropertyAction { target: content; property: "scale"; value: 1 }
+            }
+        }
+    ]
+}

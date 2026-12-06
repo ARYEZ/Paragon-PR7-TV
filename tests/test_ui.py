@@ -23,7 +23,7 @@ def test_screenshots_render(tmp_path):
     # the info bar's background is drawn over the picture at the top
     top = info.pixelColor(300, 120)
     assert top.red() < 40 and top.green() < 40 and top.blue() < 40
-    for name in ("2-picture-with-channel-bug", "3-coming-up-next", "4-paused", "5-music-channel", "6-guide", "7-tune-in-later", "8-sidebar", "9-speed-dial"):
+    for name in ("2-picture-with-channel-bug", "3-coming-up-next", "4-paused", "5-music-channel", "6-guide", "7-tune-in-later", "8-sidebar", "9-speed-dial", "10-select"):
         assert os.path.getsize(str(tmp_path / (name + ".png"))) > 10000
 
 
@@ -97,6 +97,25 @@ assert dial["open"] and dial["focus"] == 0 and dial["channels"] == ["", "", "", 
 for key in (Qt.Key.Key_Right, Qt.Key.Key_Down, Qt.Key.Key_Return):
     assert app.key(key, "")
 assert not app.speed_dial.open and app.station.tv.current == 1
+# slot 3 is empty: assigned the current channel through Kodi's select dialog
+clock[0] += 3
+for key in (Qt.Key.Key_M, Qt.Key.Key_Down, Qt.Key.Key_Return):
+    assert app.key(key, "")
+clock[0] += 0.3
+app.redraw()
+assert app.speed_dial.open and app.speed_dial.focus == 9302           # where it was closed
+assert app.key(Qt.Key.Key_Down, "") and app.key(Qt.Key.Key_Return, "") and app.dialog
+app.redraw()
+select = app.view.rootObject().property("select")
+assert select["open"] and select["heading"] == "Assign Channel" and select["labels"][0] == "Current Channel (1)", select
+assert app.key(Qt.Key.Key_Return, "") and app.key(Qt.Key.Key_Down, "")   # fading out: swallowed
+clock[0] += 0.2
+app.redraw()
+assert app.dialog is None and app.speed_dial.channels == {2: 1, 3: 1} and app.speed_dial.open
+assert app.key(Qt.Key.Key_Escape, "") and not app.speed_dial.open
+assert app.key(Qt.Key.Key_3, "3") and app.station.tv.current == 1      # the number key goes by it at once
+app.redraw()
+assert app.view.rootObject().property("note")["heading"] == "Speed Dial 3"
 # Silence and Blackout (rows 7 and 8, going up from the first round the end)
 clock[0] += 3
 for key in (Qt.Key.Key_S, Qt.Key.Key_Up, Qt.Key.Key_Up, Qt.Key.Key_Up, Qt.Key.Key_Return):

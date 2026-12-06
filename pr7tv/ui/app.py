@@ -24,7 +24,8 @@ from ..engine.tv import Player
 from .guide import Guide, tune_in_note
 from .fonts import load_font, metrics
 from .sidebar import SLIDE_SECONDS, Sidebar
-from .speeddial import SpeedDial, find_show_art
+from .select import CLOSE_SECONDS, Select
+from .speeddial import SpeedDial, find_show_art, load_overlay
 from .state import COMING_UP_CHECK, ScreenState
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -36,9 +37,7 @@ BACK_KEYS = (Qt.Key.Key_Escape, Qt.Key.Key_Backspace)
 SELECT_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
 NOT_YET = {
     "favorites": "Favorites", "browse": "On Demand", "settings": "Playback", "homespeeddial": "Paragon Home",
-    "codecinfo": "Video Info", "playshow": "The episode list", "assign show": "Assigning a show",
-    "assign channel": "Assigning a channel", "show menu": "The speed dial menu",
-    "channel menu": "The speed dial menu",
+    "codecinfo": "Video Info", "playshow": "The episode list",
 }
 
 
@@ -123,6 +122,9 @@ class App:
         self.sidebar = None
         self.speed_dial = None
         self.after_sidebar = None     # (when, action): what the sidebar was closed with, once it has slid out
+        self.dialog = None            # Kodi's select dialog (Select) while one is up
+        self.flow = None              # the speed dial's flow waiting on it (a generator: speeddial.py)
+        self.after_dialog = None      # (when, row): the dialog's answer, once it has faded out
         self.muted = False
         self.blackout = False
         self.note = None
@@ -174,8 +176,11 @@ class App:
         self.sidebar = Sidebar()
         self.speed_dial = SpeedDial(tv, self.station.config, self.station.data_dir, logos,
                                     show_art=lambda name, path: find_show_art(
-                                        name, path, self.station.library.items, self._local_path))
-        self.after_sidebar = None
+                                        name, path, self.station.library.items, self._local_path),
+                                    library_items=lambda: self.station.library.items)
+        # the number keys' speed dial: the overlay's (speeddial.json, else the settings)
+        tv.speed_dial = load_overlay(self.station.data_dir, self.station.config)[0]
+        self.after_sidebar = self.dialog = self.flow = self.after_dialog = None
         return True
 
     def _length_of(self, path):
@@ -217,6 +222,10 @@ class App:
         if self.after_sidebar and self.clock() >= self.after_sidebar[0]:
             action, self.after_sidebar = self.after_sidebar[1], None
             self.sidebar_action(action)
+        if self.after_dialog and self.clock() >= self.after_dialog[0]:
+            row, self.after_dialog = self.after_dialog[1], None
+            self.dialog = None
+            self.resume_flow(row)
         tv = self.station.tv
         if self.state is None or tv is None or tv is not self.state.tv:
             if tv is not None and not tv.stopped:
@@ -236,12 +245,13 @@ class App:
                 self.sidebar.close()
             if self.speed_dial:
                 self.speed_dial.close()
-            self.after_sidebar = None
+            self.after_sidebar = self.dialog = self.flow = self.after_dialog = None
         root.setProperty("guide", guide.view() if guide and guide.open else {"open": False})
         sidebar = self.sidebar.view(self.clock(), self.time_left()) if self.sidebar else {"open": False}
         root.setProperty("sidebar", sidebar)
         root.setProperty("speedDial", self.speed_dial.view() if self.speed_dial and self.speed_dial.open
                          else {"open": False})
+        root.setProperty("select", self.dialog.view() if self.dialog else {"open": False})
         root.setProperty("blackout", self.blackout)
         if self.note and self.clock() >= self.note_until:
             self.note = None
@@ -326,6 +336,7 @@ class App:
             self.open_guide()
         elif action == "speeddial":
             self.speed_dial.show()
+            self.station.tv.speed_dial = self.speed_dial.channels   # the overlay shares the window's from now on
         elif action == "mute":
             self.muted = not self.muted
             if hasattr(self.player, "set_mute"):
@@ -344,19 +355,58 @@ class App:
         if key in moves:
             dial.move(moves[key])
         elif key in SELECT_KEYS:
-            what, value = dial.select()
-            if what == "channel":
-                tv = self.station.tv
-                if tv.set_channel(value):
-                    self.state.channel_changed(now)
-            else:
-                self.not_yet(what)
+            self.start_flow(dial.press())
         elif key in BACK_KEYS:
             dial.close()
         elif key in (Qt.Key.Key_C, Qt.Key.Key_Menu):
-            # the context menu (a long press): the slot's menu, with Direct Jump and Long Press for Menu on
-            if dial.direct() and self.station.config.get("SpeedDialHoldForMenu") == "true":
-                self.not_yet("show menu")
+            self.start_flow(dial.context())     # the context menu (a long press): the slot's menu
+        return True
+
+    def start_flow(self, flow):
+        self.flow = flow
+        self.resume_flow(None, first=True)
+
+    def resume_flow(self, answer, first=False):
+        """Run the speed dial's flow to its next dialog, or to its end and then what it ends with."""
+        while self.flow is not None:
+            try:
+                request = next(self.flow) if first else self.flow.send(answer)
+            except StopIteration as end:
+                self.flow = None
+                self.speed_dial_done(end.value)
+                return
+            first = False
+            if request[0] == "select":
+                self.dialog = Select(request[1], request[2])
+                return
+            # ("ok", heading, message): Kodi's OK dialog isn't drawn yet; its words as a notification
+            self.notify(request[2], heading=request[1])
+            answer = True
+
+    def speed_dial_done(self, action):
+        """Overlay.showSpeedDialMenu, once the window has closed with an action."""
+        if not action:
+            return
+        tv, now = self.station.tv, self.clock()
+        if action[0] == "channel":
+            if tv.set_channel(action[1]):
+                self.state.channel_changed(now)
+        else:
+            self.not_yet(action[0])
+
+    def select_key(self, key):
+        """A key while Kodi's select dialog is up (or fading out: swallowed)."""
+        dialog = self.dialog
+        if not dialog.open:
+            return True
+        if key == Qt.Key.Key_Up:
+            dialog.up()
+        elif key == Qt.Key.Key_Down:
+            dialog.down()
+        elif key in SELECT_KEYS:
+            self.after_dialog = (self.clock() + CLOSE_SECONDS, dialog.choose())
+        elif key in BACK_KEYS:
+            self.after_dialog = (self.clock() + CLOSE_SECONDS, dialog.cancel())
         return True
 
     def quit(self):
@@ -390,6 +440,8 @@ class App:
                 self.quit()
                 return True
             return False
+        if self.dialog:
+            return self.select_key(key)
         if self.guide and self.guide.open:
             return self.guide_key(key)
         if self.sidebar.open or self.after_sidebar:
@@ -405,7 +457,9 @@ class App:
         elif key in (Qt.Key.Key_Down, Qt.Key.Key_PageDown):
             tv.channel_down()
         elif text and text.isdigit():
-            tv.press_digit(int(text))
+            jumped = tv.press_digit(int(text))
+            if jumped:
+                self.notify("Channel %d" % jumped, seconds=1.0, heading="Speed Dial %s" % text)
             self.state.digit_typed(now)
         elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             if not tv.press_select():
