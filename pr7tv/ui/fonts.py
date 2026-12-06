@@ -28,7 +28,7 @@ def font_path(data_dir=None):
 
 
 def metrics(path):
-    """{"upm", "ascender", "descender"} in font units, as FreeType gives Kodi its cell (bbox vs hhea)."""
+    """{"upm", "ascender", "descender", "height"} in font units: Kodi's cell (bbox vs hhea) and line height."""
     with open(path, "rb") as handle:
         data = handle.read()
     count = struct.unpack(">H", data[4:6])[0]
@@ -39,5 +39,8 @@ def metrics(path):
     head, hhea = tables[b"head"], tables[b"hhea"]
     upm = struct.unpack(">H", data[head + 18:head + 20])[0]
     y_min, y_max = struct.unpack(">h", data[head + 38:head + 40])[0], struct.unpack(">h", data[head + 42:head + 44])[0]
-    ascender, descender = struct.unpack(">hh", data[hhea + 4:hhea + 8])
-    return {"upm": upm, "ascender": max(y_max, ascender), "descender": min(y_min, descender)}
+    ascender, descender, gap = struct.unpack(">hhh", data[hhea + 4:hhea + 10])
+    # "height": FreeType's line height (face->height: ascender - descender + line gap), which Kodi steps
+    # a text box's lines by (GetLineHeight = size->metrics.height, rounded to whole pixels).
+    return {"upm": upm, "ascender": max(y_max, ascender), "descender": min(y_min, descender),
+            "height": ascender - descender + gap}

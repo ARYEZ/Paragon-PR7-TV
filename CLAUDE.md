@@ -73,7 +73,13 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   right-aligned label's <posx> is its right edge; no width / height = to the end of the parent group; "r" =
   from the parent's far edge, and a group with no width reaches past the screen edge if it's shifted left;
   an empty <font/> = no font = Kodi draws nothing). tests/test_qml_layout.py checks every KodiLabel against
-  the window files. `KodiLabel.qml` puts text on Kodi's baseline (GUILabel / GUIFontTTF: cell ascender =
+  the window files. **The Paragon skin's defaults apply first** (skin.paragon 720p/defaults.xml, appended to
+  each control by CGUIIncludes; the first tag of a name wins, so an empty <font/> still means no font):
+  a label with no height / aligny / font / textcolor gets 30 / center / FontSize_30 / 77white
+  (kodi_layout.SKIN_DEFAULTS). Checked against the owner's Kodi screenshots (Epsilon, 2026-12-06): the
+  guide's labels within 1 px, the pause screen's 1-2.5 px (unexplained; maybe the box's skin differs).
+  Text box lines step by FreeType's line height (hhea ascender - descender + line gap, rounded: 42 px for
+  the plot on the boxes), whole lines only. `KodiLabel.qml` puts text on Kodi's baseline (GUILabel / GUIFontTTF: cell ascender =
   max(bbox yMax, ascender), descender = min(bbox yMin, descender), rounded outwards at the pixel size; top:
   baseline = top + ascender; center: + (height - cell) / 2; textbox lines a cell apart) using the font
   file's numbers (`ui/fonts.py`, context property kodiFont); default aligny top, no shadow (Kodi's).
@@ -91,7 +97,7 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
 - The info bar's 502-505 (status, title, episode, plot) have an empty <font/>: Kodi draws nothing for them,
   so neither does PR7-TV (ScreenState still works them out). A typed number is shown as typed (Paragon TV's
   showInfo wrote the current channel over it). The pause screen's labels have no height, so Kodi centres
-  them low and they overlap: kept, to be confirmed with a photo from a box. resources/images/Default.png is named by Paragon TV but doesn't exist:
+  them by the skin's default height 30 (no overlap; the box's photo confirmed it, with the channel number). resources/images/Default.png is named by Paragon TV but doesn't exist:
   nothing is drawn there, as on the boxes.
 - `ui/guide.py` (no Qt): EPGWindow. Cells are kept as Paragon TV's pixels and their times read back from x /
   width, exactly as it did, so moving lands on the same cells. Its music test also asked for channel type 12

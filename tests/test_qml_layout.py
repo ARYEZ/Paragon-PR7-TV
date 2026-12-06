@@ -166,5 +166,46 @@ print("BOTTOMS" + json.dumps([bottoms(10, 300, 80, 260), bottoms(700, 1000, 80, 
     ascent, height = cell(90)
     assert top == [100 + ascent - 1]
     assert centred == [math.floor(100 + (300 - height) / 2 + ascent) - 1]
-    ascent, height = cell(27)
-    assert wrapped == [500 + ascent - 1 + i * height for i in range(3)]
+    ascent, _ = cell(27)
+    step = math.floor(m["height"] * 27 / m["upm"] + 0.5)        # FreeType's line height, whole pixels
+    assert wrapped == [500 + ascent - 1 + i * step for i in range(3)]
+
+
+# Baselines measured on a box (Kodi 17 screenshots from Epsilon, 2026-12-06; the bottom of the letters + 1),
+# drawn with the Paragon skin's Bebas Neue 1.002, whose cell is ascender 1060, descender -300 per 1000.
+BOX = [
+    ("script.paragontv.TVOverlay.xml", "Channel text", 423),
+    ("script.paragontv.TVOverlay.xml", "Paused text", 654),
+    ("script.paragontv.EPG.xml", "Time 1 Label", 137),
+    ("script.paragontv.EPG.xml", "Channel 1 Number", 332),
+    ("script.paragontv.EPG.xml", "Channel 3 Number", 502),
+    ("script.paragontv.EPG.xml", "Show Name Label", 771),
+]
+
+
+def test_the_rules_put_text_where_the_boxes_do():
+    from kodi_layout import controls
+    fonts = {}
+    for name in {name for name, _, _ in BOX}:
+        for control in controls(os.path.join(WINDOWS, name)):
+            fonts[(name, control["description"])] = control
+    for name, description, measured in BOX:
+        control = fonts[(name, description)]
+        px = int(control["font"].split("_")[-1]) * 1.5
+        ascent = math.floor(1060 * px / 1000 + 0.5 + 0.5)
+        descent = math.floor(-300 * px / 1000 - 0.5 + 0.5)
+        offset = (control["height"] - (ascent - descent)) / 2 if control["aligny"] == "center" else 0
+        # Within 3 px: the guide's labels land within a pixel; the pause screen's two (which take the
+        # skin's default height) sit 1-2.5 px lower on the box than this works out, still unexplained.
+        assert abs(control["y"] + offset + ascent - measured) <= 3, (description, control)
+
+
+def test_a_text_box_steps_its_lines_as_on_the_boxes():
+    """The guide's plot on a box: first baseline 949, then a line every 42 px (Bebas Neue 1.002 at 27 px:
+    FreeType's line height, ascender 1060 - descender -300 + line gap 185, rounded)."""
+    from kodi_layout import controls
+    plot = [c for c in controls(os.path.join(WINDOWS, "script.paragontv.EPG.xml")) if c["description"] == "Plot"][0]
+    px = int(plot["font"].split("_")[-1]) * 1.5
+    assert plot["aligny"] == "top" and plot["y"] + math.floor(1060 * px / 1000 + 0.5 + 0.5) == 949
+    assert math.floor((1060 + 300 + 185) * px / 1000 + 0.5) == 42
+    assert math.floor(plot["height"] / 42) == 4                     # the box showed four lines

@@ -16,8 +16,9 @@ Item {
     function art(name) { return root.media ? root.media + name : "" }
 
     // Kodi's labels (KodiLabel.qml): `font` is the FontSize_ number from Paragon's window. Every label
-    // below is at its rectangle as Kodi works it out from the window (tests/test_qml_layout.py checks
-    // them against the XML), with the XML's aligny, colour and shadow.
+    // below is at its rectangle as Kodi works it out from the window with the Paragon skin's defaults
+    // filled in (a label with no height or aligny gets 30 and centre: tests/kodi_layout.py), with the
+    // XML's colour and shadow; tests/test_qml_layout.py checks them against the window files.
     component Label: KodiLabel { family: root.fontFamily }
 
     // ---- music channels: Paragon's full-screen music screen ------------------------------
@@ -90,21 +91,21 @@ Item {
         visible: !!(root.view.on && root.view.paused)
         // From skin.paragon: Kodi looks in the skin's media before the add-on's.
         Image { anchors.fill: parent; source: root.art("CHANNEL PAUSED BG.png") }
-        // No heights in the XML: each reaches the bottom of the screen, and is centred in that.
+        // No heights in the window: the Paragon skin's default label (height 30, centred) fills them in.
         Label {
-            x: 71; y: 550; width: 885; height: 530; font: 160; color: "black"; shadow: "black"
+            x: 71; y: 550; width: 885; height: 30; font: 160; color: "black"; shadow: "black"
             align: Text.AlignHCenter; valign: Text.AlignVCenter; text: "Paused"
         }
         Label {
-            x: 75; y: 545; width: 885; height: 535; font: 160; shadow: "black"
+            x: 75; y: 545; width: 885; height: 30; font: 160; shadow: "black"
             align: Text.AlignHCenter; valign: Text.AlignVCenter; text: "Paused"
         }
         Label {
-            x: 265; y: 355; width: 400; height: 725; font: 90; color: "#99ffffff"; shadow: "black"
+            x: 265; y: 355; width: 400; height: 30; font: 90; color: "#99ffffff"; shadow: "black"
             valign: Text.AlignVCenter; text: "Channel"
         }
         Label {
-            x: 655; y: 355; width: 200; height: 725; font: 90; color: "#99ffffff"; shadow: "black"
+            x: 655; y: 355; width: 200; height: 30; font: 90; color: "#99ffffff"; shadow: "black"
             valign: Text.AlignVCenter; text: root.view.channel || ""
         }
         Image {
@@ -126,7 +127,7 @@ Item {
             opacity: 0.95
         }
         Label {
-            x: 593; y: 829; width: 1340; height: 40; font: 50; shadow: "black"
+            x: 593; y: 829; width: 1340; height: 40; font: 50; shadow: "black"; valign: Text.AlignVCenter
             text: root.view.coming_up ? root.view.coming_up.title : ""
         }
     }

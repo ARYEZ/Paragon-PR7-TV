@@ -6,8 +6,9 @@
 // windows: pass `font: N`. Up and down (GUILabel.cpp, GUIFontTTF.cpp): a line's "cell" is the font's
 // ascender to descender at that size, rounded outwards; its baseline is that ascender below the line's
 // top, and the line's top is the rectangle's top (aligny top) or the cell centred in it (aligny center).
-// Lines of a textbox are a cell apart. `kodiFont` (set by the app from the font file: fonts.py) gives
-// the ascender, descender and units per em.
+// Lines of a textbox are FreeType's line height apart (the font's ascender - descender + line gap,
+// rounded to whole pixels), and only whole lines show (Kodi's items per page). `kodiFont` (set by the
+// app from the font file: fonts.py) gives the ascender, descender, line height and units per em.
 import QtQuick
 
 Item {
@@ -22,11 +23,12 @@ Item {
     property bool wrap: false
 
     readonly property var metrics: (typeof kodiFont !== "undefined" && kodiFont) ? kodiFont
-                                   : ({ upm: 1000, ascender: 912, descender: -300 })
+                                   : ({ upm: 1000, ascender: 912, descender: -300, height: 1200 })
     readonly property real px: font * 1.5
     readonly property int ascent: Math.round(metrics.ascender * px / metrics.upm + 0.5)
     readonly property int descent: Math.round(metrics.descender * px / metrics.upm - 0.5)
     readonly property int cell: ascent - descent
+    readonly property int lineStep: Math.round((metrics.height || (metrics.ascender - metrics.descender)) * px / metrics.upm)
     readonly property real lineBaseline: (valign === Text.AlignVCenter ? (height - cell) / 2 : 0) + ascent
 
     FontMetrics { id: qtMetrics; font: main.font }
@@ -54,6 +56,7 @@ Item {
         wrapMode: label.wrap ? Text.WordWrap : Text.NoWrap
         clip: label.wrap
         lineHeightMode: label.wrap ? Text.FixedHeight : Text.ProportionalHeight
-        lineHeight: label.wrap ? label.cell : 1.0
+        lineHeight: label.wrap ? label.lineStep : 1.0
+        maximumLineCount: label.wrap ? Math.max(1, Math.floor(label.height / label.lineStep)) : 1
     }
 }

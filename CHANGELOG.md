@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.0.12
+
+- **Checked against the boxes.** Kodi screenshots and a photo from a box showed two things the window files
+  alone don't say, now followed:
+  - **The Paragon skin's defaults**: Kodi fills in what a control leaves out from the skin's
+    `<default type="...">` (for a label: height 30, centred, FontSize_30, colour 77white). So the pause
+    screen's "Channel N" and "Paused" (no height in the window) are 30 tall and sit on their lines instead
+    of overlapping, the guide's show title and episode line are centred in their rows, "Coming up" and the
+    notification's heading and message are centred too. The info bar's texts stay away (their empty
+    `<font/>` still wins over the skin's font).
+  - **Line spacing in text boxes** (the guide's plot) is FreeType's line height, not the cell: 42 px on the
+    boxes; and only whole lines show (four in the guide).
+- The pause screen shows the channel number after "Channel", as the box does.
+- Measured on the box and kept in the tests (numbers only): the guide's labels land within a pixel of the
+  box; the pause screen's two within 2.5 px.
+
 ## 0.0.11
 
 - **Text exactly where Paragon TV draws it**, from its window files and Kodi 17's own rules rather than by eye:

@@ -93,11 +93,11 @@ Item {
 
     // the selected show
     Label {
-        x: 10; y: 717; width: 1255; height: 40; font: 60; valign: Text.AlignTop; shadow: "black"
+        x: 10; y: 717; width: 1255; height: 40; font: 60; valign: Text.AlignVCenter; shadow: "black"
         text: root.view.info ? root.view.info.title : ""
     }
     Label {
-        x: 10; y: 767; width: 1210; height: 40; font: 22; valign: Text.AlignTop; color: "#99ffffff"
+        x: 10; y: 767; width: 1210; height: 40; font: 22; valign: Text.AlignVCenter; color: "#99ffffff"
         text: root.view.info ? root.view.info.line2 : ""
     }
     Label {
