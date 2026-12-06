@@ -17,6 +17,13 @@
 # ("/mnt/user/TELEVISION /mnt/user/MOVIES"); PR7TV_MEDIA=folder to use a local
 # folder instead of mounting; PR7TV_SKIP_APT=1 to skip installing packages.
 
+# Plain sh only up to here: on a LibreELEC box "bash" is BusyBox's sh, which can't even read what follows.
+if [ -z "${BASH_VERSION:-}" ] || ! command -v apt-get >/dev/null 2>&1; then
+    echo "This is for the PR7-OS (or Debian 13) computer, not a LibreELEC box: run it in a terminal there,"
+    echo "logged in as its admin account (on PR7-OS: aryez)."
+    exit 1
+fi
+
 set -uo pipefail
 
 SERVER=${PR7TV_SERVER:-10.0.0.39}

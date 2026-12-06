@@ -18,6 +18,13 @@
 # Keys: up / down channels, numbers, Enter, I info, G guide, P pause,
 # Esc off, Q quit. Options for PR7-TV go after "bash -s --", e.g. --windowed.
 
+# Plain sh only up to here: on a LibreELEC box "bash" is BusyBox's sh, which can't even read what follows.
+if [ -z "${BASH_VERSION:-}" ] || ! command -v apt-get >/dev/null 2>&1; then
+    echo "This is for the PR7-OS (or Debian 13) computer, not a LibreELEC box: run it in a terminal there,"
+    echo "logged in as its admin account (on PR7-OS: aryez)."
+    exit 1
+fi
+
 set -uo pipefail
 
 say() { printf '\n== %s\n' "$*"; }
