@@ -2,8 +2,7 @@
 
 - **The push** (the master's Phase 5, when the preset has it on and EnableMasterPush is set): to each
   SlaveIP1..5, over SSH as root, settings2.xml, excluded_recommendation_genres.json (if there), the cache
-  folder (rsync -az --delete when this machine has rsync, else scp -r) and then the logos folder, in
-  Paragon TV's order and with its checks (a satellite that doesn't answer a 5 s BatchMode ssh is skipped;
+  folder and then the logos folder (scp -r), in Paragon TV's order and with its checks (a satellite that doesn't answer a 5 s BatchMode ssh is skipped;
   one whose settings2.xml or cache didn't go isn't counted) and toasts ("PTV Push": "Pushing to 2
   satellite(s)", then "Push Complete: Updated 2 satellite(s)" or "Push Failed: Failed to update satellites").
 - **The look-up** (a satellite, SatelliteMode): the master's settings.xml read over SSH (cat, 5 s, BatchMode)
@@ -13,6 +12,12 @@
 Where things are on the other boxes: Paragon TV's LibreELEC places by default (the satellites and the
 master as they are today); pr7tv.json can say otherwise for PR7-TV boxes: {"satellites": {"data": ...,
 "logos": ...}, "master": {"settings": ...}}. This machine's own: the data folder, its cache/ and logos/.
+
+**Always scp, never rsync** (2026-12-06): Paragon TV used rsync when the master had it, as
+`rsync -az --delete <data>/cache/ root@SAT:<data>/` - the trailing slash copies the cache's *contents* into the
+data folder and --delete then removes everything else there (settings.xml, settings2.xml, the cache folder).
+The LibreELEC masters have no rsync, so they have always taken the scp route, which puts the cache in
+<data>/cache as meant; a Debian master (PR7-TV) would have rsync. So PR7-TV takes the route the masters take.
 """
 
 import logging
@@ -57,7 +62,6 @@ def push(config, data_dir, paths=None, notify=lambda message, heading="PTV Push"
         return False
     notify("Pushing to {} satellite(s)".format(len(satellites)))
     done = 0
-    has_rsync = None
     for ip in satellites:
         host = "root@%s" % ip
         try:
@@ -71,21 +75,13 @@ def push(config, data_dir, paths=None, notify=lambda message, heading="PTV Push"
             if os.path.exists(genres):
                 if call(["scp", "-o", "ConnectTimeout=10", genres, "%s:%s" % (host, remote_data)]) != 0:
                     log.warning("couldn't push the excluded genres to %s", ip)
-            if has_rsync is None:
-                has_rsync = quiet(["which", "rsync"]) == 0
-            if has_rsync:
-                result = call(["rsync", "-az", "--delete", cache, "%s:%s" % (host, remote_data)])
-            else:
-                result = call(["scp", "-r", "-o", "ConnectTimeout=10", cache, "%s:%s" % (host, remote_data)])
+            result = call(["scp", "-r", "-o", "ConnectTimeout=10", cache, "%s:%s" % (host, remote_data)])
             if result != 0:
                 log.error("couldn't push the cache to %s", ip)
                 continue
             if os.path.exists(logos):
                 call(["ssh", host, "mkdir -p " + remote_logos.rstrip("/")])
-                if has_rsync:
-                    logos_result = call(["rsync", "-az", "--delete", logos, "%s:%s" % (host, remote_logos)])
-                else:
-                    logos_result = call(["scp", "-r", "-o", "ConnectTimeout=10", logos, "%s:%s" % (host, remote_logos)])
+                logos_result = call(["scp", "-r", "-o", "ConnectTimeout=10", logos, "%s:%s" % (host, remote_logos)])
                 if logos_result != 0:
                     log.warning("couldn't push the logos to %s", ip)
             else:

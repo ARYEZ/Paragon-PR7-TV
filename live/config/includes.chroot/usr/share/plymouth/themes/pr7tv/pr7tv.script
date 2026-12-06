@@ -1,0 +1,10 @@
+// Paragon TV's loading screen (LOADING BG.png, put here as loading.png by live/build.sh), filling the screen
+// as Paragon TV drew it, on black.
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+picture = Image("loading.png");
+scale = Math.Min(Window.GetWidth() / picture.GetWidth(), Window.GetHeight() / picture.GetHeight());
+shown = picture.Scale(Math.Int(picture.GetWidth() * scale), Math.Int(picture.GetHeight() * scale));
+sprite = Sprite(shown);
+sprite.SetX(Window.GetX() + (Window.GetWidth() - shown.GetWidth()) / 2);
+sprite.SetY(Window.GetY() + (Window.GetHeight() - shown.GetHeight()) / 2);

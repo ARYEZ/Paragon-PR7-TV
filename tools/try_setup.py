@@ -16,7 +16,6 @@ Only the copy in DATA is changed; the box is never touched.
 """
 
 import argparse
-import json
 import os
 import re
 import sys
@@ -24,39 +23,16 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from pr7tv.engine.config import read_settings_file, write_settings_file  # noqa: E402
-from pr7tv.engine.music import AUDIO_EXTS  # noqa: E402
-
-SHARE = re.compile(r"^nfs://([^/]+)(/mnt/user/[^/]+)/")
-
-
-def shares(cache):
-    """{(server, export): [songs, others]} from the channel files' item lines."""
-    found = {}
-    for name in sorted(os.listdir(cache)):
-        if not (name.startswith("channel_") and name.endswith(".m3u")):
-            continue
-        with open(os.path.join(cache, name), encoding="utf-8", errors="replace", newline="") as handle:
-            for line in handle.read().split("\n"):
-                match = SHARE.match(line.strip())
-                if not match:
-                    continue
-                counts = found.setdefault(match.groups(), [0, 0])
-                counts[0 if os.path.splitext(line.strip())[1].lower() in AUDIO_EXTS else 1] += 1
-    return found
+from pr7tv.system.shares import shares, write_sources  # noqa: E402,F401
 
 
 def setup(data, mount_root="/mnt/pr7tv"):
     cache = os.path.join(data, "cache")
     if not os.path.isfile(os.path.join(data, "settings2.xml")) or not os.path.isdir(cache):
         raise SystemExit("%s isn't a Paragon TV data folder (settings2.xml and cache/ are missing)" % data)
-    mounts, sources = [], {"video": [], "music": []}
-    for (server, export), (songs, others) in sorted(shares(cache).items()):
-        local = os.path.join(mount_root, os.path.basename(export))
-        kind = "music" if songs > others else "video"
-        sources[kind].append({"local": local, "recorded": "nfs://%s%s" % (server, export)})
-        mounts.append("%s:%s %s" % (server, export, local))
-    with open(os.path.join(data, "pr7tv.json"), "w", encoding="utf-8") as handle:
-        json.dump(sources, handle, indent=1)
+    if os.path.exists(os.path.join(data, "pr7tv.json")):
+        os.remove(os.path.join(data, "pr7tv.json"))         # a fresh copy's: only the shares
+    mounts = ["%s %s" % mount for mount in write_sources(data, mount_root)]
 
     settings_path = os.path.join(data, "settings.xml")
     if os.path.isfile(settings_path):

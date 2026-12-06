@@ -1,0 +1,42 @@
+#!/bin/sh
+# The box as a LibreELEC box running Paragon TV looks from outside: root's home is /storage (its SSH keys in
+# /storage/.ssh), SSH on, PR7-TV started on the screen at boot. No live-config (PR7-TV sets the box up itself).
+set -e
+# firmware Debian may have split or renamed: wanted, but not worth stopping the build for
+for pkg in firmware-intel-graphics firmware-intel-misc firmware-intel-sound firmware-sof-signed; do
+    apt-get install -y --no-install-recommends "$pkg" || echo "no $pkg in Debian 13: skipped"
+done
+apt-get purge -y live-config live-config-systemd || true
+
+# root: home /storage, password "pr7tv" (change it with passwd), allowed in over SSH as on LibreELEC
+mkdir -p /storage/.ssh /mnt/pr7tv
+chmod 700 /storage/.ssh
+cp -a /root/. /storage/ 2>/dev/null || true
+usermod -d /storage root
+echo "root:pr7tv" | chpasswd
+echo pr7tv > /etc/hostname
+printf '127.0.0.1\tlocalhost\n127.0.1.1\tpr7tv\n::1\tlocalhost ip6-localhost ip6-loopback\n' > /etc/hosts
+
+# English (US), UTF-8
+sed -i 's/^# *en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen
+locale-gen
+echo 'LANG=en_US.UTF-8' > /etc/default/locale
+
+# the network: systemd-networkd (wired, automatic unless the setup carried a fixed address over), its resolver
+cat > /etc/systemd/network/20-wired.network <<'NET'
+[Match]
+Name=en* eth*
+
+[Network]
+DHCP=yes
+NET
+systemctl enable systemd-networkd systemd-resolved systemd-timesyncd ssh pr7tv.service pr7tv-update.timer
+systemctl disable getty@tty1.service || true
+systemctl set-default multi-user.target
+# boot doesn't wait for the network (the shares mount when first used)
+systemctl disable systemd-networkd-wait-online.service || true
+systemctl mask systemd-networkd-wait-online.service
+
+# the splash: Paragon TV's loading screen
+plymouth-set-default-theme pr7tv
+update-initramfs -u -k all

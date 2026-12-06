@@ -1,0 +1,11 @@
+#!/bin/sh
+# The stick's own boot menu names the system (live-build writes "Live system (amd64)" itself) and starts it
+# without waiting.
+set -e
+for f in boot/grub/grub.cfg boot/grub/*.cfg isolinux/*.cfg; do
+    [ -f "$f" ] || continue
+    sed -i -e 's/Live system (amd64 fail-safe mode)/Paragon PR7-TV (safe graphics)/g' \
+           -e 's/Live system (amd64)/Paragon PR7-TV/g' -e 's/Live system/Paragon PR7-TV/g' "$f"
+done
+[ -f boot/grub/config.cfg ] && sed -i 's/^set timeout=.*/set timeout=3/' boot/grub/config.cfg || true
+grep -h "menuentry\|label" boot/grub/grub.cfg 2>/dev/null | head -5 || true

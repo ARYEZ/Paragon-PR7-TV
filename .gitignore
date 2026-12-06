@@ -5,3 +5,18 @@ __pycache__/
 /dist/
 *.egg-info/
 .venv/
+# live-build's work (live/build.sh)
+live/.build/
+live/build.log
+live/cache/
+live/chroot/
+live/binary/
+live/*.iso
+live/*.contents
+live/*.files
+live/*.packages
+live/*.zsync
+live/chroot.*
+live/binary.*
+live/config/includes.chroot/opt/
+live/config/includes.chroot/usr/share/plymouth/themes/pr7tv/loading.png

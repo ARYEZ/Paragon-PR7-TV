@@ -1,0 +1,12 @@
+[Unit]
+Description=Paragon PR7-TV update check (made ready; used once the television is off)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/pr7tv/current
+Environment=PYTHONPATH=/opt/pr7tv/current
+ExecStart=/opt/pr7tv/current/venv/bin/python -m pr7tv.system.update check
+Nice=10
+IOSchedulingClass=idle

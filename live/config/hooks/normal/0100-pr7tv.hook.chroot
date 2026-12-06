@@ -1,0 +1,22 @@
+#!/bin/sh
+# PR7-TV itself: its code came in at /opt/pr7tv/releases/<version> (live/build.sh); here its Python environment
+# (Debian 13's python3 and PySide6 / mpv / mutagen from pip), the current link, and a check that it all imports:
+# a broken environment stops the build, not the box.
+set -e
+cd /opt/pr7tv/releases
+version=$(ls)
+[ "$(echo "$version" | wc -l)" = 1 ] || { echo "expected one release, found: $version"; exit 1; }
+release=/opt/pr7tv/releases/$version
+sha=$(sha256sum "$release/requirements.txt" | cut -d' ' -f1)
+venv=/opt/pr7tv/venvs/$sha
+python3 -m venv "$venv"
+"$venv/bin/pip" install -q --no-cache-dir --upgrade pip
+"$venv/bin/pip" install -q --no-cache-dir -r "$release/requirements.txt"
+touch "$venv/.complete"
+ln -sfn "../../venvs/$sha" "$release/venv"
+ln -sfn "releases/$version" /opt/pr7tv/current
+"$venv/bin/python" -m compileall -q /opt/pr7tv/releases > /dev/null
+cd /opt/pr7tv/current
+QT_QPA_PLATFORM=offscreen ./venv/bin/python -c "import pr7tv.ui.app, pr7tv.system.install, pr7tv.system.update, mpv, PySide6.QtQuick" \
+    || { echo "PR7-TV doesn't import"; exit 1; }
+echo "PR7-TV $version in /opt/pr7tv (venv $sha)"

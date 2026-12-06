@@ -1,0 +1,23 @@
+# Paragon PR7-TV on the box's screen: the stick's installer and the first setup (text screens on tty1),
+# then PR7-TV under X. As Kodi on LibreELEC: root, started at boot, started again if it ever stops.
+[Unit]
+Description=Paragon PR7-TV
+After=systemd-user-sessions.service plymouth-start.service systemd-logind.service network.target remote-fs.target
+Conflicts=getty@tty1.service plymouth-quit.service
+
+[Service]
+ExecStart=/usr/libexec/pr7tv/session
+User=root
+WorkingDirectory=/storage
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty
+StandardOutput=tty
+StandardError=journal
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -41,6 +41,7 @@ MEDIA = os.path.join(HERE, "media") + os.sep
 NOTE_SECONDS = 7.0     # Paragon TV's notification time for "Tune in at ..."
 SHORT_NOTE_SECONDS = 2.0   # ... and for "Muted", "Blackout Activated" and the like
 SIDEBAR_KEYS = (Qt.Key.Key_C, Qt.Key.Key_M, Qt.Key.Key_S, Qt.Key.Key_Menu)   # context menu, M, S
+RESTART_CODE = 75        # "start me again" (the standalone box's session: a new version is ready)
 BACK_KEYS = (Qt.Key.Key_Escape, Qt.Key.Key_Backspace)
 SELECT_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
 NOT_YET = { "homespeeddial": "Paragon Home",
@@ -123,13 +124,18 @@ class Remote(QObject):
 
 
 class App:
-    def __init__(self, data_dir, windowed=False, clock=time.time, video=False, schedule=True):
+    def __init__(self, data_dir, windowed=False, clock=time.time, video=False, schedule=True, audio_device=None,
+                 restart_when=None):
         """video: play with mpv (prepare_qt() must have run before the QGuiApplication); else the
-        stand-in, which keeps time with no picture. schedule: carry out the day plan."""
+        stand-in, which keeps time with no picture. schedule: carry out the day plan. audio_device: mpv's
+        (the standalone box's: pr7tv.system.audio). restart_when: a file (the standalone box's update made
+        ready); while it's there, PR7-TV ends with RESTART_CODE as soon as the television is off and nothing
+        runs in the background, and the box's session starts the new version, still off."""
         self.clock = clock
+        self.restart_when = restart_when
         if video:
             from .video import MpvPlayer
-            self.player = MpvPlayer(locate=lambda path: self._local_path(path))
+            self.player = MpvPlayer(locate=lambda path: self._local_path(path), audio_device=audio_device)
         else:
             self.player = StandInPlayer(clock)
         self.video = None
@@ -278,6 +284,10 @@ class App:
         tv = self.station.tv
         if tv and not tv.stopped and not tv.tick():
             self.station.turn_off()
+        if (self.restart_when and not self.station.on and self.maintaining is None and not self.station.busy.locked()
+                and os.path.exists(self.restart_when)):
+            logging.getLogger("pr7tv").info("the television is off and a new version is ready: restarting into it")
+            self.quit(RESTART_CODE)
 
     def redraw(self):
         self.player.check_end()
@@ -793,9 +803,9 @@ class App:
             self.after_dialog = (self.clock() + dialog.close_seconds, dialog.cancel())
         return True
 
-    def quit(self):
+    def quit(self, code=0):
         self.shutdown()            # while the window is still up
-        QGuiApplication.quit()
+        QGuiApplication.exit(code)
 
     def shutdown(self):
         """On the way out: the television off (times saved), then mpv closed after its picture."""
@@ -906,6 +916,11 @@ def main(argv=None):
     parser.add_argument("--windowed", action="store_true")
     parser.add_argument("--no-video", action="store_true", help="no mpv: channels keep time with no picture")
     parser.add_argument("--no-schedule", action="store_true", help="don't carry out the day plan (for trying it out)")
+    parser.add_argument("--start-off", action="store_true", help="start with the television off (the day plan or "
+                        "the remote turns it on)")
+    parser.add_argument("--audio-device", default=None, help="mpv's sound output, e.g. alsa/hdmi:CARD=PCH,DEV=0")
+    parser.add_argument("--restart-when", default=None, metavar="FILE",
+                        help="end with exit code %d once the television is off while FILE exists" % RESTART_CODE)
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     video = not args.no_video
@@ -918,9 +933,11 @@ def main(argv=None):
             logging.getLogger("pr7tv").error("no video: mpv can't load (%s); install libmpv2 and python-mpv", error)
             video = False
     qt = QGuiApplication(sys.argv[:1])
-    app = App(args.data, windowed=args.windowed, video=video, schedule=not args.no_schedule)
+    app = App(args.data, windowed=args.windowed, video=video, schedule=not args.no_schedule,
+              audio_device=args.audio_device or None, restart_when=args.restart_when)
     qt.aboutToQuit.connect(app.shutdown)
-    app.turn_on()
+    if not args.start_off:
+        app.turn_on()
     return qt.exec()
 
 

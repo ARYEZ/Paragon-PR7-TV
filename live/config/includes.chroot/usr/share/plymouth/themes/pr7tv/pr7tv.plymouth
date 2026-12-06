@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Paragon PR7-TV
+Description=Paragon TV's loading screen
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/pr7tv
+ScriptFile=/usr/share/plymouth/themes/pr7tv/pr7tv.script

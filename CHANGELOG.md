@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.0.28
+
+- **The standalone image** (live/, built by CI with Debian's live-build, as PR7-OS is): Debian 13 with no
+  desktop, X alone and PR7-TV full screen, started at boot as Kodi is on LibreELEC (root, restarted if it ever
+  stops), Paragon TV's "NOW LOADING" picture as the boot splash. The USB stick's first screen offers to install
+  PR7-TV on the box or to run it from the stick.
+- **The installer keeps the box's Paragon TV**: from a LibreELEC disk (its STORAGE partition) it takes Paragon
+  TV's data folder, the logos, skin.paragon's font and genre pictures, root's SSH keys, the box's name, time zone,
+  fixed address (connman) and Kodi's sound output into memory, erases the disk (GPT: BIOS boot, EFI, system:
+  starts with UEFI or BIOS), copies the system on and puts it all back at the same places. A box without
+  Paragon TV asks for another box to copy it from over SSH on its first start.
+- The box looks like a LibreELEC box from outside (/storage, Paragon TV's paths, root over SSH), so masters and
+  satellites of either kind work together during the move. The shares the channels play from are found in the
+  channel files and mounted at /mnt/pr7tv (read-write: the master's NFO renamers rename on the server).
+- **Updates**: every version on main is published as a release (the code and pr7tv-update.json). Each box checks
+  daily, gets a new version ready beside the running one, and switches when the television is off (PR7-TV ends
+  with code 75 and comes back off); three quick failures in a row go back to the version before.
+- Sound: ALSA straight to the output Kodi used (carried over), else the HDMI output a screen is on (mpv's
+  --audio-device; new options `--audio-device`, `--start-off`, `--restart-when`).
+- **The push no longer uses rsync, ever.** Paragon TV's rsync line (`rsync -az --delete <data>/cache/
+  root@SAT:<data>/`) copies the cache's contents into the satellite's data folder and deletes everything else
+  there (settings.xml, settings2.xml, the cache folder). The LibreELEC masters have no rsync and always took
+  the scp route, which works; a Debian master would have rsync. PR7-TV now always takes the scp route.
+- CI installs the image over a stand-in LibreELEC box in QEMU, starts the installed box with BIOS and UEFI and
+  checks PR7-TV plays its channel there (tools/boot_test.py; screenshots on the ci-boot-screens branch).
+
 ## 0.0.27
 
 - **Master and satellites.** The master's Phase 5 push, as Paragon TV's ptv_push_to_satellites.py: to each

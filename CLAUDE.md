@@ -14,6 +14,9 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   only Python, Qt and the video engine. Settings, channels and history live in the same places either way.
 - Runs on the owner's boxes (Alpha ... Epsilon, today on LibreELEC + Kodi 17.6, VAAPI video, media over NFS
   from 10.0.0.39). Master / satellite roles carry over.
+- **The standalone box** (2026-12-06): installed from a USB stick over the box's disk (LibreELEC-style), keeping
+  the Paragon TV that was on it ("copy from the old box"; a box without it copies from another box over SSH at
+  first start); **updates itself daily from the GitHub releases**.
 
 ## How it's built
 
@@ -171,6 +174,9 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   override for PR7-TV boxes. Needs root SSH keys from the master (BatchMode), as the boxes have today.
   Station.turn_on reloads PtvConfig in place (each Paragon TV start read its settings). Satellite
   Alignment (whole add-on copy) not ported.
+  **Always scp, never rsync** (deliberate difference, told to the owner 2026-12-06): Paragon TV's rsync line
+  (`rsync -az --delete <data>/cache/ root@SAT:<data>/`) empties the satellite's data folder; the LibreELEC
+  masters have no rsync, so they always took scp, which is what PR7-TV does.
 - `ui/filebrowser.py` (no Qt) + `qml/FileBrowser.qml`: On Demand = Dialog().browse(1, ..., "video", mask) ->
   CGUIDialogFileBrowser (skin FileBrowser.xml): sources = the video mounts (named by share), "..", folders
   then masked files by natural label, hidden left out; Backspace = Kodi's Back (up, closes at the root),
@@ -223,6 +229,39 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   script.paragontv repository is private), shares found in the m3u files and mounted ro, ForceChannelReset /
   Channel_N_changed set false in the copy (no library is scanned for a try-out), --no-schedule.
   Tests: tests/test_screen_state.py, tests/test_ui.py (renders off-screen; CI installs Qt's libraries).
+
+## The standalone box (live/, pr7tv/system)
+
+- `live/`: Debian live-build (live/build.sh in a privileged debian:trixie container; CI's iso job). No desktop,
+  no live-config, no Debian installer: X (xinit, no window manager) and PR7-TV, root, `pr7tv.service` on tty1
+  (session: the stick's installer, the first setup, `update apply`, xinit -> xsession: PR7-TV in a loop; exit 75
+  or 0 = start again off, a crash = start again on, 3 quick crashes = `update rollback`). systemd-networkd,
+  resolved, timesyncd, sshd (root allowed; password "pr7tv"), plymouth theme pr7tv = ui/media/LOADING BG.png
+  (copied in at build time). PR7-TV in /opt/pr7tv/releases/<v> with venv -> /opt/pr7tv/venvs/<requirements
+  sha256> (made in the 0100 hook from pip), links current / previous / next.
+- **LibreELEC's layout on purpose**: root's home /storage, data folder /storage/.kodi/userdata/addon_data/
+  script.paragontv, logos /storage/.kodi/addons/script.paragontv/resources/logos (DATA/logos is a link to it),
+  root's keys /storage/.ssh. So the push and the master-preset look-up work between LibreELEC and PR7-TV boxes
+  with no settings, and the carry-over is a copy at the same paths.
+- `pr7tv/system/` (stdlib only): `carry.py` (CARRIED paths; copy / fetch over sshpass+scp / find_storage;
+  settle: hostname, time zone, connman fixed address -> systemd-networkd, ssh modes, shares -> pr7tv.json +
+  fstab block (nfs rw, automount), Kodi's audiodevice -> pr7tv.json "audio_device", the logos link),
+  `install.py` (whiptail screens; carry from any STORAGE partition into /run first; sgdisk BIOS boot + EFI +
+  ext4; unsquashfs the stick's squashfs; live packages purged; initramfs made afresh; grub-install i386-pc and
+  x86_64-efi --removable --no-nvram; kernel options pr7tv.autoinstall=/dev/X and pr7tv.test for the boot test),
+  `setup.py` (first start without data), `update.py` (releases/latest/download/pr7tv-update.json; sha256;
+  venv per requirements, marked .complete; tidy), `audio.py` (carried device, else the HDMI with a screen from
+  /proc/asound ELDs), `dialog.py` (whiptail in Paragon colours; `report` = serial lines for the boot test),
+  `shares.py` (also used by tools/try_setup.py).
+- App options for it: `--start-off`, `--audio-device`, `--restart-when FILE` (App.restart_when: ends with
+  RESTART_CODE 75 when the television is off, nothing runs in the background and FILE exists).
+- CI: `release` (every new version on main: git archive tarball + pr7tv-update.json; "latest" only if newest),
+  `iso` (when live/, pr7tv/system/, tools/boot_test.py or the workflow change on main, or by hand): build,
+  `tools/boot_test.py` in QEMU (installs over an ext4 "STORAGE" stand-in with one channel playing a test
+  pattern, boots the result with SeaBIOS and OVMF, the stick through its own menu), screenshots force-pushed to
+  the `ci-boot-screens` branch, ISO added to the version's release. tests/test_live.py checks the build files.
+- Not yet: Wi-Fi, HDMI-CEC remote, Debian's own security updates on the boxes, a way to change settings
+  (address, password) other than SSH.
 
 ## The video test (tools/)
 
@@ -282,4 +321,6 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
 
 - Behaviour questions: do what Paragon TV does. Fixing a Paragon TV bug is a decision for the owner: say so.
 - Tests: `python -m pytest`. Never the real settings or system.
-- Releases: bump `__version__` in `pr7tv/__init__.py`, add a `## x.y.z` to CHANGELOG.md. 0.0.x is pre-release.
+- Releases: bump `__version__` in `pr7tv/__init__.py`, add a `## x.y.z` to CHANGELOG.md. 0.0.x is pre-release,
+  but **every new version on main is published and the standalone boxes install it** (CI's release job): only
+  put a version on main that the tests pass with.

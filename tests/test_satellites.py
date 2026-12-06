@@ -46,12 +46,14 @@ def test_the_push_to_two_satellites(tmp_path):
     assert first[1] == ["ssh", "root@10.0.0.11", "mkdir -p " + data + "cache"]
     assert first[2] == ["scp", "-o", "ConnectTimeout=10", str(tmp_path / "settings2.xml"), "root@10.0.0.11:" + data]
     assert first[3][-1] == "root@10.0.0.11:" + data and first[3][-2].endswith("excluded_recommendation_genres.json")
-    assert first[4] == ["rsync", "-az", "--delete", str(tmp_path / "cache") + "/", "root@10.0.0.11:" + data]
-    assert first[6] == ["rsync", "-az", "--delete", str(tmp_path / "logos") + "/",
+    assert first[4] == ["scp", "-r", "-o", "ConnectTimeout=10", str(tmp_path / "cache") + "/", "root@10.0.0.11:" + data]
+    assert first[6] == ["scp", "-r", "-o", "ConnectTimeout=10", str(tmp_path / "logos") + "/",
                         "root@10.0.0.11:/storage/.kodi/addons/script.paragontv/resources/logos/"]
+    # never rsync, even where this machine has it: Paragon TV's rsync line empties a satellite's data folder
+    assert not any(c[0] in ("rsync", "which") for c in calls)
 
 
-def test_a_satellite_that_doesnt_answer_and_no_rsync(tmp_path):
+def test_a_satellite_that_doesnt_answer(tmp_path):
     ok, calls, said = _push(tmp_path, {"EnableMasterPush": "true", "SlaveIP1": "10.0.0.11", "SlaveIP2": "10.0.0.12"},
                             failing=("10.0.0.12 echo",), rsync=False)
     assert said[-1] == ("Push Complete", "Updated 1 satellite(s)")
@@ -63,7 +65,7 @@ def test_a_satellite_that_doesnt_answer_and_no_rsync(tmp_path):
 def test_nothing_to_push(tmp_path):
     assert _push(tmp_path, {"EnableMasterPush": "false", "SlaveIP1": "x"})[2] == []
     assert _push(tmp_path, {"EnableMasterPush": "true"})[2] == [("PTV Push", "No satellites configured")]
-    ok, calls, said = _push(tmp_path, {"EnableMasterPush": "true", "SlaveIP1": "x"}, failing=("rsync",))
+    ok, calls, said = _push(tmp_path, {"EnableMasterPush": "true", "SlaveIP1": "x"}, failing=("-r",))
     assert not ok and said[-1] == ("Push Failed", "Failed to update satellites")
 
 

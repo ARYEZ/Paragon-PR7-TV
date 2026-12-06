@@ -5,6 +5,11 @@ on:
     branches: ["**"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      iso:
+        description: "Build and boot-test the standalone image (added to this version's release)"
+        type: boolean
+        default: false
 
 jobs:
   tests:
@@ -26,3 +31,141 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: python -m pytest -v -rs --timeout=120
+
+  release:
+    # Every version on main is published: the standalone boxes update themselves from the latest release
+    # (pr7tv.system.update reads its pr7tv-update.json). A version already released is left alone.
+    needs: tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Which version, and is it out yet?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(python3 -c 'import pr7tv; print(pr7tv.__version__)')
+          echo "PR7TV_VERSION=$v" >> "$GITHUB_ENV"
+          if gh release view "v$v" --repo "${{ github.repository }}" > /dev/null 2>&1; then
+            echo "v$v is already released."
+          else
+            echo "v$v has no release yet: publishing it."; echo "PUBLISH=1" >> "$GITHUB_ENV"
+          fi
+      - name: The update (PR7-TV's code) and its manifest
+        if: env.PUBLISH == '1'
+        run: |
+          v=$PR7TV_VERSION
+          git archive --format=tar.gz --prefix="pr7tv-$v/" -o "pr7tv-$v.tar.gz" HEAD \
+            pr7tv requirements.txt LICENSE NOTICE.md README.md CHANGELOG.md
+          python3 - <<'PY'
+          import hashlib, json, os, re
+          v = os.environ["PR7TV_VERSION"]
+          name = "pr7tv-%s.tar.gz" % v
+          sha = hashlib.sha256(open(name, "rb").read()).hexdigest()
+          json.dump({"version": v, "file": name, "sha256": sha}, open("pr7tv-update.json", "w"), indent=1)
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(r"^## " + re.escape(v) + r"\b.*?$(.*?)(?=^## |\Z)", text, re.M | re.S)
+          notes = (m.group(1).strip() if m else "Paragon PR7-TV " + v) + "\n"
+          notes += ("\nStandalone boxes take this version by themselves (daily check; used once the television is "
+                    "off). For a new box, use the newest release that has an ISO.\n")
+          open("release-notes.md", "w", encoding="utf-8").write(notes)
+          PY
+          cat pr7tv-update.json release-notes.md
+      - name: Newest version? (an older one built more slowly mustn't become "latest")
+        if: env.PUBLISH == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/releases?per_page=100" --jq '[.[].tag_name]' > tags.json
+          python3 - <<'PY'
+          import json, os
+          key = lambda v: tuple(int(x) if x.isdigit() else 0 for x in v.lstrip("v").split("."))
+          newest = all(key(os.environ["PR7TV_VERSION"]) >= key(t) for t in json.load(open("tags.json")))
+          open(os.environ["GITHUB_ENV"], "a").write("LATEST=%s\n" % ("true" if newest else "false"))
+          PY
+      - name: Release
+        if: env.PUBLISH == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$PR7TV_VERSION" --repo "${{ github.repository }}" --target "$GITHUB_SHA" \
+            --title "Paragon PR7-TV $PR7TV_VERSION" --notes-file release-notes.md --latest="$LATEST" \
+            "pr7tv-$PR7TV_VERSION.tar.gz" pr7tv-update.json
+
+  iso:
+    # The standalone image: built when live/, the box's own parts or this workflow change on main, or by hand
+    # (workflow_dispatch with "iso"); then installed and started in QEMU (tools/boot_test.py), its screenshots
+    # pushed to the ci-boot-screens branch and the ISO added to the version's release.
+    needs: [tests, release]
+    if: ${{ !cancelled() && needs.tests.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build it this time?
+        run: |
+          echo "PR7TV_VERSION=$(python3 -c 'import pr7tv; print(pr7tv.__version__)')" >> "$GITHUB_ENV"
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            [ "${{ inputs.iso }}" = true ] && echo "BUILD=1" >> "$GITHUB_ENV"
+          elif git diff --name-only "${{ github.event.before }}" "$GITHUB_SHA" 2>/dev/null \
+               | grep -qE '^(live/|pr7tv/system/|tools/boot_test.py|.github/workflows/)'; then
+            echo "BUILD=1" >> "$GITHUB_ENV"
+          fi
+          grep -q BUILD=1 "$GITHUB_ENV" && echo "Building the image." || echo "Nothing for the image changed."
+      - name: Room for the build (the runner's preinstalled SDKs out)
+        if: env.BUILD == '1'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          docker image prune -af > /dev/null
+          df -h /
+      - name: Build the ISO (Debian's live-build, in Debian 13)
+        if: env.BUILD == '1'
+        run: |
+          docker run --rm --privileged -v "$PWD:/work" debian:trixie bash /work/live/build.sh
+          iso=$(ls live/*.iso | head -1)
+          sudo chown "$USER" "$iso"
+          mv "$iso" "PR7-TV-$PR7TV_VERSION-amd64.iso"
+          sha256sum "PR7-TV-$PR7TV_VERSION-amd64.iso" > "PR7-TV-$PR7TV_VERSION-amd64.iso.sha256"
+          ls -la PR7-TV-*
+          tail -n 40 live/build.log
+      - name: Install it and start it (QEMU with KVM) and take screenshots
+        if: env.BUILD == '1'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -q
+          sudo apt-get install -y -q qemu-system-x86 ovmf xorriso ffmpeg e2fsprogs python3-pil
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=25 -f lavfi -i sine=frequency=440 -t 150 \
+            -c:v libx264 -pix_fmt yuv420p -c:a aac clip.mp4
+          /usr/bin/python3 tools/boot_test.py "PR7-TV-$PR7TV_VERSION-amd64.iso" clip.mp4 shots
+      - name: Screenshots to the ci-boot-screens branch (written only by CI)
+        if: always() && env.BUILD == '1'
+        run: |
+          mkdir -p shots && cd shots
+          rm -rf work
+          sudo cp ../live/build.log build.log 2>/dev/null && sudo chown "$USER" build.log || true
+          echo "$GITHUB_SHA" > commit.txt
+          git init -q && git checkout -q -b ci-boot-screens
+          git add -A
+          git -c user.name="PR7-TV CI" -c user.email="ci@users.noreply.github.com" commit -qm "Boot test of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-boot-screens
+      - name: The ISO added to the version's release (a release file holds at most 2 GB)
+        if: env.BUILD == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          iso="PR7-TV-$PR7TV_VERSION-amd64.iso"
+          if ! gh release view "v$PR7TV_VERSION" --repo "${{ github.repository }}" > /dev/null 2>&1; then
+            echo "v$PR7TV_VERSION isn't released (not on main?): the ISO isn't published."; exit 0
+          fi
+          if [ "$(stat -c %s "$iso")" -ge 2000000000 ]; then
+            split -b 1900M -d -a 1 "$iso" "$iso.part" && rm "$iso"
+          fi
+          gh release upload "v$PR7TV_VERSION" --repo "${{ github.repository }}" --clobber PR7-TV-*.iso* \
+            shots/stick.png shots/bios.png

@@ -1,0 +1,36 @@
+#!/bin/bash
+# Inside X (no window manager): PR7-TV full screen, started again whenever it ends.
+#   exit 75: a new version is ready and the television is off -> the new one, still off;
+#   exit 0:  quit with the remote -> started again, off (as Kodi stayed up when Paragon TV was closed);
+#   anything else (a crash): started again, on; three quick crashes in a row -> back to the version before.
+APP=/opt/pr7tv
+DATA=/storage/.kodi/userdata/addon_data/script.paragontv
+py() { (cd "$APP/current" && PYTHONPATH="$APP/current" exec "$APP/current/venv/bin/python" "$@"); }
+report() { echo "$*" >&2; grep -qw pr7tv.test /proc/cmdline && echo "$*" > /dev/ttyS0; return 0; }
+
+xset s off -dpms s noblank
+plymouth quit --retain-splash 2>/dev/null
+mode=
+fails=0
+while true; do
+    py -m pr7tv.system.update apply > /dev/null 2>&1
+    audio=$(py -m pr7tv.system.audio "$DATA" 2>/dev/null)
+    started=$(date +%s)
+    report "PR7TV-RUNNING $(readlink $APP/current) ${mode:-on} sound=${audio:-default}"
+    py -m pr7tv --data "$DATA" $mode --audio-device "$audio" --restart-when "$APP/next"
+    code=$?
+    report "PR7TV-ENDED $code"
+    mode=
+    if [ "$code" = 75 ] || [ "$code" = 0 ]; then
+        mode=--start-off
+        fails=0
+        sleep 1
+        continue
+    fi
+    if [ $(( $(date +%s) - started )) -lt 120 ]; then fails=$((fails + 1)); else fails=0; fi
+    if [ "$fails" -ge 3 ] && py -m pr7tv.system.update rollback; then
+        report "PR7TV-ROLLED-BACK $(readlink $APP/current)"
+        fails=0
+    fi
+    sleep 2
+done

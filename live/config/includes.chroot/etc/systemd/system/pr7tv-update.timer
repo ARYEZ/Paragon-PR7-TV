@@ -1,0 +1,11 @@
+[Unit]
+Description=Paragon PR7-TV daily update check
+
+[Timer]
+OnBootSec=15min
+OnCalendar=daily
+RandomizedDelaySec=2h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

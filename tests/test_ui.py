@@ -339,6 +339,17 @@ for _ in range(80):
 assert seen == ["Phase 2: Maintenance - Alpha", "Updating video library...", "Channel reset scheduled for next startup",
                 "Maintenance completed: Video Library Updated, Channel Reset Flag Set",
                 "Phase 3: First Startup - Alpha"], seen
+# the standalone box's update: PR7-TV restarts into it once the television is off, not before
+flag = os.path.join(tmp, "next")
+open(flag, "w").close()
+app.restart_when = flag
+codes = []
+app.quit = lambda code=0: codes.append(code)
+app.tv_tick()
+assert codes == []
+app.station.turn_off()
+app.tv_tick()
+assert codes == [75], codes
 print("PLAN OK")
 '''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)

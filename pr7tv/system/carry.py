@@ -1,0 +1,273 @@
+"""What a standalone box takes over from the Paragon TV box it replaces, and settling it in.
+
+Taken (paths in LibreELEC's /storage, put at the same places in the new /storage):
+
+- Paragon TV's data folder (settings, channels, history) and the channel logos;
+- skin.paragon's Bebas Neue and genre pictures, into the data folder's fonts/ and skin/flags/genre (where
+  PR7-TV looks; never part of PR7-TV's code: the font's licence, the pictures' size);
+- root's SSH keys (.ssh: the master's push key, the keys the satellites let in);
+- the box's name, time zone and fixed network address (LibreELEC's .cache/hostname, .cache/timezone,
+  .cache/connman) and Kodi's sound output (guisettings.xml).
+
+From where: the box's own LibreELEC disk when PR7-TV is installed over it (the installer reads it before
+the disk is wiped; `find_storage`), or another box over SSH (the first setup; `fetch`).
+
+`settle` then makes the new system match: name, time zone, network, the shares the channels play from
+(pr7tv.json and /etc/fstab), the sound output (pr7tv.json "audio_device"), DATA/logos.
+"""
+
+import configparser
+import json
+import os
+import re
+import shutil
+import subprocess
+import xml.etree.ElementTree as ET
+
+from . import DATA_REL, LOGOS_REL, MOUNT_ROOT
+from .shares import write_sources
+
+# (in the old /storage, in the new /storage)
+CARRIED = [
+    (DATA_REL, DATA_REL),
+    (LOGOS_REL, LOGOS_REL),
+    (".kodi/addons/skin.paragon/fonts/BebasNeue.ttf", DATA_REL + "/fonts/BebasNeue.ttf"),
+    (".kodi/addons/skin.paragon/media/flags/genre", DATA_REL + "/skin/flags/genre"),
+    (".ssh", ".ssh"),
+    (".cache/hostname", ".cache/hostname"),
+    (".cache/timezone", ".cache/timezone"),
+    (".cache/connman", ".cache/connman"),
+    (".kodi/userdata/guisettings.xml", ".kodi/userdata/guisettings.xml"),
+]
+
+FSTAB_MARK = "# Paragon PR7-TV: the shares the channels play from"
+NFS_OPTIONS = "rw,soft,timeo=150,retrans=3,_netdev,nofail,x-systemd.automount,x-systemd.mount-timeout=30"
+
+
+def has_paragon(storage):
+    return os.path.isfile(os.path.join(storage, DATA_REL, "settings2.xml"))
+
+
+def copy(old, new):
+    """Everything in CARRIED that `old` (a /storage) has, into `new`. What was copied (old paths)."""
+    copied = []
+    for source, target in CARRIED:
+        src, dst = os.path.join(old, source), os.path.join(new, target)
+        if not os.path.lexists(src):
+            continue
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        if os.path.isdir(src) and not os.path.islink(src):
+            shutil.copytree(src, dst, symlinks=True, dirs_exist_ok=True)
+        else:
+            shutil.copy2(src, dst, follow_symlinks=False)
+        copied.append(source)
+    return copied
+
+
+def find_storage(lsblk_json):
+    """LibreELEC's storage partitions (ext4 labelled STORAGE) in `lsblk -J -p -o PATH,LABEL,FSTYPE`'s output."""
+    found = []
+
+    def walk(devices):
+        for device in devices or []:
+            if (device.get("label") or "").upper() == "STORAGE" and device.get("fstype") == "ext4":
+                found.append(device["path"])
+            walk(device.get("children"))
+
+    walk(json.loads(lsblk_json).get("blockdevices"))
+    return found
+
+
+def fetch(host, password, new, run=subprocess.run):
+    """CARRIED from another box over SSH (root, its password), into `new`. What came (old paths); a box
+    without Paragon TV's data raises OSError with why."""
+    env = dict(os.environ, SSHPASS=password)
+    ssh = ["-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=10",
+           "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR"]
+    probe = run(["sshpass", "-e", "ssh"] + ssh + ["root@%s" % host, "test -f /storage/%s/settings2.xml" % DATA_REL],
+                env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if probe.returncode == 5 or b"denied" in (probe.stderr or b"").lower():
+        raise OSError("the password wasn't accepted")
+    if probe.returncode == 1:
+        raise OSError("%s has no Paragon TV data" % host)
+    if probe.returncode != 0:
+        raise OSError("can't reach %s over SSH (is SSH on?)" % host)
+    copied = []
+    for source, target in CARRIED:
+        dst = os.path.join(new, target)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        result = run(["sshpass", "-e", "scp", "-r", "-p", "-q"] + ssh + ["root@%s:/storage/%s" % (host, source), dst],
+                     env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if result.returncode == 0:
+            copied.append(source)
+    if DATA_REL not in copied:
+        raise OSError("couldn't copy Paragon TV's data from %s" % host)
+    return copied
+
+
+# -- settling in --------------------------------------------------------------------------------------------
+
+def read_hostname(storage):
+    try:
+        with open(os.path.join(storage, ".cache/hostname"), encoding="utf-8") as handle:
+            name = handle.read().strip()
+    except OSError:
+        return None
+    return name if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,62}", name) else None
+
+
+def read_timezone(storage):
+    try:
+        with open(os.path.join(storage, ".cache/timezone"), encoding="utf-8") as handle:
+            text = handle.read()
+    except OSError:
+        return None
+    match = re.search(r"^TIMEZONE=\"?([A-Za-z0-9_+\-/]+)\"?\s*$", text, re.M)
+    return match.group(1) if match else None
+
+
+def read_network(storage):
+    """LibreELEC's (connman's) fixed address for the wired network, if it had one:
+    {"address": "10.0.0.11/24", "gateway": ..., "dns": [...]}; None = automatic (DHCP)."""
+    root = os.path.join(storage, ".cache/connman")
+    try:
+        services = sorted(name for name in os.listdir(root) if name.startswith("ethernet_"))
+    except OSError:
+        return None
+    for name in services:
+        parser = configparser.ConfigParser(interpolation=None, strict=False)
+        try:
+            parser.read(os.path.join(root, name, "settings"), encoding="utf-8")
+        except (configparser.Error, UnicodeDecodeError):
+            continue
+        if not parser.sections():
+            continue
+        section = parser[parser.sections()[0]]
+        if section.get("IPv4.method") != "manual" or not section.get("IPv4.local_address"):
+            continue
+        dns = [server for server in section.get("Nameservers", "").split(";") if server.strip()]
+        return {"address": "%s/%s" % (section["IPv4.local_address"], section.get("IPv4.netmask_prefixlen", "24")),
+                "gateway": section.get("IPv4.gateway"), "dns": dns}
+    return None
+
+
+def read_audio_device(storage):
+    """Kodi's sound output (guisettings.xml audiooutput.audiodevice) as mpv names it: "ALSA:hdmi:CARD=PCH,DEV=0"
+    -> "alsa/hdmi:CARD=PCH,DEV=0"; Kodi's "@" (its surround-mangled front device) -> ALSA's front / default.
+    None for anything else (Kodi's default, PulseAudio)."""
+    try:
+        root = ET.parse(os.path.join(storage, ".kodi/userdata/guisettings.xml")).getroot()
+    except (OSError, ET.ParseError):
+        return None
+    node = root.find("audiooutput/audiodevice")
+    if node is None:
+        node = root.find(".//setting[@id='audiooutput.audiodevice']")
+    device = (node.text or "").strip().split("|")[0] if node is not None else ""
+    if not device.startswith("ALSA:"):
+        return None
+    name = device[len("ALSA:"):]
+    if name in ("@", "default"):
+        return "alsa/default"
+    if name.startswith("@:"):
+        return "alsa/front" + name[1:]
+    return "alsa/" + name
+
+
+def network_file(network):
+    lines = ["[Match]", "Name=en* eth*", "", "[Network]"]
+    if network:
+        lines.append("Address=%s" % network["address"])
+        if network.get("gateway"):
+            lines.append("Gateway=%s" % network["gateway"])
+        lines += ["DNS=%s" % server for server in network.get("dns", [])]
+    else:
+        lines.append("DHCP=yes")
+    return "\n".join(lines) + "\n"
+
+
+def fstab_with(fstab, mounts):
+    """/etc/fstab's text with its PR7-TV block (after FSTAB_MARK) replaced by these NFS mounts."""
+    kept = fstab.split(FSTAB_MARK)[0].rstrip("\n")
+    lines = [FSTAB_MARK] + ["%s %s nfs %s 0 0" % (source, local, NFS_OPTIONS) for source, local in mounts]
+    return (kept + "\n\n" if kept else "") + "\n".join(lines) + "\n"
+
+
+def settle(root="/", storage="/storage"):
+    """The new system made to match what was carried into `storage` (root: the new system's /). What was
+    done, as lines for the screen."""
+    done = []
+    etc = os.path.join(root, "etc")
+    data = os.path.join(storage, DATA_REL)
+
+    name = read_hostname(storage)
+    if name:
+        with open(os.path.join(etc, "hostname"), "w", encoding="utf-8") as handle:
+            handle.write(name + "\n")
+        hosts = os.path.join(etc, "hosts")
+        try:
+            with open(hosts, encoding="utf-8") as handle:
+                text = handle.read()
+        except OSError:
+            text = "127.0.0.1\tlocalhost\n"
+        text = re.sub(r"^127\.0\.1\.1\s.*\n?", "", text, flags=re.M).rstrip("\n") + "\n127.0.1.1\t%s\n" % name
+        with open(hosts, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        done.append("Name: %s" % name)
+
+    zone = read_timezone(storage)
+    if zone and os.path.exists(os.path.join(root, "usr/share/zoneinfo", zone)):
+        localtime = os.path.join(etc, "localtime")
+        if os.path.lexists(localtime):
+            os.remove(localtime)
+        os.symlink("/usr/share/zoneinfo/" + zone, localtime)
+        with open(os.path.join(etc, "timezone"), "w", encoding="utf-8") as handle:
+            handle.write(zone + "\n")
+        done.append("Time zone: %s" % zone)
+
+    network = read_network(storage)
+    os.makedirs(os.path.join(etc, "systemd/network"), exist_ok=True)
+    with open(os.path.join(etc, "systemd/network/10-pr7tv.network"), "w", encoding="utf-8") as handle:
+        handle.write(network_file(network))
+    done.append("Network: %s" % (network["address"] if network else "automatic"))
+
+    ssh = os.path.join(storage, ".ssh")
+    if os.path.isdir(ssh):
+        os.chmod(ssh, 0o700)
+        for entry in os.listdir(ssh):
+            path = os.path.join(ssh, entry)
+            if os.path.isfile(path) and not os.path.islink(path):
+                os.chmod(path, 0o644 if entry.endswith(".pub") or entry == "known_hosts" else 0o600)
+        done.append("SSH keys kept")
+
+    if os.path.isdir(os.path.join(data, "cache")):
+        mounts = write_sources(data, MOUNT_ROOT)
+        fstab = os.path.join(etc, "fstab")
+        try:
+            with open(fstab, encoding="utf-8") as handle:
+                text = handle.read()
+        except OSError:
+            text = ""
+        with open(fstab, "w", encoding="utf-8") as handle:
+            handle.write(fstab_with(text, mounts))
+        for _, local in mounts:
+            os.makedirs(os.path.join(root, local.lstrip("/")), exist_ok=True)
+        done.append("Shares: %s" % (", ".join(os.path.basename(local) for _, local in mounts) or "none found"))
+
+    audio = read_audio_device(storage)
+    if audio and os.path.isdir(data):
+        path = os.path.join(data, "pr7tv.json")
+        try:
+            with open(path, encoding="utf-8") as handle:
+                settings = json.load(handle)
+        except (OSError, ValueError):
+            settings = {}
+        settings["audio_device"] = audio
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(settings, handle, indent=1)
+        done.append("Sound: %s" % audio)
+
+    logos = os.path.join(data, "logos")
+    if os.path.isdir(data) and not os.path.lexists(logos):
+        os.makedirs(os.path.join(storage, LOGOS_REL), exist_ok=True)
+        os.symlink("/storage/" + LOGOS_REL, logos)
+    return done

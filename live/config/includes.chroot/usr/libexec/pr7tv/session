@@ -1,0 +1,31 @@
+#!/bin/bash
+# Paragon PR7-TV on the box's screen (pr7tv.service: root on tty1).
+#   from the USB stick: the installer first (pr7tv.system.install), unless "run from the stick" was chosen;
+#   with no Paragon TV data: the first setup (pr7tv.system.setup: copy it from another box);
+#   then the version made ready by the last update check, and X with PR7-TV in it (xsession).
+APP=/opt/pr7tv
+DATA=/storage/.kodi/userdata/addon_data/script.paragontv
+export HOME=/storage TERM=linux LANG=en_US.UTF-8
+py() { (cd "$APP/current" && PYTHONPATH="$APP/current" "$APP/current/venv/bin/python" "$@"); }
+report() { echo "$*" >&2; grep -qw pr7tv.test /proc/cmdline && echo "$*" > /dev/ttyS0; return 0; }
+
+live=
+grep -qw boot=live /proc/cmdline && [ ! -e /run/pr7tv-try ] && live=1
+if [ -n "$live" ] || [ ! -f "$DATA/settings2.xml" ]; then
+    plymouth quit 2>/dev/null
+    clear
+fi
+if [ -n "$live" ]; then
+    report "PR7TV-INSTALLER"
+    py -m pr7tv.system.install || exit 0          # it restarts or shuts the box down itself
+    touch /run/pr7tv-try
+fi
+until [ -f "$DATA/settings2.xml" ]; do
+    report "PR7TV-SETUP"
+    py -m pr7tv.system.setup || exit 0
+done
+py -m pr7tv.system.update apply
+report "PR7TV-STARTING $(hostname) $(readlink $APP/current)"
+plymouth deactivate 2>/dev/null
+exec xinit /usr/libexec/pr7tv/xsession -- /usr/bin/Xorg :0 vt1 -keeptty -nolisten tcp -nocursor -background none \
+    -s 0 -dpms

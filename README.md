@@ -13,7 +13,7 @@ It installs two ways, from the same code with the same settings and channels:
 
 A box moves between the two without rebuilding anything, and master / satellite boxes work the same either way.
 
-**Status: 0.0.9: the engine, the station, the TV overlay, the guide and video (mpv).**
+**Status: 0.0.28: the television, its screens and the day plan; the first standalone image (being tested).**
 
 | Done | |
 |---|---|
@@ -41,12 +41,32 @@ A box moves between the two without rebuilding anything, and master / satellite 
 | On Demand | Kodi's file browser over the video shares; the picked file plays as Special Programming |
 | Playback | The playback settings panel: zoom, volume amplification, audio offset and stream, passthrough, subtitles, set as default |
 | Favorites | Favorite shows: the pop-up 60 seconds before one starts, adding from the library, upcoming airings |
+| Standalone image | A USB stick that installs PR7-TV on a box, keeping the Paragon TV that was on it; the box starts straight into PR7-TV and updates itself (see below) |
 
 Not yet: the sidebar's Paragon Home; typing a favorite's name; Satellite Alignment (installing by hand).
 
 Run it: `python -m pr7tv --data FOLDER` (a Paragon TV data folder with a `pr7tv.json`; see
 `pr7tv/engine/station.py`; `--windowed`, `--no-video`, `--no-schedule`). Screens as pictures:
 `QT_QPA_PLATFORM=offscreen python tools/screenshots.py OUT`.
+
+## The standalone box
+
+The ISO is on the [releases](https://github.com/ARYEZ/Paragon-PR7-TV/releases) (the newest one that has an
+ISO). Write it to a USB stick (balenaEtcher, Rufus in DD mode, or `dd`), start the box from it and pick
+**Install PR7-TV on this box**, then the disk. Like LibreELEC's installer, it erases that disk, but first:
+
+- **A box running LibreELEC with Paragon TV keeps its Paragon TV**: the installer reads it off the disk before
+  erasing it and puts it back: the data folder (channels, settings, history), the logos, the skin's font and
+  genre pictures, root's SSH keys (the master's push keeps working), the box's name, time zone, fixed network
+  address and Kodi's sound output.
+- A box with nothing on it asks, the first time it starts, for another box to copy Paragon TV from (its address
+  and root password; LibreELEC's is "libreelec").
+
+The box then starts straight into PR7-TV, full screen, with the "NOW LOADING" splash. It mounts the server's
+shares the channels use, keeps Paragon TV's places (/storage/.kodi/...) so LibreELEC masters and satellites
+and PR7-TV ones work together, and lets root in over SSH (password "pr7tv" on a fresh install; `passwd` changes
+it). Once a day it checks for a new PR7-TV version and gets it ready; it switches over the next time the
+television is off, and goes back to the version before if the new one won't start.
 
 ## Try it on a computer
 

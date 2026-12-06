@@ -1,0 +1,327 @@
+"""The standalone box's parts (pr7tv/system): the carry-over from LibreELEC, the installer's plan, the first
+setup, the updates and the sound output."""
+
+import hashlib
+import io
+import json
+import os
+import subprocess
+import tarfile
+
+import pytest
+
+from pr7tv.system import DATA_REL, LOGOS_REL, audio, carry, install, setup, update
+
+CHANNEL = ("#EXTM3U\n#EXTINF:1309,American Dad!//5x01//\nnfs://10.0.0.39/mnt/user/TELEVISION/American Dad!/a.mkv\n"
+           "#EXTINF:200,Song//x//\nnfs://10.0.0.39/mnt/user/AUDIO/x/a.mp3\n"
+           "#EXTINF:200,Song//y//\nnfs://10.0.0.39/mnt/user/AUDIO/x/b.flac\n")
+GUISETTINGS = ("<settings><audiooutput><audiodevice>ALSA:hdmi:CARD=PCH,DEV=1</audiodevice>"
+               "<passthrough>false</passthrough></audiooutput></settings>")
+CONNMAN = ("[ethernet_001e06301234_cable]\nName=Wired\nAutoConnect=true\nIPv4.method=manual\n"
+           "IPv4.netmask_prefixlen=24\nIPv4.local_address=10.0.0.11\nIPv4.gateway=10.0.0.1\n"
+           "Nameservers=10.0.0.1;8.8.8.8;\n")
+
+
+def libreelec(storage):
+    """A LibreELEC /storage with Paragon TV on it, as the boxes have."""
+    data = storage / DATA_REL
+    (data / "cache").mkdir(parents=True)
+    (data / "settings2.xml").write_text("<settings/>")
+    (data / "cache" / "channel_1.m3u").write_text(CHANNEL)
+    (storage / LOGOS_REL).mkdir(parents=True)
+    (storage / LOGOS_REL / "Cartoons.png").write_bytes(b"png")
+    font = storage / ".kodi/addons/skin.paragon/fonts/BebasNeue.ttf"
+    font.parent.mkdir(parents=True)
+    font.write_bytes(b"ttf")
+    (storage / ".ssh").mkdir()
+    (storage / ".ssh" / "id_rsa").write_text("key")
+    (storage / ".ssh" / "authorized_keys").write_text("master")
+    (storage / ".cache/connman/ethernet_001e06301234_cable").mkdir(parents=True)
+    (storage / ".cache/connman/ethernet_001e06301234_cable/settings").write_text(CONNMAN)
+    (storage / ".cache/hostname").write_text("Alpha\n")
+    (storage / ".cache/timezone").write_text("TIMEZONE=America/New_York\n")
+    (storage / ".kodi/userdata/guisettings.xml").write_text(GUISETTINGS)
+    return storage
+
+
+def new_root(tmp_path):
+    root = tmp_path / "new"
+    (root / "etc").mkdir(parents=True)
+    (root / "etc/fstab").write_text("UUID=abc / ext4 errors=remount-ro 0 1\n")
+    (root / "etc/hosts").write_text("127.0.0.1\tlocalhost\n127.0.1.1\tpr7tv\n")
+    (root / "usr/share/zoneinfo/America").mkdir(parents=True)
+    (root / "usr/share/zoneinfo/America/New_York").write_bytes(b"TZif")
+    return root
+
+
+def test_carrying_libreelecs_paragon_tv_over(tmp_path):
+    old = libreelec(tmp_path / "old")
+    root = new_root(tmp_path)
+    storage = root / "storage"
+    copied = carry.copy(str(old), str(storage))
+    assert DATA_REL in copied and ".ssh" in copied and ".kodi/addons/skin.paragon/media/flags/genre" not in copied
+    assert (storage / DATA_REL / "fonts/BebasNeue.ttf").read_bytes() == b"ttf"     # where PR7-TV looks for it
+    assert carry.has_paragon(str(storage))
+    done = carry.settle(root=str(root), storage=str(storage))
+    assert done == ["Name: Alpha", "Time zone: America/New_York", "Network: 10.0.0.11/24", "SSH keys kept",
+                    "Shares: AUDIO, TELEVISION", "Sound: alsa/hdmi:CARD=PCH,DEV=1"]
+    assert (root / "etc/hostname").read_text() == "Alpha\n"
+    assert (root / "etc/hosts").read_text() == "127.0.0.1\tlocalhost\n127.0.1.1\tAlpha\n"
+    assert os.readlink(root / "etc/localtime") == "/usr/share/zoneinfo/America/New_York"
+    network = (root / "etc/systemd/network/10-pr7tv.network").read_text()
+    assert "Address=10.0.0.11/24\nGateway=10.0.0.1\nDNS=10.0.0.1\nDNS=8.8.8.8\n" in network
+    fstab = (root / "etc/fstab").read_text()
+    assert fstab.startswith("UUID=abc / ext4")
+    assert "10.0.0.39:/mnt/user/TELEVISION /mnt/pr7tv/TELEVISION nfs rw,soft," in fstab
+    assert (root / "mnt/pr7tv/AUDIO").is_dir()
+    settings = json.loads((storage / DATA_REL / "pr7tv.json").read_text())
+    assert settings["music"] == [{"local": "/mnt/pr7tv/AUDIO", "recorded": "nfs://10.0.0.39/mnt/user/AUDIO"}]
+    assert settings["audio_device"] == "alsa/hdmi:CARD=PCH,DEV=1"
+    assert os.readlink(storage / DATA_REL / "logos") == "/storage/" + LOGOS_REL
+    assert oct((storage / ".ssh/id_rsa").stat().st_mode & 0o777) == "0o600"
+    # settling again (a second copy) replaces PR7-TV's fstab block, doesn't add another
+    carry.settle(root=str(root), storage=str(storage))
+    assert (root / "etc/fstab").read_text().count(carry.FSTAB_MARK) == 1
+
+
+def test_what_kodi_and_libreelec_wrote(tmp_path):
+    storage = tmp_path / "s"
+    (storage / ".kodi/userdata").mkdir(parents=True)
+    guisettings = storage / ".kodi/userdata/guisettings.xml"
+    for kodi, mpv in (("ALSA:@:CARD=PCH,DEV=0", "alsa/front:CARD=PCH,DEV=0"), ("ALSA:@", "alsa/default"),
+                      ("PULSE:Default", None), ("ALSA:hdmi:CARD=HDMI,DEV=0|HDMI", "alsa/hdmi:CARD=HDMI,DEV=0")):
+        guisettings.write_text("<settings><audiooutput><audiodevice>%s</audiodevice></audiooutput></settings>" % kodi)
+        assert carry.read_audio_device(str(storage)) == mpv
+    assert carry.read_network(str(storage)) is None                        # no connman: automatic
+    (storage / ".cache/connman/ethernet_x_cable").mkdir(parents=True)
+    (storage / ".cache/connman/ethernet_x_cable/settings").write_text("[ethernet_x_cable]\nIPv4.method=dhcp\n")
+    assert carry.read_network(str(storage)) is None
+    assert carry.network_file(None).endswith("[Network]\nDHCP=yes\n")
+    (storage / ".cache/hostname").write_text("bad name!\n")
+    assert carry.read_hostname(str(storage)) is None
+    lsblk = json.dumps({"blockdevices": [{"path": "/dev/sda", "label": None, "fstype": None, "children": [
+        {"path": "/dev/sda1", "label": "SYSTEM", "fstype": "vfat"},
+        {"path": "/dev/sda2", "label": "STORAGE", "fstype": "ext4"}]}, {"path": "/dev/sdb", "fstype": "iso9660"}]})
+    assert carry.find_storage(lsblk) == ["/dev/sda2"]
+
+
+def test_copying_from_another_box_over_ssh(tmp_path):
+    calls = []
+
+    def run(command, env=None, **kwargs):
+        calls.append(command)
+        assert env["SSHPASS"] == "libreelec"
+        if command[2] == "ssh":
+            return subprocess.CompletedProcess(command, 0, b"", b"")
+        source = command[-2].split(":", 1)[1]
+        return subprocess.CompletedProcess(command, 0 if "flags/genre" not in source else 1, b"", b"")
+
+    copied = carry.fetch("10.0.0.11", "libreelec", str(tmp_path), run=run)
+    assert DATA_REL in copied and ".kodi/addons/skin.paragon/media/flags/genre" not in copied
+    assert calls[0][-1] == "test -f /storage/%s/settings2.xml" % DATA_REL
+    assert calls[1][-2:] == ["root@10.0.0.11:/storage/" + DATA_REL, str(tmp_path / DATA_REL)]
+    for code, stderr, why in ((5, b"", "password"), (255, b"Permission denied", "password"), (1, b"", "no Paragon TV"),
+                              (255, b"No route to host", "reach")):
+        with pytest.raises(OSError, match=why):
+            carry.fetch("x", "libreelec", str(tmp_path), run=lambda c, **k: subprocess.CompletedProcess(c, code, b"", stderr))
+
+
+def test_the_installers_disks_and_plan():
+    assert install.part("/dev/sda", 3) == "/dev/sda3" and install.part("/dev/nvme0n1", 2) == "/dev/nvme0n1p2"
+    assert install.part("/dev/mmcblk0", 1) == "/dev/mmcblk0p1"
+    lsblk = json.dumps({"blockdevices": [
+        {"path": "/dev/sda", "type": "disk", "size": 128035676160, "model": "SanDisk SSD ", "ro": False},
+        {"path": "/dev/sdb", "type": "disk", "size": 16008609792, "model": "USB Stick", "ro": False},
+        {"path": "/dev/sdc", "type": "disk", "size": 2000000000, "model": "Tiny", "ro": False},
+        {"path": "/dev/sr0", "type": "rom", "size": 900000000, "model": "DVD", "ro": True},
+        {"path": "/dev/zram0", "type": "disk", "size": 9000000000, "model": None, "ro": False}]})
+    assert install.disks(lsblk, medium_disk="/dev/sdb") == [("/dev/sda", "SanDisk SSD  128 GB")]
+    commands = install.partition_commands("/dev/nvme0n1")
+    assert ["mkfs.ext4", "-F", "-q", "-L", "PR7TV", "/dev/nvme0n1p3"] in commands
+    assert any("-t1:ef02" in c for c in commands) and any("-t2:ef00" in c for c in commands)
+    inside = install.chroot_commands("/dev/sda", "6.12.48+deb13-amd64")
+    assert inside[0][:3] == ["dpkg", "--purge", "--force-depends"] and "live-boot" in inside[0]
+    assert ["grub-install", "--target=i386-pc", "--recheck", "/dev/sda"] in inside
+    assert any("--removable" in c and "--no-nvram" in c for c in inside)
+    assert "GRUB_TIMEOUT=0" in install.grub_defaults() and "pr7tv.test" not in install.grub_defaults()
+    assert "console=ttyS0,115200 pr7tv.test" in install.grub_defaults(test=True)
+    assert install.cmdline_value("pr7tv.autoinstall", "boot=live pr7tv.autoinstall=/dev/vda quiet") == "/dev/vda"
+    assert install.cmdline_value("pr7tv.test", "boot=live pr7tv.test") == ""
+    assert install.cmdline_value("pr7tv.test", "boot=live quiet") is None
+
+
+def test_an_install_end_to_end_with_stand_in_commands(tmp_path, monkeypatch):
+    """The installer's steps in order, the carried data in the new /storage, settled."""
+    target = tmp_path / "target"
+    monkeypatch.setattr(install, "TARGET", str(target))
+    medium = tmp_path / "medium"
+    (medium / "live").mkdir(parents=True)
+    (medium / "live/vmlinuz").write_bytes(b"kernel")
+    monkeypatch.setattr(install, "MEDIUM", str(medium))
+    carried = libreelec(tmp_path / "carried")
+    ran = []
+
+    def run(command, **kwargs):
+        ran.append(command)
+        if command[0] == "unsquashfs":            # the stick's system, as unpacked
+            for folder in ("etc/default", "lib/modules/6.12.48+deb13-amd64", "boot", "usr/share/zoneinfo/America"):
+                (target / folder).mkdir(parents=True, exist_ok=True)
+            (target / "etc/hosts").write_text("127.0.0.1\tlocalhost\n")
+            (target / "usr/share/zoneinfo/America/New_York").write_bytes(b"TZif")
+        if command[0] == "blkid":
+            return subprocess.CompletedProcess(command, 0, b"uuid-of-" + command[-1].encode(), b"")
+        return subprocess.CompletedProcess(command, 0, b"", b"")
+
+    progress = []
+    done = install.Installer(run=run).install("/dev/vda", carried=str(carried),
+                                              progress=lambda p, t: progress.append(p))
+    names = [c[0] if c[0] != "chroot" else "chroot " + c[2] for c in ran]
+    assert names.index("wipefs") < names.index("unsquashfs") < names.index("chroot dpkg") < names.index("chroot update-grub")
+    assert names[-2:] == ["sync", "umount"]
+    assert (target / "etc/fstab").read_text().startswith("UUID=uuid-of-/dev/vda3 / ext4")
+    assert (target / "boot/vmlinuz-6.12.48+deb13-amd64").read_bytes() == b"kernel"
+    assert (target / "etc/machine-id").read_text() == ""
+    assert (target / "storage" / DATA_REL / "settings2.xml").exists() and "Name: Alpha" in done
+    assert progress[0] == 2 and progress[-1] == 100
+
+
+def test_a_failing_install_step_stops_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(install, "TARGET", str(tmp_path / "t"))
+    failing = lambda c, **k: subprocess.CompletedProcess(c, 1 if c[0] == "sgdisk" else 0, b"Problem opening", b"")
+    with pytest.raises(RuntimeError, match="sgdisk --zap-all /dev/sda failed:\nProblem opening"):
+        install.Installer(run=failing).install("/dev/sda")
+
+
+class StandInDialog:
+    def __init__(self, answers):
+        self.answers = list(answers)
+        self.messages = []
+
+    def menu(self, title, text, items):
+        return self.answers.pop(0)
+
+    def ask(self, title, text, default="", password=False):
+        return self.answers.pop(0)
+
+    def message(self, title, text):
+        self.messages.append((title, text))
+
+    def progress(self, title, work):
+        return work(lambda percent, text: None)
+
+
+def test_the_first_setup(tmp_path):
+    storage = tmp_path / "storage"
+    tried = []
+
+    def fetch(host, password, into):
+        tried.append((host, password))
+        if password != "libreelec":
+            raise OSError("the password wasn't accepted")
+        libreelec(storage)
+        return [DATA_REL]
+
+    dialog = StandInDialog(["copy", "10.0.0.11", "wrong", "copy", "10.0.0.11", "libreelec"])
+    settled = []
+    assert setup.main(dialog, fetch=fetch, settle=lambda root, storage: settled.append(storage) or ["Name: Alpha"],
+                      apply=lambda: None, storage=str(storage)) == 0
+    assert tried == [("10.0.0.11", "wrong"), ("10.0.0.11", "libreelec")]
+    assert dialog.messages == [("Couldn't copy", "the password wasn't accepted"), ("Copied from 10.0.0.11", "Name: Alpha")]
+    off = []
+    assert setup.main(StandInDialog(["off"]), storage=str(tmp_path / "empty"), poweroff=lambda: off.append(1)) == 1
+    assert off == [1]
+
+
+# -- updates ---------------------------------------------------------------------------------------------------
+
+def release_tarball(version, requirements="mpv>=1.0\n"):
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+        for name, text in (("pr7tv/__init__.py", '__version__ = "%s"\n' % version), ("requirements.txt", requirements)):
+            data = text.encode()
+            info = tarfile.TarInfo("pr7tv-%s/%s" % (version, name))
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+    return buffer.getvalue()
+
+
+class Server:
+    """GitHub's releases, standing in: the manifest and the files."""
+
+    def __init__(self, version, tarball, sha=None):
+        self.files = {"pr7tv-update.json": json.dumps({"version": version, "file": "pr7tv-%s.tar.gz" % version,
+                                                       "sha256": sha or hashlib.sha256(tarball).hexdigest()}).encode(),
+                      "pr7tv-%s.tar.gz" % version: tarball}
+        self.asked = []
+
+    def __call__(self, url, timeout=None):
+        self.asked.append(url)
+        return io.BytesIO(self.files[url.rsplit("/", 1)[1]])
+
+
+def installed(root, version):
+    release = root / "releases" / version
+    (release / "pr7tv").mkdir(parents=True)
+    (root / "venvs" / "abc").mkdir(parents=True)
+    os.symlink("../../venvs/abc", release / "venv")
+    os.symlink("releases/" + version, root / "current")
+
+
+def test_an_update_made_ready_then_used(tmp_path):
+    root = tmp_path / "opt"
+    installed(root, "0.0.27")
+    venvs = []
+    server = Server("0.0.28", release_tarball("0.0.28"))
+    assert update.check(str(root), opener=server, venv=lambda path, req: (venvs.append(path), os.makedirs(path))) == "0.0.28"
+    assert server.asked[0] == update.MANIFEST_URL
+    assert server.asked[1] == "https://github.com/ARYEZ/Paragon-PR7-TV/releases/download/v0.0.28/pr7tv-0.0.28.tar.gz"
+    assert os.readlink(root / "next") == "releases/0.0.28"
+    assert (root / "releases/0.0.28/pr7tv/__init__.py").exists() and update.running_version(str(root)) == "0.0.27"
+    assert os.path.realpath(root / "releases/0.0.28/venv") == venvs[0]
+    # checked again before it's used: nothing downloaded twice
+    assert update.check(str(root), opener=Server("0.0.28", b"x", sha="0"), venv=None) == "0.0.28"
+    assert update.apply(str(root)) == "0.0.28"
+    assert not os.path.lexists(root / "next") and os.readlink(root / "previous") == "releases/0.0.27"
+    assert update.check(str(root), opener=Server("0.0.28", b""), venv=None) is None           # up to date
+    assert update.roll_back(str(root)) == "0.0.27" and update.roll_back(str(root)) is None
+    update.tidy(str(root))
+    assert sorted(os.listdir(root / "releases")) == ["0.0.27"] and os.listdir(root / "venvs") == ["abc"]
+
+
+def test_a_bad_download_is_refused(tmp_path):
+    root = tmp_path / "opt"
+    installed(root, "0.0.27")
+    with pytest.raises(OSError, match="sha256"):
+        update.check(str(root), opener=Server("0.0.28", release_tarball("0.0.28"), sha="0" * 64), venv=None)
+    assert not os.path.lexists(root / "next")
+    assert update.version_key("0.0.10") > update.version_key("0.0.9")
+
+
+def test_the_same_requirements_share_a_venv(tmp_path):
+    root = tmp_path / "opt"
+    installed(root, "0.0.27")
+    requirements = "mpv>=1.0\n"
+    sha = hashlib.sha256(requirements.encode()).hexdigest()
+    (root / "venvs" / sha).mkdir()
+    (root / "venvs" / sha / update.COMPLETE).write_text("")
+    update.check(str(root), opener=Server("0.0.28", release_tarball("0.0.28", requirements)),
+                 venv=lambda *a: pytest.fail("made a venv it already had"))
+    assert os.path.realpath(root / "releases/0.0.28/venv") == str(root / "venvs" / sha)
+
+
+# -- sound ---------------------------------------------------------------------------------------------------
+
+def test_the_sound_output(tmp_path):
+    asound = tmp_path / "asound"
+    for card, card_id, elds in ((0, "PCH", {"eld#2.0": "monitor_present\t\t0\n", "eld#2.1": "monitor_present\t\t1\n"}),):
+        (asound / ("card%d" % card)).mkdir(parents=True)
+        (asound / ("card%d" % card) / "id").write_text(card_id + "\n")
+        for name, text in elds.items():
+            (asound / ("card%d" % card) / name).write_text(text)
+    data = tmp_path / "data"
+    data.mkdir()
+    assert audio.hdmi_outputs(str(asound)) == [("PCH", 0, False), ("PCH", 1, True)]
+    assert audio.device(str(data), str(asound)) == "alsa/hdmi:CARD=PCH,DEV=1"
+    (data / "pr7tv.json").write_text(json.dumps({"audio_device": "alsa/hdmi:CARD=PCH,DEV=0"}))
+    assert audio.device(str(data), str(asound)) == "alsa/hdmi:CARD=PCH,DEV=0"      # Kodi's, carried over
+    assert audio.device(str(tmp_path / "none"), str(tmp_path / "none")) == ""

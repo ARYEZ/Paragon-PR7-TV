@@ -1,0 +1,24 @@
+#!/bin/sh
+# The standalone image's live-build settings: Debian 13, 64-bit PCs, a USB stick image that also boots from DVD,
+# no Debian installer (PR7-TV's own: pr7tv.system.install). live-build's own live-config is taken out in the
+# hooks (PR7-TV sets the box up itself), so the kernel line only needs live-boot's "boot=live".
+set -e
+lb config noauto \
+    --distribution trixie \
+    --architectures amd64 \
+    --archive-areas "main contrib non-free non-free-firmware" \
+    --mirror-bootstrap "http://deb.debian.org/debian/" \
+    --mirror-binary "http://deb.debian.org/debian/" \
+    --security true --updates true \
+    --debian-installer none \
+    --binary-images iso-hybrid \
+    --apt-recommends false \
+    --firmware-chroot false --firmware-binary false \
+    --memtest none \
+    --cache-packages false \
+    --checksums sha256 \
+    --chroot-squashfs-compression-type xz \
+    --image-name paragon-pr7-tv \
+    --iso-application "Paragon PR7-TV" --iso-publisher "Paragon" --iso-volume "PR7-TV" \
+    --bootappend-live "boot=live quiet splash loglevel=3 vt.global_cursor_default=0" \
+    "${@}"

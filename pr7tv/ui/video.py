@@ -65,7 +65,7 @@ def _native_display():
 
 
 class MpvPlayer(Player):
-    def __init__(self, locate=lambda path: path, hwdec="auto-safe", audio=True, mpv_module=None):
+    def __init__(self, locate=lambda path: path, hwdec="auto-safe", audio=True, mpv_module=None, audio_device=None):
         if mpv_module is None:
             import mpv as mpv_module
         self.mpv_module = mpv_module
@@ -91,6 +91,8 @@ class MpvPlayer(Player):
                        osc=False)
         if not audio:
             options["ao"] = "null"
+        elif audio_device:
+            options["audio_device"] = audio_device      # the standalone box's (pr7tv.system.audio)
         # libmpv won't start unless numbers are read the "C" way (it says "Non-C locale detected" and
         # python-mpv then crashes). python-mpv sets that when imported, but Qt sets the system's locale
         # again when the QGuiApplication starts, so it's set here, after Qt. Numbers only: text, dates
