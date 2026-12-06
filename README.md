@@ -39,9 +39,10 @@ A box moves between the two without rebuilding anything, and master / satellite 
 | Special Programming | The chosen episode in place of the channel, back to the channel live when it ends or on X |
 | Video Info | What's playing: its picture and resolution, audio and video badges |
 | On Demand | Kodi's file browser over the video shares; the picked file plays as Special Programming |
+| Playback | The playback settings panel: zoom, volume amplification, audio offset and stream, passthrough, subtitles, set as default |
 | Favorites | Favorite shows: the pop-up 60 seconds before one starts, adding from the library, upcoming airings |
 
-Not yet: the sidebar's Playback and Paragon Home; typing a favorite's name. Then satellites.
+Not yet: the sidebar's Paragon Home; typing a favorite's name. Then satellites.
 
 Run it: `python -m pr7tv --data FOLDER` (a Paragon TV data folder with a `pr7tv.json`; see
 `pr7tv/engine/station.py`; `--windowed`, `--no-video`, `--no-schedule`). Screens as pictures:

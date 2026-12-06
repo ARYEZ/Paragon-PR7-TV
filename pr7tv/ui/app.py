@@ -28,6 +28,7 @@ from .sidebar import SLIDE_SECONDS, Sidebar
 from .confirm import Confirm
 from .favorites import Favorites
 from .filebrowser import FileBrowser
+from .playback import Playback, Store, stream_label
 from .select import Select
 from .speeddial import SpeedDial, find_show_art, load_overlay
 from .state import COMING_UP_CHECK, ScreenState
@@ -40,8 +41,7 @@ SHORT_NOTE_SECONDS = 2.0   # ... and for "Muted", "Blackout Activated" and the l
 SIDEBAR_KEYS = (Qt.Key.Key_C, Qt.Key.Key_M, Qt.Key.Key_S, Qt.Key.Key_Menu)   # context menu, M, S
 BACK_KEYS = (Qt.Key.Key_Escape, Qt.Key.Key_Backspace)
 SELECT_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
-NOT_YET = {
-    "settings": "Playback", "homespeeddial": "Paragon Home",
+NOT_YET = { "homespeeddial": "Paragon Home",
 }
 
 
@@ -59,6 +59,15 @@ class StandInPlayer(Player):
 
     def media_info(self):
         return {}                 # no picture, nothing to report
+
+    def apply_settings(self, settings, passthrough):
+        self.settings, self.passthrough = dict(settings), passthrough
+
+    def audio_streams(self):
+        return []
+
+    def playing_passthrough(self):
+        return False
 
     def set_mute(self, muted):
         self.muted = bool(muted)
@@ -136,6 +145,9 @@ class App:
         self.favorites = None         # favorite shows: the list, the scan, the pop-up (Favorites)
         self.browser = None           # On Demand's file browser (FileBrowser) while it's up
         self.after_browser = None     # (when, file): what it closed with, once it has slid away
+        self.playback = None          # the Playback panel, its settings pages and the playing file's settings
+        self.after_popup = None       # when Kodi's slider pop-up has gone
+        self.playing_file = None
         self.back_to_live_at = None   # when to tune back after Special Programming (1 s after its note)
         self.video_info = VideoInfo(os.path.join(MEDIA, "ptv_flags"))
         self.muted = False
@@ -191,6 +203,8 @@ class App:
                                     show_art=lambda name, path: find_show_art(
                                         name, path, self.station.library.items, self._local_path),
                                     library_items=lambda: self.station.library.items)
+        self.playback = Playback(Store(self.station.data_dir))
+        self.playing_file = None
         self.favorites = Favorites(tv, self.station.config, self.station.data_dir, logos,
                                    os.path.join(MEDIA, "icon.png"), library_items=lambda: self.station.library.items,
                                    local_path=self._local_path, clock=self.clock)
@@ -270,6 +284,15 @@ class App:
             tv = self.station.tv
             if tv and not tv.stopped and tv.return_to_live():
                 self.state.channel_changed(self.clock())
+        if self.playback and self.player.path != self.playing_file:
+            self.playing_file = self.player.path
+            if self.playing_file:
+                self.playback.file_started(self.playing_file)
+                self.apply_playback()
+        if self.after_popup is not None and self.clock() >= self.after_popup:
+            self.after_popup = None
+            if self.playback:
+                self.playback.popup = None
         if self.after_browser and self.clock() >= self.after_browser[0]:
             chosen, self.after_browser, self.browser = self.after_browser[1], None, None
             self.on_demand_chosen(chosen)
@@ -299,6 +322,8 @@ class App:
             self.video_info.close()
             self.after_sidebar = self.dialog = self.flow = self.after_dialog = self.episodes = None
             self.browser = self.after_browser = None
+            if self.playback:
+                self.playback.close()
         root.setProperty("guide", guide.view() if guide and guide.open else {"open": False})
         sidebar = self.sidebar.view(self.clock(), self.time_left()) if self.sidebar else {"open": False}
         root.setProperty("sidebar", sidebar)
@@ -310,6 +335,8 @@ class App:
         root.setProperty("confirm", confirm)
         browser = dict(self.browser.view(), genre=self.genre_picture()) if self.browser else {"open": False}
         root.setProperty("browser", browser)
+        root.setProperty("playback", self.playback_view() if self.playback and self.playback.open and not off
+                         else {"open": False})
         root.setProperty("episodes", self.episodes.view() if self.episodes and self.episodes.open else {"open": False})
         if self.favorites and not off:
             self.favorites.tick()
@@ -409,6 +436,8 @@ class App:
             # Kodi's Dialog().browse(1, "Browse Videos", "video", ".avi|.flv|.mkv|.mp4|.strm|.ts")
             sources = [(m.recorded.rstrip("/").split("/")[-1], m.local, m.recorded) for m in self.station.sources["video"]]
             self.browser = FileBrowser(sources)
+        elif action == "settings":
+            self.playback.show()             # Paragon TV: ActivateWindow(videoosd)
         elif action == "favorites":
             self.start_flow(self.favorites.menu())
         elif action == "codecinfo":
@@ -468,6 +497,106 @@ class App:
         if local and os.path.exists(local):
             self.special_programming(recorded)
 
+    # -- Playback --------------------------------------------------------------------------------
+
+    def apply_playback(self):
+        if hasattr(self.player, "apply_settings"):
+            self.player.apply_settings(self.playback.settings, self.playback.store.passthrough)
+
+    def _audio_page(self):
+        return self.playback.audio_page(self.player.audio_streams(), self.player.playing_passthrough())
+
+    def refresh_page(self):
+        """The page's values after a change, the focus and scroll kept."""
+        page = self.playback.page
+        if page is None:
+            return
+        fresh = self.playback.video_page() if page.kind == "video" else self._audio_page()
+        page.rows = fresh.rows
+
+    def playback_view(self):
+        pb = self.playback
+        view = {"open": True, "focus": pb.focus, "page": pb.page.view() if pb.page else {"open": False},
+                "popup": pb.popup.view() if pb.popup else {"open": False}}
+        return view
+
+    def playback_key(self, key):
+        """A key while Playback (the panel, a settings page or the slider pop-up) is up."""
+        pb = self.playback
+        if pb.popup is not None:
+            popup = pb.popup
+            if not popup.open:
+                return True
+            if key in (Qt.Key.Key_Left, Qt.Key.Key_Right):
+                popup.slide(-1 if key == Qt.Key.Key_Left else 1)
+                pb.settings[popup.setting] = popup.value
+                self.apply_playback()
+                self.refresh_page()
+            elif key in SELECT_KEYS or key in BACK_KEYS:
+                popup.open = False
+                self.after_popup = self.clock() + popup.close_seconds
+            return True
+        page = pb.page
+        if page is not None:
+            row = page.focused_row()
+            if key == Qt.Key.Key_Up:
+                page.up()
+            elif key == Qt.Key.Key_Down:
+                page.down()
+            elif key in (Qt.Key.Key_Left, Qt.Key.Key_Right):
+                if row and row["type"] == "slider":
+                    pb.amplify(-1 if key == Qt.Key.Key_Left else 1)
+                    self.apply_playback()
+                    self.refresh_page()
+                elif row:
+                    page.to_close()
+            elif key in SELECT_KEYS:
+                if row is None:
+                    pb.page = None                  # Close
+                elif row["type"] == "popup":
+                    pb.popup = pb.popup_for(row["id"])
+                elif row["id"] == "audio_stream":
+                    self.start_flow(self._choose_stream())
+                elif row["id"] == "passthrough":
+                    pb.store.passthrough = not pb.store.passthrough
+                    pb.store.save()
+                    self.apply_playback()
+                    self.refresh_page()
+                elif row["id"] == "subtitles":
+                    pb.settings["subtitles"] = not pb.settings["subtitles"]
+                    self.apply_playback()
+                    self.refresh_page()
+                elif row["id"] == "default":
+                    self.start_flow(self._make_default())
+            elif key in BACK_KEYS:
+                pb.page = None
+            return True
+        if key in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+            pb.focus = "audio" if key == Qt.Key.Key_Down else "video"
+        elif key in SELECT_KEYS:
+            pb.page = pb.video_page() if pb.focus == "video" else self._audio_page()
+        elif key in BACK_KEYS:
+            pb.close()
+        return True
+
+    def _choose_stream(self):
+        """Audio stream: Kodi's list setting, a select dialog of the file's streams."""
+        streams = self.player.audio_streams()
+        if not streams:
+            labels, current = ["None"], 0
+        else:
+            labels = [stream_label(lang, name, i, len(streams)) for i, (lang, name) in enumerate(streams)]
+            current = max(self.playback.settings["audio_stream"], 0)
+        choice = yield ("select", "Audio stream", labels, [current])
+        if streams and choice >= 0:
+            self.playback.settings["audio_stream"] = choice
+            self.apply_playback()
+            self.refresh_page()
+
+    def _make_default(self):
+        if (yield ("yesno", "Set as default for all media", "This will reset any previously saved values. Are you sure?")):
+            self.playback.store.make_default(self.playback.settings)
+
     def now_playing_art(self):
         """PTV.NowPlaying.Landscape: the playing show's folder art (Special Programming's episode, or the
         channel's item)."""
@@ -513,7 +642,7 @@ class App:
                 return
             first = False
             if request[0] == "select":
-                self.dialog = Select(request[1], request[2])
+                self.dialog = Select(request[1], request[2], preselect=request[3] if len(request) > 3 else ())
                 return
             kind = request[0]
             if kind == "multiselect":
@@ -636,6 +765,8 @@ class App:
             return self.select_key(key)
         if self.browser:
             return self.browser_key(key)
+        if self.playback and self.playback.open:
+            return self.playback_key(key)
         if self.video_info.open:
             return self.video_info_key(key)
         if self.episodes:

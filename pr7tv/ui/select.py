@@ -85,6 +85,8 @@ class Select(KodiList):
         super().__init__(len(self.labels), ITEMS_PER_PAGE)
         if self.ticked:
             self.select_item(min(self.ticked))
+        elif not multi and preselect:
+            self.select_item(preselect[0])          # a settings list: the current choice
 
     def up(self):
         if not self.on_button:

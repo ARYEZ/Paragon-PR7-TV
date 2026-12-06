@@ -62,7 +62,7 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
 - Not yet: the other rules (1 rename, 2 no show, 4 / 11 watched,
   12 play in order, 17 limit duration; none used on the owner's boxes), mixed playlists, append, carrying out the
   scheduler's steps (maintenance's renamers / library scans / rebuild, the push, TV on / off, volume), satellites, web remote, the rest of the screens
-  (the sidebar's Playback (the owner uses its Video / Audio Settings) / Paragon Home, Kodi's keyboard (Favorites' Add Show Manually); the overlay, guide, sidebar, speed dial and Kodi's select dialog are done), CEC input, the images. Kodi's
+  (the sidebar's Paragon Home, Playback's transport buttons and other Kodi settings, Kodi's keyboard (Favorites' Add Show Manually); the overlay, guide, sidebar, speed dial and Kodi's select dialog are done), CEC input, the images. Kodi's
   zip:// items (songs inside zip files, a few in channel 95) don't play in mpv yet: they die and are skipped.
 
 ## The screens (pr7tv/ui)
@@ -163,6 +163,15 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   scrollbar. Returns the nfs:// address; App plays it as Special Programming if the file is there. Genre
   picture: DATA/skin/flags/genre/<television|movies>/<genres " / ">.png (copied from a box), else the
   window's fallback.
+- `ui/playback.py` (no Qt) + `qml/Playback.qml`: the sidebar's Playback = Kodi's videoosd (skin VideoOSD.xml
+  default style: "playback settings", Video / Audio) -> CGUIDialogVideoSettings / AudioSubtitleSettings in
+  DialogSettings.xml. **Only the owner's settings**: Zoom amount, Volume amplification, Audio offset, Audio
+  stream, Allow passthrough, Enable subtitles, Set as default for all media (Kodi's labels, ranges, formats:
+  strings.po Krypton). Zoom / Audio offset use DialogSlider (usePopup: the skin has DialogSlider.xml);
+  amplification is an inline sliderex. Per-file settings remembered when another file starts (Kodi's video
+  DB), defaults via "Set as default" (yes / no 12376 / 12377), passthrough global: DATA/video_settings.json.
+  mpv: video-zoom = log2(zoom), volume-gain (max 60; else an af), audio-delay = -Kodi's offset ("Ahead by" is
+  positive in Kodi), aid, sub-visibility, audio-spdif.
 - `ui/confirm.py` (no Qt) + `qml/ConfirmDialog.qml`: Kodi's yes/no and OK (skin DialogConfirm.xml): the
   grouplist ignores its buttons' posx / posy (no usecontrolcoords): Yes 135, No 315 (OK alone 225), y 628;
   focus Yes (defaultcontrol always beats CGUIDialogYesNo's No); only the first visible label 1 gets the

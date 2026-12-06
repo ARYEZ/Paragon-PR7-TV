@@ -23,7 +23,7 @@ def test_screenshots_render(tmp_path):
     # the info bar's background is drawn over the picture at the top
     top = info.pixelColor(300, 120)
     assert top.red() < 40 and top.green() < 40 and top.blue() < 40
-    for name in ("2-picture-with-channel-bug", "3-coming-up-next", "4-paused", "5-music-channel", "6-guide", "7-tune-in-later", "8-sidebar", "9-speed-dial", "10-select", "11-seasons", "12-episodes", "13-video-info", "14-favorite-show", "15-yes-no", "16-on-demand"):
+    for name in ("2-picture-with-channel-bug", "3-coming-up-next", "4-paused", "5-music-channel", "6-guide", "7-tune-in-later", "8-sidebar", "9-speed-dial", "10-select", "11-seasons", "12-episodes", "13-video-info", "14-favorite-show", "15-yes-no", "16-on-demand", "17-playback", "18-audio-settings", "19-slider"):
         assert os.path.getsize(str(tmp_path / (name + ".png"))) > 10000
 
 
@@ -224,6 +224,31 @@ press(Qt.Key.Key_Return, wait=0.3)
 assert app.browser is None and app.station.tv.preempting and "Show 1" in app.player.path
 press(Qt.Key.Key_X, wait=1.0)
 assert not app.station.tv.preempting
+clock[0] += 3
+# Playback (the fifth row): the panel, Video settings' zoom through Kodi's slider pop-up, then the audio page
+press(Qt.Key.Key_S, Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Return, wait=0.3)
+playback = app.view.rootObject().property("playback")
+assert playback["open"] and playback["focus"] == "video" and not playback["page"]["open"], playback
+press(Qt.Key.Key_Return)                                                  # Video
+assert app.playback.page.heading == "Video settings"
+press(Qt.Key.Key_Return)                                                  # Zoom amount: the pop-up
+for _ in range(5):
+    press(Qt.Key.Key_Right)
+assert app.player.settings["zoom"] == 1.05                               # applied as it slides
+assert app.view.rootObject().property("playback")["popup"]["text"] == "1.05"
+press(Qt.Key.Key_Return, wait=0.35)
+assert app.playback.popup is None and app.playback.page.rows[0]["value"] == "1.05"
+press(Qt.Key.Key_Backspace, Qt.Key.Key_Down, Qt.Key.Key_Return)          # back to the panel, Audio
+assert app.playback.page.heading == "Audio and subtitle settings"
+press(Qt.Key.Key_Right, Qt.Key.Key_Right)                                # amplification, in place
+assert app.player.settings["amplification"] == 2.0
+press(Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Return)               # Audio stream: a select dialog
+assert app.dialog.heading == "Audio stream" and app.dialog.labels == ["None"]
+press(Qt.Key.Key_Escape, wait=0.2)
+press(Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Return)               # Enable subtitles: off
+assert app.player.settings["subtitles"] is False
+press(Qt.Key.Key_Escape, Qt.Key.Key_Escape)
+assert not app.playback.open
 clock[0] += 3
 # Video Info (the last row, Up from the first): opens, and any arrow closes it
 for key in (Qt.Key.Key_S, Qt.Key.Key_Up, Qt.Key.Key_Return):

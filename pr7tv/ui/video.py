@@ -202,6 +202,39 @@ class MpvPlayer(Player):
                 "audio_codec": kodi_audio_codec(audio.get("codec") or "", audio.get("codec-profile") or ""),
                 "audio_channels": audio.get("demux-channel-count") or (self._property("audio-params") or {}).get("channel-count")}
 
+    def apply_settings(self, settings, passthrough):
+        """Playback's settings (playback.py) for the file playing: Kodi's zoom as mpv's video-zoom, volume
+        amplification in dB (volume-gain, up to 60), the audio offset (Kodi's "ahead by" is mpv's negative
+        audio-delay), the audio stream (-1: mpv's own choice), subtitles shown or not, passthrough (S/PDIF /
+        HDMI bitstream for the formats Kodi passed through)."""
+        from .playback import mpv_zoom
+        values = {"video-zoom": mpv_zoom(settings["zoom"]), "audio-delay": -float(settings["audio_delay"]),
+                  "sub-visibility": "yes" if settings["subtitles"] else "no",
+                  "aid": str(settings["audio_stream"] + 1) if settings["audio_stream"] >= 0 else "auto",
+                  "audio-spdif": "ac3,eac3,dts,dts-hd,truehd" if passthrough else ""}
+        for name, value in values.items():
+            try:
+                self.mpv[name] = value
+            except Exception as error:                      # noqa: BLE001 - one setting mpv refuses
+                log.warning("mpv: couldn't set %s: %s", name, error)
+        gain = float(settings["amplification"])
+        try:
+            self.mpv["volume-gain-max"] = 60
+            self.mpv["volume-gain"] = gain
+        except Exception:                                   # noqa: BLE001 - an older mpv: a filter instead
+            try:
+                self.mpv["af"] = "lavfi=[volume=%gdB]" % gain if gain else ""
+            except Exception as error:                      # noqa: BLE001
+                log.warning("mpv: couldn't amplify: %s", error)
+
+    def audio_streams(self):
+        """[(language, title)] of the file's audio tracks, in order."""
+        tracks = self._property("track-list") or []
+        return [(t.get("lang") or "", t.get("title") or "") for t in tracks if t.get("type") == "audio"]
+
+    def playing_passthrough(self):
+        return str((self._property("audio-out-params") or {}).get("format", "")).startswith("spdif")
+
     def set_mute(self, muted):
         """The sidebar's Silence (Kodi's Mute): stays across files."""
         self.mpv.mute = bool(muted)

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.0.24
+
+- **Playback** (the sidebar's fifth row): the Paragon skin's "playback settings" panel with Video and Audio,
+  and Kodi's two settings pages behind them, with the settings the owner uses, as Kodi shows them:
+  - Video settings: **Zoom amount** (Kodi's slider pop-up), **Set as default for all media**.
+  - Audio and subtitle settings: **Volume amplification** (slid in place, 0-60 dB), **Audio offset** (the
+    pop-up: "Delayed by" / "Ahead by"), **Audio stream** (a list of the file's streams), **Allow
+    passthrough**, **Enable subtitles**, **Set as default for all media**.
+  - As in Kodi, a file's settings are remembered for that file and come back when it plays again; "Set as
+    default for all media" (after a yes / no) makes the current ones everyone's. Kept in the data folder's
+    video_settings.json. Changes apply at once.
+  - Not ported: the panel's play / pause / skip buttons and Kodi's other settings (the owner doesn't use them).
+- The file browser's Save button had a QML warning (a property named like Qt's own); renamed.
+
 ## 0.0.23
 
 - **On Demand** (the sidebar's fourth row): Kodi's file browser as the Paragon skin draws it, over the video

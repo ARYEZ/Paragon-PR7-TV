@@ -22,7 +22,7 @@ Item {
     component Button: Item {
         property string label: ""
         property bool focused: false
-        property bool enabled: true
+        property bool active: true
         y: 648; width: 160; height: 55
         BorderImage {
             anchors.fill: parent
@@ -31,7 +31,7 @@ Item {
         }
         Label {
             width: 160; height: 55; font: 40 / 1.5; align: Text.AlignHCenter; valign: Text.AlignVCenter
-            color: !parent.enabled ? "#44ffffff" : parent.focused ? "black" : "#99dddddd"
+            color: !parent.active ? "#44ffffff" : parent.focused ? "black" : "#99dddddd"
             shadow: "#55000000"; text: parent.label
         }
     }
@@ -109,7 +109,7 @@ Item {
             }
 
             Button {
-                x: 168; label: "Save"; enabled: !!root.view.save_enabled
+                x: 168; label: "Save"; active: !!root.view.save_enabled
                 focused: root.view.focus === "save"
             }
             Button {
