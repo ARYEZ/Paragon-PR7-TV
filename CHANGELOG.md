@@ -4,6 +4,7 @@
 
 - **No favorite pop-up for the channel you're watching** (the owner's choice). It isn't counted as shown
   either, so switching to another channel before the show starts still brings it up.
+- Fixed (from 0.0.21): a show taken off the favorites could still pop up until the next minute's scan.
 
 ## 0.0.21
 
