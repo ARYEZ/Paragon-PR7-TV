@@ -16,7 +16,7 @@ import sys
 import time
 
 from PySide6.QtCore import QObject, Qt, QTimer, QUrl
-from PySide6.QtGui import QFontDatabase, QGuiApplication, QKeyEvent
+from PySide6.QtGui import QColor, QFontDatabase, QGuiApplication, QKeyEvent
 from PySide6.QtQuick import QQuickView
 
 from ..engine.station import Station
@@ -89,15 +89,24 @@ class Remote(QObject):
 
 
 class App:
-    def __init__(self, data_dir, windowed=False, clock=time.time):
+    def __init__(self, data_dir, windowed=False, clock=time.time, video=False, schedule=True):
+        """video: play with mpv (prepare_qt() must have run before the QGuiApplication); else the
+        stand-in, which keeps time with no picture. schedule: carry out the day plan."""
         self.clock = clock
-        self.player = StandInPlayer(clock)
+        if video:
+            from .video import MpvPlayer
+            self.player = MpvPlayer(locate=lambda path: self._local_path(path))
+        else:
+            self.player = StandInPlayer(clock)
+        self.video = None
+        self.shut_down = False
         self.station = Station(data_dir, self.player, clock=clock)
         self.state = None
         self.guide = None
         self.note = None
         self.note_until = 0.0
         self.view = QQuickView()
+        self.view.setColor(QColor("black"))
         self.view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
         font_id = QFontDatabase.addApplicationFont(os.path.join(HERE, "fonts", "BebasNeue-Regular.ttf"))
         families = QFontDatabase.applicationFontFamilies(font_id)
@@ -106,10 +115,15 @@ class App:
         root.setProperty("media", QUrl.fromLocalFile(MEDIA).toString())
         if families:
             root.setProperty("fontFamily", families[0])
+        if video:
+            from .video import attach_video
+            root.setProperty("video", True)            # see-through: the picture is under the scene
+            self.video = attach_video(self.view, self.player)
         self.remote = Remote(self)
         self.view.installEventFilter(self.remote)
         self.timers = []
-        for ms, fn in ((200, self.redraw), (2000, self.tv_tick), (10000, self.station.tick)):
+        jobs = [(200, self.redraw), (2000, self.tv_tick)] + ([(10000, self.station.tick)] if schedule else [])
+        for ms, fn in jobs:
             timer = QTimer()
             timer.timeout.connect(fn)
             timer.start(ms)
@@ -126,7 +140,8 @@ class App:
         if not self.station.turn_on():
             return False
         tv = self.station.tv
-        self.player.length_of = self._length_of
+        if isinstance(self.player, StandInPlayer):
+            self.player.length_of = self._length_of
         logos = os.path.join(self.station.data_dir, "logos")
         self.state = ScreenState(tv, self.station.config, logos, os.path.join(MEDIA, "icon.png"),
                                  local_path=self._local_path, artist_of=self._artist_of)
@@ -224,6 +239,24 @@ class App:
             self.close_guide()
         return True
 
+    def quit(self):
+        self.shutdown()            # while the window is still up
+        QGuiApplication.quit()
+
+    def shutdown(self):
+        """On the way out: the television off (times saved), then mpv closed after its picture."""
+        if self.shut_down:
+            return
+        self.shut_down = True
+        self.station.turn_off()
+        video, self.video = self.video, None
+        if video is not None and not video.release(QGuiApplication.processEvents):
+            # mpv aborts if closed before its picture's GL context is freed; the process ends anyway.
+            logging.getLogger("pr7tv").warning("mpv's picture wasn't released; leaving mpv to the exit")
+            return
+        if hasattr(self.player, "terminate"):
+            self.player.terminate()
+
     # -- keys --------------------------------------------------------------------------------
 
     def key(self, key, text):
@@ -234,7 +267,7 @@ class App:
                 self.turn_on()
                 return True
             if key in (Qt.Key.Key_Escape, Qt.Key.Key_Q):
-                QGuiApplication.quit()
+                self.quit()
                 return True
             return False
         if self.guide and self.guide.open:
@@ -272,7 +305,7 @@ class App:
                 self.station.turn_off()
         elif key == Qt.Key.Key_Q:
             self.station.turn_off()
-            QGuiApplication.quit()
+            self.quit()
         else:
             return False
         if tv.current != before:
@@ -284,9 +317,21 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="pr7tv", description="Paragon PR7-TV")
     parser.add_argument("--data", required=True, help="the Paragon TV data folder (with pr7tv.json)")
     parser.add_argument("--windowed", action="store_true")
+    parser.add_argument("--no-video", action="store_true", help="no mpv: channels keep time with no picture")
+    parser.add_argument("--no-schedule", action="store_true", help="don't carry out the day plan (for trying it out)")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    video = not args.no_video
+    if video:
+        try:
+            import mpv  # noqa: F401  (python-mpv; needs libmpv2)
+            from .video import prepare_qt
+            prepare_qt()
+        except (ImportError, OSError) as error:
+            logging.getLogger("pr7tv").error("no video: mpv can't load (%s); install libmpv2 and python-mpv", error)
+            video = False
     qt = QGuiApplication(sys.argv[:1])
-    app = App(args.data, windowed=args.windowed)
+    app = App(args.data, windowed=args.windowed, video=video, schedule=not args.no_schedule)
+    qt.aboutToQuit.connect(app.shutdown)
     app.turn_on()
     return qt.exec()

@@ -13,7 +13,7 @@ It installs two ways, from the same code with the same settings and channels:
 
 A box moves between the two without rebuilding anything, and master / satellite boxes work the same either way.
 
-**Status: 0.0.8: the engine, the station, the TV overlay and the guide.** No video yet.
+**Status: 0.0.9: the engine, the station, the TV overlay, the guide and video (mpv).**
 
 | Done | |
 |---|---|
@@ -30,13 +30,29 @@ A box moves between the two without rebuilding anything, and master / satellite 
 | Television | Live channels, up / down, typed numbers, speed dial, next item, dead items, times saved |
 | Station | All of it together, carrying out the day plan's steps |
 | TV overlay | Channel number, info bar, channel bug, coming up next, paused, the music screen |
+| Video | mpv (chosen by the video test), drawn under the overlay and guide; channel changes, the next show, pause |
 | Guide (EPG) | Five channels by an hour and a half, moving about, the selected show's info and art, Select to tune or "Tune in at ..." |
 
-Next: the video engine (from the video test on a box, below), the sidebar (which opens the guide; G does for
-now) and speed dial, then satellites.
+Next: the sidebar (which opens the guide; G does for now) and speed dial, then satellites.
 
 Run it: `python -m pr7tv --data FOLDER` (a Paragon TV data folder with a `pr7tv.json`; see
-`pr7tv/engine/station.py`). Screens as pictures: `QT_QPA_PLATFORM=offscreen python tools/screenshots.py OUT`.
+`pr7tv/engine/station.py`; `--windowed`, `--no-video`, `--no-schedule`). Screens as pictures:
+`QT_QPA_PLATFORM=offscreen python tools/screenshots.py OUT`.
+
+## Try it on a computer
+
+On a PR7-OS (or Debian 13) computer on the same network as the server, logged in as its admin account, in a
+terminal (PR7TV_BOX: one of the boxes, by name or address; its channels and logos are copied over SSH the first
+time, nothing on the box changes):
+
+```
+curl -fsSL https://raw.githubusercontent.com/ARYEZ/Paragon-PR7-TV/main/tools/try_pr7tv.sh | PR7TV_BOX=10.0.0.X bash
+```
+
+It installs what PR7-TV needs into `~/pr7tv`, mounts the server's shares read-only while it runs and starts
+PR7-TV full screen with the box's channels, where they are now. The day plan is off for a try-out. Keys: up /
+down, numbers, Enter, I, G (guide), P (pause), Esc (off), Q (quit). Run it again without PR7TV_BOX to use the
+same copy.
 
 ## The video test
 

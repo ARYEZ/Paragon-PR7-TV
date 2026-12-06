@@ -2,3 +2,5 @@
 mutagen>=1.45
 # The screens (Qt Quick).
 PySide6-Essentials>=6.8
+# The picture: python-mpv, which needs libmpv (Debian: libmpv2).
+mpv>=1.0

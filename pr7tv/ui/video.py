@@ -1,0 +1,305 @@
+"""The picture: mpv (libmpv), drawn into the Qt Quick scene under the overlay and guide.
+
+mpv was chosen by the video test (tools/video_test.py): on the owner's PR7-OS
+computer it put the picture up faster on a channel change (0.18 s against Qt
+Multimedia's 0.48 s), left less black between shows (0.11 s against 0.41 s) and
+always started at the right moment (Qt Multimedia once started minutes early).
+
+- `MpvPlayer` is the engine's Player: play(file, start), stop, pause, position,
+  and on_ended / on_failed. mpv reports from its own thread; those reports wait
+  in a queue until the app's timer calls check_end() on the Qt thread, where the
+  television runs, and a report about a file that has since been replaced is
+  dropped (an old file's end must not move the new channel on).
+- `attach_video(window, player)` has mpv draw each frame straight into the Qt
+  Quick window through mpv's OpenGL render API, before the scene (overlay,
+  guide) is drawn over it. Qt Quick has to draw with OpenGL and on one thread
+  (QSG_RENDER_LOOP=basic, set by prepare_qt()): with Qt's render thread, the
+  Python drawing call and the Qt thread can wait on each other for good. (A
+  QQuickFramebufferObject item was tried first: PySide and Qt both freed its
+  framebuffer.)
+- Files play from where the media is mounted here (`locate`: Paragon TV's
+  recorded address -> this machine's path).
+"""
+
+import collections
+import ctypes
+import ctypes.util
+import logging
+import os
+
+from ..engine.tv import Player
+
+log = logging.getLogger("pr7tv.video")
+
+
+def prepare_qt():
+    """Before the QGuiApplication: Qt Quick draws with OpenGL, on the Qt thread (and on X11 through
+    EGL, which mpv's VA-API hardware decoding needs to hand its pictures to OpenGL)."""
+    os.environ.setdefault("QSG_RENDER_LOOP", "basic")
+    os.environ.setdefault("QT_XCB_GL_INTEGRATION", "xcb_egl")
+    from PySide6.QtQuick import QQuickWindow, QSGRendererInterface
+    QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.OpenGL)
+
+
+def _native_display():
+    """A connection to the display server, for mpv's hardware decoding (VA-API) to share pictures with OpenGL."""
+    try:
+        if os.environ.get("WAYLAND_DISPLAY"):
+            lib = ctypes.CDLL(ctypes.util.find_library("wayland-client") or "libwayland-client.so.0")
+            lib.wl_display_connect.restype = ctypes.c_void_p
+            lib.wl_display_connect.argtypes = [ctypes.c_char_p]
+            handle = lib.wl_display_connect(None)
+            if handle:
+                return {"wl_display": handle}
+        if os.environ.get("DISPLAY"):
+            lib = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
+            lib.XOpenDisplay.restype = ctypes.c_void_p
+            lib.XOpenDisplay.argtypes = [ctypes.c_char_p]
+            handle = lib.XOpenDisplay(None)
+            if handle:
+                return {"x11_display": handle}
+    except OSError as error:
+        log.info("no display connection for hardware decoding: %s", error)
+    return {}
+
+
+class MpvPlayer(Player):
+    def __init__(self, locate=lambda path: path, hwdec="auto-safe", audio=True, mpv_module=None):
+        if mpv_module is None:
+            import mpv as mpv_module
+        self.mpv_module = mpv_module
+        self.locate = locate
+        self._events = collections.deque()     # (what, which file) from mpv's thread
+        self._request = 0       # play / stop calls (Qt thread)
+        self._opened = 0        # files handed to mpv (Qt thread) ...
+        self._opened_for = -1   # ... the newest for this request
+        self._started = 0       # files mpv has started on (mpv's thread)
+        self._entry = None      # mpv's playlist entry of the newest started file
+        self.path = None        # the recorded file playing (None: nothing)
+        self.start = 0.0
+        self.paused = False
+        self.ready = False      # the picture's drawing context is there: files can open
+        self._pending = None
+        self.hwdec_reported = False
+        # video_timing_offset=0: frames are drawn when Qt draws, not waited for (libmpv's advice when
+        # render() doesn't block for the frame's time, which would stall the Qt thread).
+        # audio_fallback_to_null: with no sound device (the TV's audio off, HDMI unplugged) mpv would end
+        # every file as failed and the television would skip them and go off; Kodi played on silently.
+        options = dict(vo="libmpv", video_timing_offset=0, hwdec=hwdec, hr_seek="yes", keep_open="no", idle="yes",
+                       audio_fallback_to_null="yes", input_default_bindings=False, input_vo_keyboard=False,
+                       osc=False)
+        if not audio:
+            options["ao"] = "null"
+        self.mpv = mpv_module.MPV(log_handler=self._log, loglevel="warn", **options)
+        self.mpv.register_event_callback(self._on_event)
+
+    # -- mpv's thread ------------------------------------------------------------------------
+
+    @staticmethod
+    def _log(level, prefix, text):
+        log.log(logging.ERROR if level in ("fatal", "error") else logging.WARNING, "mpv %s: %s", prefix, text.strip())
+
+    def _on_event(self, event):
+        data = event.as_dict() if hasattr(event, "as_dict") else {}
+        name = data.get("event")
+        if name == b"start-file":
+            self._started += 1
+            self._entry = data.get("playlist_entry_id")
+        elif name == b"end-file":
+            reason = data.get("reason")
+            # A new file replacing the old ends it too ("stop"): only a real end or failure counts,
+            # and only for the newest file.
+            if reason == b"error":
+                log.warning("mpv couldn't play a file: %s", data.get("file_error"))
+            if reason in (b"eof", b"error") and data.get("playlist_entry_id") == self._entry:
+                self._events.append(("ended" if reason == b"eof" else "failed", self._started))
+
+    def _current_file_started(self):
+        """mpv is on the newest file handed to it, and that file is what was last asked for."""
+        return self._opened_for == self._request and self._started == self._opened
+
+    # -- the Qt thread -----------------------------------------------------------------------------
+
+    def attach(self):
+        """The drawing context is ready (attach_video): open what was asked for meanwhile."""
+        self.ready = True
+        if self._pending:
+            path, start = self._pending
+            self._pending = None
+            self._open(path, start)
+
+    def play(self, path, start=0.0):
+        self.path, self.start, self.paused = path, float(start), False
+        self._request += 1
+        if not self.ready:
+            self._pending = (path, start)
+            return
+        self._open(path, start)
+
+    def _open(self, path, start):
+        self._opened += 1
+        self._opened_for = self._request
+        self.mpv["start"] = "%.3f" % max(0.0, float(start))
+        self.mpv.pause = False
+        self.mpv.loadfile(self.locate(path) or path)
+
+    def stop(self):
+        self.path = None
+        self._pending = None
+        self._request += 1
+        self.mpv.command("stop")
+
+    def pause(self):
+        if self.path is not None and not self.paused:
+            self.paused = True
+            self.mpv.pause = True
+
+    def resume(self):
+        if self.paused:
+            self.paused = False
+            self.mpv.pause = False
+
+    def is_playing(self):
+        return self.path is not None
+
+    def is_paused(self):
+        return self.paused
+
+    def _property(self, name):
+        try:
+            return self.mpv._get_property(name)
+        except Exception:
+            return None
+
+    def position(self):
+        """Seconds into the file; while it's still opening, where it was asked to start."""
+        if self.path is None:
+            return None
+        if self._current_file_started():
+            at = self._property("time-pos")
+            if at is not None:
+                return float(at)
+        return self.start
+
+    def set_volume(self, volume):
+        self.mpv.volume = max(0, min(100, int(volume)))
+
+    def check_end(self):
+        """Called often on the Qt thread: hand over mpv's reports about the file now playing."""
+        while self._events:
+            what, which = self._events.popleft()
+            if which != self._opened or self._opened_for != self._request or self.path is None:
+                continue                      # about a file that has been replaced or stopped since
+            self.path = None
+            callback = self.on_ended if what == "ended" else self.on_failed
+            if callback:
+                callback()
+        if not self.hwdec_reported and self.path is not None and self._current_file_started():
+            codec = self._property("video-codec")
+            if codec:
+                self.hwdec_reported = True
+                log.info("video: %s, hardware decoding: %s", codec, self._property("hwdec-current") or "no")
+
+    def terminate(self):
+        self.mpv.terminate()
+
+
+def attach_video(window, player):
+    """Have mpv draw the picture into `window` (a QQuickWindow) each frame, under everything else in it.
+
+    As Qt's "OpenGL under QML" example: Qt clears the window, mpv's frame goes
+    in (beforeRenderPassRecording), then Qt Quick draws the scene on top, so the
+    scene's root must be see-through. mpv draws into a framebuffer of ours that
+    is then copied into the window (ours, so Qt never frees it). Returns the
+    object that does it; keep it.
+    """
+    from PySide6.QtCore import QObject, QRect, Qt, Signal
+    from PySide6.QtGui import QOffscreenSurface, QOpenGLContext
+    from PySide6.QtOpenGL import QOpenGLFramebufferObject
+    from PySide6.QtQuick import QQuickOpenGLUtils
+
+    def get_proc_address(_ctx, name):
+        context = QOpenGLContext.currentContext()
+        address = context.getProcAddress(name) if context else 0
+        return int(address) if address else 0
+
+    class Underlay(QObject):
+        frame_ready = Signal()
+
+        def __init__(self):
+            super().__init__()
+            self.context = None
+            self.fbo = None         # mpv draws here (ours, not Qt's), then it's copied to the window
+            self.free_asked = False
+            self.surface = QOffscreenSurface()        # for freeing mpv's context once the window has gone
+            self.surface.setFormat(window.format())
+            self.surface.create()
+            self._proc = player.mpv_module.MpvGlGetProcAddressFn(get_proc_address)
+            self.frame_ready.connect(window.update, Qt.ConnectionType.QueuedConnection)
+            window.beforeRenderPassRecording.connect(self._draw, Qt.ConnectionType.DirectConnection)
+
+        def _draw(self):
+            # Qt's drawing thread (the Qt thread, with QSG_RENDER_LOOP=basic), the window's GL context current.
+            if self.free_asked:
+                if self.context is not None:
+                    self.context.free()
+                    self.context = None
+                    self.fbo = None
+                return
+            if self.context is None:
+                self.context = player.mpv_module.MpvRenderContext(
+                    player.mpv, "opengl", opengl_init_params={"get_proc_address": self._proc}, **_native_display())
+                self.context.update_cb = self.frame_ready.emit
+                player.attach()
+            width = round(window.width() * window.effectiveDevicePixelRatio())
+            height = round(window.height() * window.effectiveDevicePixelRatio())
+            if self.fbo is None or self.fbo.width() != width or self.fbo.height() != height:
+                self.fbo = QOpenGLFramebufferObject(width, height)
+            window.beginExternalCommands()
+            # Qt leaves its own GL state (stencil and depth tests, blending...) set from drawing the
+            # scene; mpv expects GL's defaults.
+            QQuickOpenGLUtils.resetOpenGLState()
+            self.context.update()   # libmpv: runs its pending work on this thread before each frame
+            self.context.render(flip_y=True, block_for_target_time=False,
+                                opengl_fbo={"w": width, "h": height, "fbo": self.fbo.handle()})
+            QOpenGLFramebufferObject.blitFramebuffer(None, QRect(0, 0, width, height), self.fbo,
+                                                     QRect(0, 0, width, height))
+            QQuickOpenGLUtils.resetOpenGLState()
+            window.endExternalCommands()
+
+        def _free_now(self):
+            """Free mpv's drawing context here and now, with the window's GL context made current."""
+            import shiboken6
+            from PySide6.QtQuick import QSGRendererInterface
+            interface = window.rendererInterface()
+            pointer = interface.getResource(window, QSGRendererInterface.Resource.OpenGLContextResource)
+            address = int(pointer) if pointer is not None else 0     # a VoidPtr: "false" even when set
+            if not address:
+                return False
+            gl = shiboken6.wrapInstance(address, QOpenGLContext)
+            # The window is often hidden by now (Qt closes it on the way out): then a surface of our own.
+            if not gl.makeCurrent(window) and not gl.makeCurrent(self.surface):
+                return False
+            self.context.free()
+            self.context = None
+            self.fbo = None
+            return True
+
+        def release(self, process_events):
+            """Before mpv is closed: its drawing context goes first (mpv requires that). True once gone."""
+            self.free_asked = True
+            if self.context is None:
+                return True
+            try:
+                if self._free_now():
+                    return True
+            except Exception as error:          # then at the next frame Qt draws
+                log.warning("freeing mpv's picture directly failed: %s", error)
+            for _ in range(50):
+                if self.context is None:
+                    return True
+                window.update()
+                process_events()
+            return self.context is None
+
+    return Underlay()

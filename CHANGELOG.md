@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.0.9
+
+- **Video: mpv**, the choice from the video test on the PR7-OS PC (faster picture after a channel change,
+  less black between shows, always starting at the right moment). `ui/video.py`: the engine's player on mpv
+  (files from where the shares are mounted, the next show when one ends, pause, volume, a file that can't play
+  skipped as Paragon TV skipped it; no sound device = silent, not "dead", as Kodi), and mpv's picture drawn
+  under the overlay and guide. `python -m pr7tv` plays video unless `--no-video` (or mpv isn't installed);
+  `--no-schedule` leaves the day plan off.
+- **Try it on a computer**: `tools/try_pr7tv.sh` (one line, like the video test) copies a box's Paragon TV data
+  and logos, mounts the shares its channels use and starts PR7-TV with that box's channels.
+- requirements: python-mpv (needs libmpv2).
+
 ## 0.0.8
 
 - **The guide (EPG)** (`ui/guide.py`, `qml/Guide.qml`): Paragon TV's EPGWindow and its window. Five channels (the

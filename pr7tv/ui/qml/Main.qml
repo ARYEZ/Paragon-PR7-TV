@@ -1,16 +1,17 @@
-// The whole screen: the picture (from the video engine, behind), then the overlay, the guide and
+// The whole screen: the picture (mpv's, drawn under this scene by video.py), then the overlay, the guide and
 // notifications, drawn at 1920x1080 and scaled to the screen.
 import QtQuick
 
 Rectangle {
     id: screen
-    color: "black"
+    color: video ? "transparent" : "black"
     property alias view: overlay.view
     property alias guide: guide.view
     property alias note: note.note
     property string media: ""
     property string fontFamily: "Bebas Neue"
-    property string picture: ""        // a still, for screenshots and while there's no video engine
+    property string picture: ""        // a still, for screenshots
+    property bool video: false         // mpv's picture is drawn under the scene (video.py): see-through
 
     Image { anchors.fill: parent; source: screen.picture; fillMode: Image.PreserveAspectCrop; visible: source != "" }
 

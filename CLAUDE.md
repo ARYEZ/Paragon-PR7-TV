@@ -58,8 +58,8 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
 - Not yet: the other rules (1 rename, 2 no show, 4 / 11 watched,
   12 play in order, 17 limit duration; none used on the owner's boxes), mixed playlists, append, carrying out the
   scheduler's steps (maintenance's renamers / library scans / rebuild, the push, TV on / off, volume), satellites, web remote, the rest of the screens
-  (sidebar, speed dial, episode browser; the overlay and guide are done), the video engine (Qt Multimedia vs
-  libmpv: decided by a test on the boxes), CEC input, the images.
+  (sidebar, speed dial, episode browser; the overlay and guide are done), CEC input, the images. Kodi's
+  zip:// items (songs inside zip files, a few in channel 95) don't play in mpv yet: they die and are skipped.
 
 ## The screens (pr7tv/ui)
 
@@ -87,7 +87,27 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   (lastActionTime, set when the window was made); "tune" = Overlay's showEPG -> setChannel(newChannel), even for
   the same channel. Opened with G until the sidebar exists. Tests: tests/test_guide.py against
   tests/reference_epg.py (EPGWindow with stand-in window / buttons / player; its slow-info timer runs at once).
-- `ui/app.py`: App = Station + QQuickView + keys; StandInPlayer until the engine is chosen.
+- `ui/app.py`: App = Station + QQuickView + keys; `video=True` (python -m pr7tv, unless --no-video or mpv
+  can't load) plays with mpv, else StandInPlayer (keeps time, no picture; the tests and screenshots use it).
+- `ui/video.py`: **mpv, the owner's choice from the video test** (PR7-OS PC, GTX 1070: picture after a change
+  0.18 s vs Qt Multimedia's 0.48, 0.11 s black between shows vs 0.41, start point always right vs Qt once 4 min
+  early). `MpvPlayer` = the engine's Player (vo=libmpv, hr-seek, audio-fallback-to-null so a missing sound
+  device doesn't make every item "die"); mpv's events are queued on its thread and handed over in check_end()
+  on the Qt thread, only for the newest file (start-file / end-file counted; an old file's eof after a channel
+  change is dropped). `attach_video` = mpv's OpenGL render API into our own FBO in
+  beforeRenderPassRecording, blitted into the window, scene drawn over it (root see-through). Needs
+  QSG_RENDER_LOOP=basic (threaded: the Python draw call and the Qt thread deadlocked) and OpenGL
+  (prepare_qt(), also xcb_egl for VA-API interop). Files open only once the render context exists (attach()).
+  Shutdown: free the render context first (window's GL context made current, else an offscreen surface:
+  Qt hides the window before aboutToQuit), then mpv.terminate() (mpv aborts otherwise).
+- Tried here under Xvfb + Mesa llvmpipe: playback, channel changes, next show and both ways of quitting work,
+  but mpv's GL output is black in some runs on llvmpipe (mpv's own vo=gpu window is black every time there),
+  so the picture itself needs a check on real hardware (tools/try_pr7tv.sh on the owner's PR7-OS PC).
+- `tools/try_pr7tv.sh` + `tools/try_setup.py`: try PR7-TV on a PR7-OS computer with a box's data folder and
+  logos (scp from root@PR7TV_BOX: /storage/.kodi/userdata/addon_data/script.paragontv and
+  /storage/.kodi/addons/script.paragontv/resources/logos, which is the box's ChannelLogoFolder; the owner's
+  script.paragontv repository is private), shares found in the m3u files and mounted ro, ForceChannelReset /
+  Channel_N_changed set false in the copy (no library is scanned for a try-out), --no-schedule.
   Tests: tests/test_screen_state.py, tests/test_ui.py (renders off-screen; CI installs Qt's libraries).
 
 ## The video test (tools/)
