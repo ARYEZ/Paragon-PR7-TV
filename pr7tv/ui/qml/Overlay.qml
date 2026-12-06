@@ -9,6 +9,7 @@ Item {
     height: 1080
 
     property var view: ({ on: false })
+    property var favorite: null        // a favorite show's pop-up: {title, channel, image, logo} or null
     property string media: ""          // file URL of pr7tv/ui/media/, ending in /
     property string fontFamily: "Bebas Neue"
 
@@ -129,6 +130,42 @@ Item {
         Label {
             x: 593; y: 829; width: 1340; height: 40; font: 50; shadow: "black"; valign: Text.AlignVCenter
             text: root.view.coming_up ? root.view.coming_up.title : ""
+        }
+    }
+
+    // ---- a favorite show's pop-up (Favorites: PTV.FavoriteShow) ----------------------------------
+    Item {
+        anchors.fill: parent
+        visible: !!root.favorite
+        Image { anchors.fill: parent; source: root.art("FAVORITES BG.png") }
+        Image {
+            x: 55; y: 633; width: 467; height: 322
+            fillMode: Image.PreserveAspectFit
+            source: root.favorite ? root.file(root.favorite.image) : ""
+            opacity: 0.95
+        }
+        Image {
+            x: 55; y: 633; width: 467; height: 322
+            fillMode: Image.PreserveAspectFit
+            source: root.art("faded.png")
+        }
+        Label {
+            x: 593; y: 829; width: 1340; height: 40; font: 50; shadow: "black"; valign: Text.AlignVCenter
+            text: root.favorite ? root.favorite.title : ""
+        }
+        Image {   // the show's channel's logo, faint (no aspectratio: stretched)
+            x: 1610; y: 20; width: 275; height: 155
+            source: root.favorite ? root.file(root.favorite.logo) : ""
+            opacity: 0.5
+        }
+        // its channel number, black behind and white in front, as the info bar's
+        Label {
+            x: 1630; y: 34; width: 230; height: 120; font: 120; color: "black"
+            align: Text.AlignHCenter; valign: Text.AlignVCenter; text: root.favorite ? String(root.favorite.channel) : ""
+        }
+        Label {
+            x: 1633; y: 30; width: 230; height: 120; font: 120
+            align: Text.AlignHCenter; valign: Text.AlignVCenter; text: root.favorite ? String(root.favorite.channel) : ""
         }
     }
 }

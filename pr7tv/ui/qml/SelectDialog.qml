@@ -42,6 +42,21 @@ Item {
                 align: Text.AlignHCenter; valign: Text.AlignVCenter; text: root.view.heading || ""
             }
 
+            // Dialog().multiselect's OK (button 5, in group 10000)
+            Item {
+                x: 870; y: 628; width: 165; height: 50
+                visible: !!root.view.multi
+                BorderImage {
+                    anchors.fill: parent; visible: !!root.view.on_button
+                    border { left: 30; right: 30 }
+                    source: root.art("pstvButtonFocus.png")
+                }
+                Label {
+                    width: 165; height: 50; font: 32 / 1.5; align: Text.AlignHCenter; valign: Text.AlignVCenter
+                    color: root.view.on_button ? "black" : "#77ffffff"; text: "OK"
+                }
+            }
+
             Item {
                 x: 100; y: 270; width: 553; height: 185
                 clip: true
@@ -63,8 +78,8 @@ Item {
                                 x: 30; width: 407; height: 40; font: 30 / 1.5; shadow: "#77000000"
                                 valign: Text.AlignVCenter; text: modelData; visible: !parent.focused
                             }
-                            BorderImage {
-                                width: 450; height: 47; visible: parent.focused
+                            BorderImage {     // <visible>Control.HasFocus(3)</visible>: not while OK has it
+                                width: 450; height: 47; visible: parent.focused && root.view.list_focused !== false
                                 border { left: 20; right: 20 }
                                 source: root.art("buttons/focus.png")
                             }

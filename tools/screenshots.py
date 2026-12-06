@@ -6,7 +6,8 @@
 Each state is drawn by the real ScreenState and QML over a still standing in
 for the video: the info bar, coming up next, paused, the music screen, the
 plain picture with the channel bug, the guide, a "Tune in at" notification, the sidebar, the speed dial and
-Kodi's select dialog (assigning a channel), a show's seasons and episodes, Video Info. --logos: a folder of channel logos named
+Kodi's select dialog (assigning a channel), a show's seasons and episodes, Video Info,
+a favorite show's pop-up and Kodi's yes / no dialog. --logos: a folder of channel logos named
 as Paragon TV names them ("Animation Elite TV.png").
 """
 
@@ -33,6 +34,7 @@ from pr7tv.engine.library import EPISODES as LIBRARY_EPISODES, LibraryItem  # no
 from pr7tv.ui.episodes import EpisodeBrowser  # noqa: E402
 from pr7tv.ui.select import Select  # noqa: E402
 from pr7tv.ui.videoinfo import VideoInfo  # noqa: E402
+from pr7tv.ui.confirm import Confirm  # noqa: E402
 from pr7tv.ui.sidebar import Sidebar  # noqa: E402
 from pr7tv.ui.speeddial import SpeedDial  # noqa: E402
 from pr7tv.ui.fonts import load_font, metrics  # noqa: E402
@@ -102,6 +104,8 @@ def main():
     note = [None]
     select = [None]
     browser = [None]
+    favorite = [None]
+    confirm = [None]
     info = VideoInfo(os.path.join(MEDIA, "ptv_flags"))
     media = {"width": 1920, "height": 1080, "video_codec": "h264", "audio_codec": "eac3", "audio_channels": 6}
     sidebar = Sidebar()
@@ -121,6 +125,8 @@ def main():
         root.setProperty("select", select[0].view() if select[0] else {"open": False})
         root.setProperty("episodes", browser[0].view() if browser[0] else {"open": False})
         root.setProperty("videoInfo", info.view(media) if info.open else {"open": False})
+        root.setProperty("favorite", favorite[0])
+        root.setProperty("confirm", confirm[0].view() if confirm[0] else {"open": False})
         for _ in range(5):
             app.processEvents()
             time.sleep(0.05)
@@ -205,6 +211,20 @@ def main():
     dial.close()
     info.show(media, args.picture)
     shot("13-video-info")
+    info.close()
+    root.setProperty("videoInfo", info.view(media))
+    for _ in range(8):
+        app.processEvents()
+        time.sleep(0.05)
+    favorite[0] = {"title": "bob's burgers", "channel": 5, "image": args.picture, "logo": "", "time": "Starts in 4 minutes"}
+    shot("14-favorite-show")
+    favorite[0] = None
+    confirm[0] = Confirm("Remove Show", 'Remove "Bob\'s Burgers" from favorites?')
+    root.setProperty("confirm", confirm[0].view())
+    for _ in range(12):
+        app.processEvents()
+        time.sleep(0.05)
+    shot("15-yes-no")
 
 
 if __name__ == "__main__":

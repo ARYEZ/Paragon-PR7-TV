@@ -62,7 +62,7 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
 - Not yet: the other rules (1 rename, 2 no show, 4 / 11 watched,
   12 play in order, 17 limit duration; none used on the owner's boxes), mixed playlists, append, carrying out the
   scheduler's steps (maintenance's renamers / library scans / rebuild, the push, TV on / off, volume), satellites, web remote, the rest of the screens
-  (the sidebar's Favorites / On Demand / Playback / Paragon Home, Kodi's OK dialog; the overlay, guide, sidebar, speed dial and Kodi's select dialog are done), CEC input, the images. Kodi's
+  (the sidebar's On Demand / Playback / Paragon Home, Kodi's keyboard (Favorites' Add Show Manually); the overlay, guide, sidebar, speed dial and Kodi's select dialog are done), CEC input, the images. Kodi's
   zip:// items (songs inside zip files, a few in channel 95) don't play in mpv yet: they die and are skipped.
 
 ## The screens (pr7tv/ui)
@@ -149,6 +149,17 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   live (Kodi 17 VideoDimsToResolutionDescription), the rest read at open (populateVideoInfo's icons and
   aliases). MpvPlayer.media_info: current-tracks (FFmpeg names = Kodi's, but DTS -> "dca" / "dtshd_ma" /
   "dtshd_hra" by codec-profile). Arrows / Select / Back close (button 999 + onAction); fades 0.2 s.
+- `ui/favorites.py` (no Qt): the overlay's favorite shows. **The owner uses the pop-up, Add from library and
+  View upcoming** (not Add Show Manually: a note). Scan = scanEPGForFavorites (titles lower-cased, as Paragon
+  TV kept them), timer only if favorites at start (10 s, then 60 s), rescan after adding; pop-up in
+  Overlay.qml (TVOverlay.xml's favorite group), Select / Back handled in App.key before the overlay's keys.
+  Menus are flows like the speed dial's; App.resume_flow takes select / multiselect / yesno / ok / note /
+  tune requests. Paragon TV quirks kept: removals in the multiselect are saved only with an addition.
+- `ui/confirm.py` (no Qt) + `qml/ConfirmDialog.qml`: Kodi's yes/no and OK (skin DialogConfirm.xml): the
+  grouplist ignores its buttons' posx / posy (no usecontrolcoords): Yes 135, No 315 (OK alone 225), y 628;
+  focus Yes (defaultcontrol always beats CGUIDialogYesNo's No); only the first visible label 1 gets the
+  heading (CGUIControlGroup::SendControlMessage). Multiselect is Select(multi=True): rows tick, Left /
+  Right to OK (button 5), which can't leave (its navigation points at hidden list 6).
 - `ui/select.py` (no Qt) + `qml/SelectDialog.qml`: Kodi's select dialog as skin.paragon draws it (720p
   DialogSelect.xml -> DialogSelect include, list 3; drawn at 1280x720 scaled 1.5). CGUIListContainer's
   MoveUp / MoveDown with wrap (3 rows a page, (185 - 51) / 51 + 1; a 4th peeks out, clipped), scroll 0.25 s.

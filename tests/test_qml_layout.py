@@ -126,6 +126,8 @@ for item in items(root):
     if item.property("lineBaseline") is None or item.property("family") is None:
         continue
     top_left = item.mapToItem(root, 0, 0)
+    if abs(item.mapToItem(root, 1, 0).x() - top_left.x() - 1) > 1e-6:
+        continue                     # a skin window (720p, scaled up): not one of Paragon TV's
     out.append([round(top_left.x()), round(top_left.y()), round(item.width()), round(item.height()),
                 item.property("font"), H.get(item.property("align"), "?"),
                 "center" if item.property("valign") == 128 else "top",
@@ -149,8 +151,8 @@ def qml_labels():
 def test_every_label_is_where_the_window_puts_it():
     expected = set(xml_labels())
     labels = qml_labels()
-    # The notification is skin.paragon's 720p window (not a Paragon TV file), scaled: left out here.
-    labels = [label for label in labels if float(label[4]).is_integer()]   # its sizes are N / 1.5
+    # The notification and Kodi's dialogs are skin.paragon's 720p windows (not Paragon TV files), scaled:
+    # left out (QML_LABELS skips scaled items).
     checked = 0
     for x, y, w, h, size, align, aligny, colour, shadow, parent in labels:
         key = (x, y, w, h, round(size), align, aligny, colour.lower(), shadow.lower())

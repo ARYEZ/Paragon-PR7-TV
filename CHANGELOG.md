@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.0.20
+
+- **Favorites** (the sidebar's third row), the parts the owner uses:
+  - **The pop-up**: with favorites, PR7-TV looks over every channel's next 30 minutes every minute (from 10 s
+    after the television comes on, as Paragon TV: only if there were favorites then) and shows Paragon TV's
+    "Favorite show alert" for 15 s when one starts within the notice time (FavoriteShowAdvance, 5 min),
+    once per cooldown (FavoriteShowsCooldown, 30 min). Enter jumps to its channel, Back dismisses it. Each
+    look writes favorite_shows_schedule.txt, as Paragon TV did.
+  - **Manage Favorite Shows**: Add Show from Library (Kodi's multiselect: tick shows, Right to OK), remove a
+    show or Clear All (a yes / no first).
+  - **View Upcoming Airings**: the favorites of the next 30 minutes; one picked offers to switch to its channel.
+  - Kept from Paragon TV: unticking shows in "Add Show from Library" without ticking a new one isn't saved
+    (it only saves when a show is added), and ticked rows look the same as the others (the skin draws them
+    so). "Add Show Manually" (typing a name) isn't ported.
+- **Kodi's yes / no and OK dialogs**, as the Paragon skin draws them; the speed dial's "No Shows" uses the
+  real OK dialog now.
+
 ## 0.0.19
 
 - **Video Info** (the sidebar's last row): Paragon TV's window over the picture, with what's playing's

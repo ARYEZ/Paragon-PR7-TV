@@ -25,7 +25,9 @@ from .episodes import EpisodeBrowser
 from .guide import Guide, tune_in_note
 from .fonts import load_font, metrics
 from .sidebar import SLIDE_SECONDS, Sidebar
-from .select import CLOSE_SECONDS, Select
+from .confirm import Confirm
+from .favorites import Favorites
+from .select import Select
 from .speeddial import SpeedDial, find_show_art, load_overlay
 from .state import COMING_UP_CHECK, ScreenState
 from .videoinfo import VideoInfo
@@ -38,7 +40,7 @@ SIDEBAR_KEYS = (Qt.Key.Key_C, Qt.Key.Key_M, Qt.Key.Key_S, Qt.Key.Key_Menu)   # c
 BACK_KEYS = (Qt.Key.Key_Escape, Qt.Key.Key_Backspace)
 SELECT_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
 NOT_YET = {
-    "favorites": "Favorites", "browse": "On Demand", "settings": "Playback", "homespeeddial": "Paragon Home",
+    "browse": "On Demand", "settings": "Playback", "homespeeddial": "Paragon Home",
 }
 
 
@@ -130,6 +132,7 @@ class App:
         self.flow = None              # the speed dial's flow waiting on it (a generator: speeddial.py)
         self.after_dialog = None      # (when, row): the dialog's answer, once it has faded out
         self.episodes = None          # a show's seasons and episodes (EpisodeBrowser) while they're up
+        self.favorites = None         # favorite shows: the list, the scan, the pop-up (Favorites)
         self.back_to_live_at = None   # when to tune back after Special Programming (1 s after its note)
         self.video_info = VideoInfo(os.path.join(MEDIA, "ptv_flags"))
         self.muted = False
@@ -185,6 +188,9 @@ class App:
                                     show_art=lambda name, path: find_show_art(
                                         name, path, self.station.library.items, self._local_path),
                                     library_items=lambda: self.station.library.items)
+        self.favorites = Favorites(tv, self.station.config, self.station.data_dir, logos,
+                                   os.path.join(MEDIA, "icon.png"), library_items=lambda: self.station.library.items,
+                                   local_path=self._local_path, clock=self.clock)
         # the number keys' speed dial: the overlay's (speeddial.json, else the settings)
         tv.speed_dial = load_overlay(self.station.data_dir, self.station.config)[0]
         tv.on_demand_ended = self.return_from_on_demand
@@ -291,8 +297,14 @@ class App:
         root.setProperty("sidebar", sidebar)
         root.setProperty("speedDial", self.speed_dial.view() if self.speed_dial and self.speed_dial.open
                          else {"open": False})
-        root.setProperty("select", self.dialog.view() if self.dialog else {"open": False})
+        select = self.dialog.view() if isinstance(self.dialog, Select) else {"open": False}
+        confirm = self.dialog.view() if isinstance(self.dialog, Confirm) else {"open": False}
+        root.setProperty("select", select)
+        root.setProperty("confirm", confirm)
         root.setProperty("episodes", self.episodes.view() if self.episodes and self.episodes.open else {"open": False})
+        if self.favorites and not off:
+            self.favorites.tick()
+        root.setProperty("favorite", self.favorites.popup if self.favorites and not off else None)
         root.setProperty("videoInfo", self.video_info.view(self.player.media_info() if self.video_info.open else {}))
         root.setProperty("blackout", self.blackout)
         if self.note and self.clock() >= self.note_until:
@@ -384,6 +396,8 @@ class App:
             if hasattr(self.player, "set_mute"):
                 self.player.set_mute(self.muted)
             self.notify("Muted" if self.muted else "Unmuted")
+        elif action == "favorites":
+            self.start_flow(self.favorites.menu())
         elif action == "codecinfo":
             self.video_info.show(self.player.media_info(), self.now_playing_art())
         elif action == "blackout":
@@ -439,9 +453,23 @@ class App:
             if request[0] == "select":
                 self.dialog = Select(request[1], request[2])
                 return
-            # ("ok", heading, message): Kodi's OK dialog isn't drawn yet; its words as a notification
-            self.notify(request[2], heading=request[1])
-            answer = True
+            kind = request[0]
+            if kind == "multiselect":
+                self.dialog = Select(request[1], request[2], multi=True, preselect=request[3])
+                return
+            if kind in ("yesno", "ok"):
+                self.dialog = Confirm(request[1], request[2], yes_no=kind == "yesno")
+                return
+            if kind == "tune":                  # a channel change, then the flow carries on
+                tv = self.station.tv
+                answer = tv.set_channel(request[1])
+                if answer:
+                    self.state.channel_changed(self.clock())
+            elif kind == "note":                # ("note", message, heading[, seconds]): Kodi's notification
+                self.notify(request[1], heading=request[2], seconds=request[3] if len(request) > 3 else 2.0)
+                answer = None
+            else:
+                raise ValueError("unknown dialog request %r" % (request,))
 
     def speed_dial_done(self, action):
         """Overlay.showSpeedDialMenu, once the window has closed with an action."""
@@ -499,10 +527,16 @@ class App:
             dialog.up()
         elif key == Qt.Key.Key_Down:
             dialog.down()
+        elif key == Qt.Key.Key_Left:
+            dialog.left()
+        elif key == Qt.Key.Key_Right:
+            dialog.right()
         elif key in SELECT_KEYS:
-            self.after_dialog = (self.clock() + CLOSE_SECONDS, dialog.choose())
+            answer = dialog.choose()
+            if not dialog.open:                 # (a multiselect row is ticked with the dialog still up)
+                self.after_dialog = (self.clock() + dialog.close_seconds, answer)
         elif key in BACK_KEYS:
-            self.after_dialog = (self.clock() + CLOSE_SECONDS, dialog.cancel())
+            self.after_dialog = (self.clock() + dialog.close_seconds, dialog.cancel())
         return True
 
     def quit(self):
@@ -548,6 +582,17 @@ class App:
             return self.sidebar_key(key)
         if self.speed_dial.open:
             return self.speed_dial_key(key)
+        pending = self.favorites.pending_channel()
+        if pending:
+            # a favorite show's pop-up: Select jumps to its channel, Back dismisses it (Overlay.onAction)
+            if key in SELECT_KEYS:
+                self.favorites.hide()
+                if tv.set_channel(pending):
+                    self.state.channel_changed(now)
+                return True
+            if key in BACK_KEYS:
+                self.favorites.hide()
+                return True
         before = tv.current
         if key in SIDEBAR_KEYS or (key == Qt.Key.Key_Left and self.state.info_until > now):
             self.open_sidebar()

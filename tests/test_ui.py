@@ -23,7 +23,7 @@ def test_screenshots_render(tmp_path):
     # the info bar's background is drawn over the picture at the top
     top = info.pixelColor(300, 120)
     assert top.red() < 40 and top.green() < 40 and top.blue() < 40
-    for name in ("2-picture-with-channel-bug", "3-coming-up-next", "4-paused", "5-music-channel", "6-guide", "7-tune-in-later", "8-sidebar", "9-speed-dial", "10-select", "11-seasons", "12-episodes", "13-video-info"):
+    for name in ("2-picture-with-channel-bug", "3-coming-up-next", "4-paused", "5-music-channel", "6-guide", "7-tune-in-later", "8-sidebar", "9-speed-dial", "10-select", "11-seasons", "12-episodes", "13-video-info", "14-favorite-show", "15-yes-no"):
         assert os.path.getsize(str(tmp_path / (name + ".png"))) > 10000
 
 
@@ -174,6 +174,43 @@ for key in (Qt.Key.Key_S, Qt.Key.Key_Up, Qt.Key.Key_Up, Qt.Key.Key_Return):
 clock[0] += 0.3
 app.redraw()
 assert app.view.rootObject().property("blackout") and app.view.rootObject().property("note")["message"] == "Blackout Activated"
+# Favorites (the third row): add a show from the library with Kodi's multiselect, then clear with yes / no
+def press(*keys, wait=0.0):
+    for key in keys:
+        assert app.key(key, "")
+    clock[0] += wait
+    app.redraw()
+
+press(Qt.Key.Key_S, Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Return, wait=0.3)
+assert app.dialog.heading == "Favorite Shows (0 shows)"
+press(Qt.Key.Key_Return, wait=0.2)                                       # Manage Favorite Shows
+press(Qt.Key.Key_Return, wait=0.2)                                       # Add Show from Library
+assert app.dialog.multi and app.dialog.labels[0] == "Show 1 (1 episodes)"
+press(Qt.Key.Key_Return, Qt.Key.Key_Right)                              # tick Show 1, over to OK
+assert app.view.rootObject().property("select")["on_button"]
+press(Qt.Key.Key_Return, wait=0.2)
+assert app.favorites.shows == ["Show 1"]
+assert app.view.rootObject().property("note")["message"] == "Added 1 shows to favorites"
+assert app.dialog.heading == "Manage Favorite Shows" and app.dialog.labels[5] == "Clear All"
+for _ in range(5):
+    press(Qt.Key.Key_Down)
+press(Qt.Key.Key_Return, wait=0.2)
+confirm = app.view.rootObject().property("confirm")
+assert confirm["open"] and confirm["heading"] == "Clear All" and confirm["text"] == "Remove all favorite shows?"
+press(Qt.Key.Key_Return, wait=0.3)                                       # Yes has the focus
+assert app.favorites.shows == [] and app.dialog.heading == "Manage Favorite Shows"
+press(Qt.Key.Key_Escape, wait=0.2)
+press(Qt.Key.Key_Escape, wait=0.2)
+assert app.dialog is None and app.flow is None
+# a favorite's pop-up: Select jumps to its channel
+app.favorites.show_popup("Show 1", 2, 120, "show 1")
+app.redraw()
+assert app.view.rootObject().property("favorite")["channel"] == 2
+tv = app.station.tv
+tv.last_action = 0
+press(Qt.Key.Key_Return)
+assert tv.current == 2 and app.favorites.popup is None
+clock[0] += 3
 # Video Info (the last row, Up from the first): opens, and any arrow closes it
 for key in (Qt.Key.Key_S, Qt.Key.Key_Up, Qt.Key.Key_Return):
     assert app.key(key, "")
