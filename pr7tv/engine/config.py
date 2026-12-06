@@ -83,6 +83,13 @@ class PtvConfig:
         return cls(read_settings_file(os.path.join(folder, "settings2.xml")),
                    read_settings_file(os.path.join(folder, "settings.xml")), folder)
 
+    def reload(self):
+        """Read both files again, in place (Paragon TV read them afresh each time it started; a satellite's
+        settings2.xml is replaced by the master's push while it's off)."""
+        if self.folder:
+            fresh = PtvConfig.from_folder(self.folder)
+            self.settings2, self.settings = fresh.settings2, fresh.settings
+
     def set(self, name, value):
         """Paragon TV's ADDON_SETTINGS.setSetting: into settings2.xml, saved at once."""
         self.settings2[name] = str(value)

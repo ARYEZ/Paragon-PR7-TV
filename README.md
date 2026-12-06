@@ -28,7 +28,7 @@ A box moves between the two without rebuilding anything, and master / satellite 
 | Scheduler | The presets (Alpha to Zeta) and their ten phases, at Paragon TV's times |
 | Start-up | Channels loaded or rebuilt and placed in time, as Paragon TV's start-up |
 | Television | Live channels, up / down, typed numbers, speed dial, next item, dead items, times saved |
-| Station | All of it together, carrying out the day plan's steps: shutdowns and startups, maintenance (NFO renamers, library, rebuild) with Paragon TV's notifications |
+| Station | All of it together, carrying out the day plan's steps: shutdowns and startups, maintenance (NFO renamers, library, rebuild) with Paragon TV's notifications; the master's push to its satellites, a satellite following the master's preset |
 | TV overlay | Channel number, info bar, channel bug, coming up next, paused, the music screen |
 | Video | mpv (chosen by the video test), drawn under the overlay and guide; channel changes, the next show, pause |
 | Guide (EPG) | Five channels by an hour and a half, moving about, the selected show's info and art, Select to tune or "Tune in at ..." |
@@ -42,7 +42,7 @@ A box moves between the two without rebuilding anything, and master / satellite 
 | Playback | The playback settings panel: zoom, volume amplification, audio offset and stream, passthrough, subtitles, set as default |
 | Favorites | Favorite shows: the pop-up 60 seconds before one starts, adding from the library, upcoming airings |
 
-Not yet: the sidebar's Paragon Home; typing a favorite's name. Then satellites.
+Not yet: the sidebar's Paragon Home; typing a favorite's name; Satellite Alignment (installing by hand).
 
 Run it: `python -m pr7tv --data FOLDER` (a Paragon TV data folder with a `pr7tv.json`; see
 `pr7tv/engine/station.py`; `--windowed`, `--no-video`, `--no-schedule`). Screens as pictures:

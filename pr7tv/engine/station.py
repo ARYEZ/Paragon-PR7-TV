@@ -29,7 +29,7 @@ import time as _time
 from .builder import ChannelBuilder
 from .config import PtvConfig
 from .library import Library, LibraryItem
-from . import renamers
+from . import renamers, satellites
 from .lineup import Lineup
 from .music import scan_music
 from .nfo import Mount, scan
@@ -78,9 +78,11 @@ class Station:
         self.rng = rng or random.Random()
         self.config = PtvConfig.from_folder(data_dir)
         self.sources = self._sources()
+        self.remote_paths = self._remote_paths()
         self.library = load_library(self._library_path()) or Library([])
         self.builder = ChannelBuilder(self.config, self.library, data_dir, rng=self.rng)
-        self.scheduler = Scheduler(self.config)
+        self.scheduler = Scheduler(self.config, master_preset=satellites.master_preset_reader(
+            self.config, self.remote_paths.get("master")))
         self.tv = None
         self.busy = threading.Lock()
 
@@ -94,6 +96,19 @@ class Station:
         except (OSError, ValueError):
             data = {}
         return {kind: [Mount(m["local"], m["recorded"]) for m in data.get(kind, [])] for kind in ("video", "music")}
+
+    def _remote_paths(self):
+        """pr7tv.json's "satellites" / "master" places (satellites.py), if it says."""
+        try:
+            with open(os.path.join(self.data_dir, "pr7tv.json"), encoding="utf-8") as handle:
+                data = json.load(handle)
+        except (OSError, ValueError):
+            return {}
+        return {key: data[key] for key in ("satellites", "master") if isinstance(data.get(key), dict)}
+
+    def push_to_satellites(self, notify=lambda message, heading="PTV Push": None):
+        """The master's Phase 5 push (ptv_push_to_satellites.py)."""
+        return satellites.push(self.config, self.data_dir, self.remote_paths.get("satellites"), notify=notify)
 
     @property
     def on(self):
@@ -155,6 +170,7 @@ class Station:
         with self.busy:
             if self.on:
                 return True
+            self.config.reload()               # as Paragon TV, whose start read its settings afresh
             if rebuild:
                 self.config.set_addon("ForceChannelReset", "true")
             force_reset = self.config.get("ForceChannelReset") == "true"
@@ -200,7 +216,7 @@ class Station:
             self.maintenance(step.tasks)
         elif step.kind == "push":
             if step.push:
-                log.warning("push to satellites: not ported yet")
+                self.push_to_satellites()
         elif step.kind == "startup":
             self.startup(step)
 

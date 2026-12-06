@@ -194,3 +194,15 @@ def test_maintenance_runs_the_renamers_first(tmp_path):
                     ("PTV Scheduler", "Maintenance completed: TV Shows Renamed, Video Library Updated, Video Library Cleaned...")]
     assert len(station.library.items) == 6 and station.config.get("ForceChannelReset") == "true"
     assert station.local_path("nfs://10.0.0.39/mnt/user/TELEVISION/") == str(tmp_path / "media")
+
+
+def test_settings_are_read_afresh_when_it_comes_on(tmp_path):
+    """A satellite's settings2.xml is replaced by the master's push while it's off; Paragon TV read it
+    again each time it started."""
+    station, player, clock, data = _station(tmp_path)
+    station.scan()
+    assert station.turn_on() and station.turn_off()
+    write_settings_file(os.path.join(data, "settings2.xml"), {"Channel_1_type": "3", "Channel_1_1": "Drama",
+                                                              "Pushed": "yes"})
+    assert station.turn_on()
+    assert station.config.get("Pushed") == "yes" and station.builder.config is station.config

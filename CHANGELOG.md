@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.0.27
+
+- **Master and satellites.** The master's Phase 5 push, as Paragon TV's ptv_push_to_satellites.py: to each
+  satellite (SlaveIP1-5, with EnableMasterPush) over SSH as root, settings2.xml, the excluded genres, the
+  channel files (rsync --delete, or scp) and the logos, with its toasts ("Pushing to 2 satellite(s)", "Push
+  Complete: Updated 2 satellite(s)" / "Push Failed"). It runs in the background, as Paragon TV's RunScript did.
+- A satellite (SatelliteMode) reads the master's settings over SSH to follow today's master preset, as
+  Paragon TV did (retrying in 10 minutes when the master doesn't answer).
+- The other boxes' places default to Paragon TV's LibreELEC ones, so a PR7-TV master can push to today's
+  satellites; pr7tv.json can name others for PR7-TV boxes ("satellites": {"data", "logos"}, "master":
+  {"settings"}).
+- The settings are read afresh each time the television comes on, as each Paragon TV start did (a
+  satellite's settings2.xml is replaced by the push while it's off).
+- Not ported: Paragon TV's "Satellite Alignment" (copying the whole add-on and skin to the satellites by hand),
+  which is about installing Paragon TV rather than the day's channels.
+
 ## 0.0.26
 
 - **The NFO renamers in the morning maintenance** (the master's presets, as in Paragon TV): Paragon TV's own

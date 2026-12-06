@@ -431,6 +431,12 @@ class App:
 
     def do_step(self, step):
         self._announce(step)
+        if step.kind == "push":
+            if step.push:                        # Paragon TV's RunScript: the push goes on by itself
+                notes = self.notes
+                threading.Thread(target=self.station.push_to_satellites, name="push", daemon=True, kwargs={
+                    "notify": lambda m, heading="PTV Push": notes.append((self._toast(m, heading), 5.0))}).start()
+            return
         self.station.do(step)
         if step.kind == "startup" and step.phase == 9:
             self.notes.append((self._toast("Final startup complete: %s" % step.preset, "PTV Preset Timer"), 5.0))

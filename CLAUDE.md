@@ -165,6 +165,12 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   stand-in xbmc / xbmcvfs modules over the local mount (renamers/kodi.py; put in sys.modules only while
   importing), recursive, before the library scan; their stdout goes to the log. Station.local_path maps
   NFO*Path (nfs://...) to the mount. They ran on Python 2 in Kodi, here Python 3.
+- `engine/satellites.py`: the master's push (ptv_push_to_satellites.py, Phase 5, background thread in the app)
+  and a satellite's master-preset look-up (ssh cat settings.xml, regex for both Kodi formats; OSError =
+  retry). Remote places default to LibreELEC's (/storage/.kodi/...), pr7tv.json "satellites" / "master"
+  override for PR7-TV boxes. Needs root SSH keys from the master (BatchMode), as the boxes have today.
+  Station.turn_on reloads PtvConfig in place (each Paragon TV start read its settings). Satellite
+  Alignment (whole add-on copy) not ported.
 - `ui/filebrowser.py` (no Qt) + `qml/FileBrowser.qml`: On Demand = Dialog().browse(1, ..., "video", mask) ->
   CGUIDialogFileBrowser (skin FileBrowser.xml): sources = the video mounts (named by share), "..", folders
   then masked files by natural label, hidden left out; Backspace = Kodi's Back (up, closes at the root),
