@@ -24,6 +24,7 @@ class LibraryItem:
     ("5x01. 1600 Candles"); folder listings (the bumpers) gave the plain title.
     duration: seconds, from the file's stream details; runtime: seconds, from
     its NFO. Either may be 0. season / episode are -1 when unknown.
+    aired: an episode's first aired date ("2009-09-27", the NFO's <aired>; Kodi's firstaired).
     artist / album / track: music only.
     """
 
@@ -39,6 +40,7 @@ class LibraryItem:
     runtime: int = 0
     genres: tuple = ()
     playcount: int = 0
+    aired: str = ""
     artist: str = ""
     album: str = ""
     track: int = 0

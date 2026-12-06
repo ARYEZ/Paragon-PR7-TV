@@ -62,8 +62,8 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
 - Not yet: the other rules (1 rename, 2 no show, 4 / 11 watched,
   12 play in order, 17 limit duration; none used on the owner's boxes), mixed playlists, append, carrying out the
   scheduler's steps (maintenance's renamers / library scans / rebuild, the push, TV on / off, volume), satellites, web remote, the rest of the screens
-  (the sidebar's Favorites / On Demand / Playback / Paragon Home / Video Info, the episode browser, Kodi's OK
-  dialog; the overlay, guide, sidebar, speed dial and Kodi's select dialog are done), CEC input, the images. Kodi's
+  (the sidebar's Favorites / On Demand / Playback / Paragon Home / Video Info, Special Programming
+  (preemptChannelWithShow; the owner: only "return to live", OnDemandReturnMode 1), Kodi's OK dialog; the overlay, guide, sidebar, speed dial and Kodi's select dialog are done), CEC input, the images. Kodi's
   zip:// items (songs inside zip files, a few in channel 95) don't play in mpv yet: they die and are skipped.
 
 ## The screens (pr7tv/ui)
@@ -131,6 +131,15 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   when it stopped: same result). The number keys go by the overlay's read (load_overlay: JSON, else the
   settings), and by the window's dict once it has opened (Paragon TV shared it), with Paragon TV's 1 s
   "Speed Dial N / Channel X" notification. Kodi's OK dialog ("No Shows") is a notification for now.
+- `ui/episodes.py` (no Qt) + `qml/Episodes.qml`: EpisodeBrowserWindow (Season / EpisodeList windows), opened
+  by a speed dial show slot. Seasons / episodes from the library by the show's title (the ids PR7-TV gives
+  shows aren't Kodi's), seasons ascending with counts, episodes by number ("%02d. TITLE", year from <aired>,
+  LibraryItem.aired). Pictures: show folder landscape / fanart, "<file>-thumb.jpg" / .png / .tbn (Kodi's
+  extracted video thumbnails aren't made). DefaultVideo.png (fallback) and the quality icon aren't in the
+  skin: nothing drawn. Both lists KodiList (select.py) with 3 rows a page, wrapping. The chosen file goes
+  to Special Programming (not yet: a note).
+- With no library.json (a new data folder, a try-out) App reads the library from the shares in a background
+  thread after turning on (`_scan_if_empty`; not under station.busy, which would block turning off).
 - `ui/select.py` (no Qt) + `qml/SelectDialog.qml`: Kodi's select dialog as skin.paragon draws it (720p
   DialogSelect.xml -> DialogSelect include, list 3; drawn at 1280x720 scaled 1.5). CGUIListContainer's
   MoveUp / MoveDown with wrap (3 rows a page, (185 - 51) / 51 + 1; a 4th peeks out, clipped), scroll 0.25 s.

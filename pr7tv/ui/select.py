@@ -11,17 +11,25 @@ returns once it has faded out.
 """
 
 ROW = 51
-ITEMS_PER_PAGE = max(int((185 - ROW) / ROW) + 1, 1)
+ITEMS_PER_PAGE = max(int((185 - ROW) / ROW) + 1, 1)   # KodiList.page(185, 51)
 CLOSE_SECONDS = 0.2
 
 
-class Select:
-    def __init__(self, heading, labels):
-        self.heading = heading
-        self.labels = [str(label) for label in labels]
-        self.open = True
+class KodiList:
+    """A vertical Kodi list (CGUIListContainer): the cursor moves within a page, the list scrolls past it,
+    Up on the first row and Down on the last wrap round (when the list has no <onup> / <ondown> of its
+    own, or they name the list). per_page: CGUIBaseContainer::CalculateLayout,
+    (height - focused row) / row + 1."""
+
+    def __init__(self, count, per_page):
+        self.count = count
+        self.per_page = per_page
         self.cursor = 0
         self.offset = 0
+
+    @staticmethod
+    def page(height, row):
+        return max(int((height - row) / row) + 1, 1)
 
     @property
     def selected(self):
@@ -33,19 +41,27 @@ class Select:
             self.cursor -= 1
         elif self.offset:
             self.offset -= 1
-        elif self.labels:
-            self.offset = max(len(self.labels) - ITEMS_PER_PAGE, 0)
-            self.cursor = len(self.labels) - self.offset - 1
+        elif self.count:
+            self.offset = max(self.count - self.per_page, 0)
+            self.cursor = self.count - self.offset - 1
 
     def down(self):
         """CGUIListContainer::MoveDown(wrapAround=True)."""
-        if self.selected + 1 < len(self.labels):
-            if self.cursor + 1 < ITEMS_PER_PAGE:
+        if self.selected + 1 < self.count:
+            if self.cursor + 1 < self.per_page:
                 self.cursor += 1
             else:
                 self.offset += 1
         else:
             self.cursor = self.offset = 0
+
+
+class Select(KodiList):
+    def __init__(self, heading, labels):
+        self.heading = heading
+        self.labels = [str(label) for label in labels]
+        self.open = True
+        super().__init__(len(self.labels), ITEMS_PER_PAGE)
 
     def choose(self):
         """Select: closes with the row."""

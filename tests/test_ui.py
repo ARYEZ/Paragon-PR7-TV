@@ -23,7 +23,7 @@ def test_screenshots_render(tmp_path):
     # the info bar's background is drawn over the picture at the top
     top = info.pixelColor(300, 120)
     assert top.red() < 40 and top.green() < 40 and top.blue() < 40
-    for name in ("2-picture-with-channel-bug", "3-coming-up-next", "4-paused", "5-music-channel", "6-guide", "7-tune-in-later", "8-sidebar", "9-speed-dial", "10-select"):
+    for name in ("2-picture-with-channel-bug", "3-coming-up-next", "4-paused", "5-music-channel", "6-guide", "7-tune-in-later", "8-sidebar", "9-speed-dial", "10-select", "11-seasons", "12-episodes"):
         assert os.path.getsize(str(tmp_path / (name + ".png"))) > 10000
 
 
@@ -116,6 +116,29 @@ assert app.key(Qt.Key.Key_Escape, "") and not app.speed_dial.open
 assert app.key(Qt.Key.Key_3, "3") and app.station.tv.current == 1      # the number key goes by it at once
 app.redraw()
 assert app.view.rootObject().property("note")["heading"] == "Speed Dial 3"
+# show slot 3: assigned from the library's shows, then its seasons and episodes
+clock[0] += 3
+for key in (Qt.Key.Key_M, Qt.Key.Key_Down, Qt.Key.Key_Return):
+    assert app.key(key, "")
+clock[0] += 0.3
+app.redraw()
+assert app.key(Qt.Key.Key_Left, "") and app.speed_dial.focus == 9203 and app.key(Qt.Key.Key_Return, "")
+assert app.dialog.heading == "Select Show for Slot 3" and app.dialog.labels == ["Show 1", "Show 2", "Show 3", "Show 4"]
+assert app.key(Qt.Key.Key_Down, "") and app.key(Qt.Key.Key_Return, "")
+clock[0] += 0.2
+app.redraw()
+assert app.speed_dial.shows["3"]["title"] == "Show 2"
+assert app.key(Qt.Key.Key_Return, "") and not app.speed_dial.open and app.episodes
+app.redraw()
+episodes = app.view.rootObject().property("episodes")
+assert episodes["open"] and episodes["seasons"] == [{"label": "Season 1", "label2": "(1 episodes)"}], episodes
+assert app.key(Qt.Key.Key_Return, "")
+app.redraw()
+episodes = app.view.rootObject().property("episodes")
+assert episodes["window"] == "episodes" and episodes["episodes"][0]["label"] == "02. EP 2", episodes
+assert app.key(Qt.Key.Key_Return, "") and app.episodes is None
+app.redraw()
+assert app.view.rootObject().property("note")["message"] == "Special Programming isn't in PR7-TV yet"
 # Silence and Blackout (rows 7 and 8, going up from the first round the end)
 clock[0] += 3
 for key in (Qt.Key.Key_S, Qt.Key.Key_Up, Qt.Key.Key_Up, Qt.Key.Key_Up, Qt.Key.Key_Return):

@@ -21,6 +21,7 @@ from PySide6.QtQuick import QQuickView
 
 from ..engine.station import Station
 from ..engine.tv import Player
+from .episodes import EpisodeBrowser
 from .guide import Guide, tune_in_note
 from .fonts import load_font, metrics
 from .sidebar import SLIDE_SECONDS, Sidebar
@@ -37,7 +38,7 @@ BACK_KEYS = (Qt.Key.Key_Escape, Qt.Key.Key_Backspace)
 SELECT_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
 NOT_YET = {
     "favorites": "Favorites", "browse": "On Demand", "settings": "Playback", "homespeeddial": "Paragon Home",
-    "codecinfo": "Video Info", "playshow": "The episode list",
+    "codecinfo": "Video Info", "special": "Special Programming",
 }
 
 
@@ -125,6 +126,7 @@ class App:
         self.dialog = None            # Kodi's select dialog (Select) while one is up
         self.flow = None              # the speed dial's flow waiting on it (a generator: speeddial.py)
         self.after_dialog = None      # (when, row): the dialog's answer, once it has faded out
+        self.episodes = None          # a show's seasons and episodes (EpisodeBrowser) while they're up
         self.muted = False
         self.blackout = False
         self.note = None
@@ -180,8 +182,27 @@ class App:
                                     library_items=lambda: self.station.library.items)
         # the number keys' speed dial: the overlay's (speeddial.json, else the settings)
         tv.speed_dial = load_overlay(self.station.data_dir, self.station.config)[0]
-        self.after_sidebar = self.dialog = self.flow = self.after_dialog = None
+        self.after_sidebar = self.dialog = self.flow = self.after_dialog = self.episodes = None
+        self._scan_if_empty()
         return True
+
+    def _scan_if_empty(self):
+        """With no library saved yet (a new data folder, a try-out), read it from the shares in the
+        background: Kodi always had its library; the speed dial's shows and the episode lists need it."""
+        import threading
+        station = self.station
+        if station.library.items or getattr(self, "_scanning", False) or not any(station.sources.values()):
+            return
+        self._scanning = True
+
+        def scan():
+            log = logging.getLogger("pr7tv")
+            log.info("library: none saved yet - reading it from the shares in the background")
+            try:
+                station.scan()
+            except Exception:                      # noqa: BLE001 - a failed read leaves it empty
+                log.exception("library: reading it failed")
+        threading.Thread(target=scan, name="library-scan", daemon=True).start()
 
     def _length_of(self, path):
         tv = self.station.tv
@@ -245,13 +266,14 @@ class App:
                 self.sidebar.close()
             if self.speed_dial:
                 self.speed_dial.close()
-            self.after_sidebar = self.dialog = self.flow = self.after_dialog = None
+            self.after_sidebar = self.dialog = self.flow = self.after_dialog = self.episodes = None
         root.setProperty("guide", guide.view() if guide and guide.open else {"open": False})
         sidebar = self.sidebar.view(self.clock(), self.time_left()) if self.sidebar else {"open": False}
         root.setProperty("sidebar", sidebar)
         root.setProperty("speedDial", self.speed_dial.view() if self.speed_dial and self.speed_dial.open
                          else {"open": False})
         root.setProperty("select", self.dialog.view() if self.dialog else {"open": False})
+        root.setProperty("episodes", self.episodes.view() if self.episodes and self.episodes.open else {"open": False})
         root.setProperty("blackout", self.blackout)
         if self.note and self.clock() >= self.note_until:
             self.note = None
@@ -391,8 +413,28 @@ class App:
         if action[0] == "channel":
             if tv.set_channel(action[1]):
                 self.state.channel_changed(now)
-        else:
-            self.not_yet(action[0])
+        elif action[0] == "playshow":
+            # Overlay.openShowLibrary: the show's seasons, then its episodes
+            self.episodes = EpisodeBrowser(action[1], self.station.library.items, self._local_path)
+
+    def episodes_key(self, key):
+        """A key while a show's seasons / episodes are up."""
+        browser = self.episodes
+        if key == Qt.Key.Key_Up:
+            browser.up()
+        elif key == Qt.Key.Key_Down:
+            browser.down()
+        elif key in SELECT_KEYS:
+            chosen = browser.select()
+            if chosen:
+                self.episodes = None
+                logging.getLogger("pr7tv").info("special programming asked for: %s", chosen)
+                self.not_yet("special")       # Overlay.preemptChannelWithShow: part 2
+        elif key in BACK_KEYS:
+            browser.back()
+            if not browser.open:
+                self.episodes = None
+        return True
 
     def select_key(self, key):
         """A key while Kodi's select dialog is up (or fading out: swallowed)."""
@@ -442,6 +484,8 @@ class App:
             return False
         if self.dialog:
             return self.select_key(key)
+        if self.episodes:
+            return self.episodes_key(key)
         if self.guide and self.guide.open:
             return self.guide_key(key)
         if self.sidebar.open or self.after_sidebar:

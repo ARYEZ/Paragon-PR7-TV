@@ -6,7 +6,7 @@
 Each state is drawn by the real ScreenState and QML over a still standing in
 for the video: the info bar, coming up next, paused, the music screen, the
 plain picture with the channel bug, the guide, a "Tune in at" notification, the sidebar, the speed dial and
-Kodi's select dialog (assigning a channel). --logos: a folder of channel logos named
+Kodi's select dialog (assigning a channel), a show's seasons and episodes. --logos: a folder of channel logos named
 as Paragon TV names them ("Animation Elite TV.png").
 """
 
@@ -29,6 +29,8 @@ from pr7tv.engine.playlist import Playlist, PlaylistItem  # noqa: E402
 from pr7tv.engine.tv import Television  # noqa: E402
 from pr7tv.ui.app import MEDIA, StandInPlayer  # noqa: E402
 from pr7tv.ui.guide import Guide, tune_in_note  # noqa: E402
+from pr7tv.engine.library import EPISODES as LIBRARY_EPISODES, LibraryItem  # noqa: E402
+from pr7tv.ui.episodes import EpisodeBrowser  # noqa: E402
 from pr7tv.ui.select import Select  # noqa: E402
 from pr7tv.ui.sidebar import Sidebar  # noqa: E402
 from pr7tv.ui.speeddial import SpeedDial  # noqa: E402
@@ -98,6 +100,7 @@ def main():
                   default_logo=os.path.join(MEDIA, "Default.png"))
     note = [None]
     select = [None]
+    browser = [None]
     sidebar = Sidebar()
     # speed dial: channel slots 1 and 3 set (their pictures: the logos, when --logos has them)
     config.set_addon("SpeedDialChannel1", "5")
@@ -113,6 +116,7 @@ def main():
         root.setProperty("sidebar", sidebar.view(clock[0], 1309 - (player.position() or 0)))
         root.setProperty("speedDial", dial.view() if dial.open else {"open": False})
         root.setProperty("select", select[0].view() if select[0] else {"open": False})
+        root.setProperty("episodes", browser[0].view() if browser[0] else {"open": False})
         for _ in range(5):
             app.processEvents()
             time.sleep(0.05)
@@ -171,6 +175,28 @@ def main():
         app.processEvents()
         time.sleep(0.05)
     shot("10-select")
+    select[0].choose()
+    root.setProperty("select", select[0].view())
+    select[0] = None
+    for _ in range(8):
+        app.processEvents()
+        time.sleep(0.05)
+    # a show: its folder's fanart (the picture given) and episodes as Paragon TV lists them
+    import shutil
+    show = os.path.join(tempfile.mkdtemp(), "Bob's Burgers")
+    os.makedirs(show)
+    open(os.path.join(show, "tvshow.nfo"), "w").close()
+    shutil.copy(args.picture, os.path.join(show, "fanart.jpg"))
+    items = [LibraryItem(kind=LIBRARY_EPISODES, file="nfs://x/%d/%d.mkv" % (season, n), title=title, showtitle="Bob's Burgers",
+                         season=season, episode=n, aired="%d-01-09" % (2010 + season), plot=EPISODES[2].description)
+             for season in (1, 2, 3, 15) for n, title in enumerate(["Human Flesh", "Crawl Space", "Sacred Cow",
+                                                                    "Sexy Dance Fighting"], 1)]
+    browser[0] = EpisodeBrowser({"title": "Bob's Burgers"}, items, lambda recorded: os.path.join(show, "x.mkv"))
+    browser[0].down()
+    shot("11-seasons")
+    browser[0].select()
+    browser[0].down()
+    shot("12-episodes")
 
 
 if __name__ == "__main__":

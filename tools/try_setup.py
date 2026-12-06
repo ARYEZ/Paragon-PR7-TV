@@ -6,9 +6,10 @@
 - Writes DATA/pr7tv.json: the server shares the channels play from, found in
   the channel files themselves (nfs://SERVER/mnt/user/SHARE/...), each to be
   mounted at MOUNT_ROOT/SHARE; a share whose files are mostly songs is music.
-- Keeps the box's channels as they are: nothing is scanned for a try-out, so a
-  rebuild would have no library to build from. ForceChannelReset (settings.xml)
-  and every Channel_N_changed (settings2.xml) are set to false in the copy.
+- Keeps the box's channels as they are: no rebuild for a try-out (PR7-TV reads
+  the library in the background for the speed dial's shows, but the channels
+  stay the box's). ForceChannelReset (settings.xml) and every Channel_N_changed
+  (settings2.xml) are set to false in the copy.
 - Prints the mounts to make, one per line: "SERVER:/mnt/user/SHARE MOUNT_ROOT/SHARE".
 
 Only the copy in DATA is changed; the box is never touched.

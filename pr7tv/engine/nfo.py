@@ -117,7 +117,7 @@ def item_from_nfo(root, recorded_file, show_genres=None):
         if show_genres:
             common["genres"] = tuple(show_genres)
         return LibraryItem(kind=EPISODES, label=label, showtitle=_text(root, "showtitle"),
-                           season=season, episode=episode, **common)
+                           season=season, episode=episode, aired=_text(root, "aired"), **common)
 
     if root.tag == "movie":
         return LibraryItem(kind=MOVIES, label=title, **common)

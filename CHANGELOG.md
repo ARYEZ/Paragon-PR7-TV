@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.16
+
+- **A show's seasons and episodes.** A speed dial show slot (or "Play Show" in its menu) opens Paragon TV's
+  season list: the show's name, its picture on the right, "Season 2 ... (13 episodes)". Enter opens the
+  season's episodes: year and "01. TITLE", with the focused one's thumbnail and plot on the right. Back goes
+  back a step. Picking an episode says Special Programming isn't in PR7-TV yet (next).
+- They come from the library (your NFO files): the show folder's landscape or fanart, an episode's
+  "-thumb.jpg", the year from the NFO's aired date.
+- With no library saved yet (as in a try-out), PR7-TV reads it from the shares in the background once it's
+  on; the terminal says "library: N items" when it's done. Until then the shows list is empty.
+
 ## 0.0.15
 
 - **Kodi's select dialog**, as the Paragon skin draws it (its background, the heading, the list with the lit

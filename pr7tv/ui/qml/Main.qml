@@ -12,6 +12,7 @@ Rectangle {
     property alias sidebar: sidebar.view
     property alias speedDial: speedDial.view
     property alias select: selectDialog.view
+    property alias episodes: episodes.view
     property bool blackout: false
     property string media: ""
     property string fontFamily: "Bebas Neue"
@@ -32,6 +33,7 @@ Rectangle {
         Rectangle { anchors.fill: parent; color: "black"; visible: screen.blackout }   // black.png, 1920x1080
         Guide { id: guide; media: screen.media; fontFamily: screen.fontFamily }
         SpeedDial { id: speedDial; media: screen.media }
+        Episodes { id: episodes; media: screen.media; fontFamily: screen.fontFamily }
         Sidebar { id: sidebar; media: screen.media; fontFamily: screen.fontFamily }
         SelectDialog { id: selectDialog; media: screen.media; fontFamily: screen.fontFamily }
         Notification { id: note; media: screen.media; fontFamily: screen.fontFamily }

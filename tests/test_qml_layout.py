@@ -45,34 +45,38 @@ def _key(control):
             _colour(control["shadowcolor"], "#00000000"))
 
 
-def _focused_row_labels(path, lists):
-    """The labels of a list's focusedlayout, placed on its first row (the sidebar's menu)."""
+def _focused_row_labels(path, lists, rows=2):
+    """The labels of a list's rows: its focusedlayout on the first row, its itemlayout on the next."""
     import xml.etree.ElementTree as ET
     from kodi_layout import controls
     found = []
     for listing in lists:
         node = [c for c in ET.parse(path).iter("control") if c.get("id") == listing["id"]][0]
-        layout = node.find("focusedlayout")
-        group = ET.Element("window")
-        inner = ET.SubElement(ET.SubElement(group, "controls"), "control", type="group")
-        ET.SubElement(inner, "posx").text = str(listing["x"])
-        ET.SubElement(inner, "posy").text = str(listing["y"])
-        ET.SubElement(inner, "width").text = str(listing["width"])
-        ET.SubElement(inner, "height").text = layout.get("height")
-        inner.extend(list(layout))
-        tmp = path + ".row.xml"
-        ET.ElementTree(group).write(tmp)
-        try:
-            found += [c for c in controls(tmp) if c["type"] == "label"]
-        finally:
-            os.remove(tmp)
+        y = listing["y"]
+        for row in range(rows):
+            layout = node.find("focusedlayout" if row == 0 else "itemlayout")
+            group = ET.Element("window")
+            inner = ET.SubElement(ET.SubElement(group, "controls"), "control", type="group")
+            ET.SubElement(inner, "posx").text = str(listing["x"])
+            ET.SubElement(inner, "posy").text = str(y)
+            ET.SubElement(inner, "width").text = str(listing["width"])
+            ET.SubElement(inner, "height").text = layout.get("height")
+            inner.extend(list(layout))
+            y += float(layout.get("height"))
+            tmp = path + ".row.xml"
+            ET.ElementTree(group).write(tmp)
+            try:
+                found += [c for c in controls(tmp) if c["type"] == "label"]
+            finally:
+                os.remove(tmp)
     return found
 
 
 def xml_labels():
     from kodi_layout import controls
     found = []
-    for name in ("script.paragontv.TVOverlay.xml", "script.paragontv.EPG.xml", "script.paragontv.Sidebar.xml"):
+    for name in ("script.paragontv.TVOverlay.xml", "script.paragontv.EPG.xml", "script.paragontv.Sidebar.xml",
+                 "script.paragontv.SeasonBrowserWindow.xml", "script.paragontv.EpisodeListWindow.xml"):
         path = os.path.join(WINDOWS, name)
         every = controls(path)
         every += _focused_row_labels(path, [c for c in every if c["type"] == "list"])
@@ -105,6 +109,10 @@ root.setProperty("guide", {"open": True, "rows": [{"number": n, "name": "x", "lo
                                                    "y": 277, "cells": []} for n in range(5)],
                            "times": ["", "", ""], "info": {"title": "", "line2": "", "plot": "", "art": ""}})
 root.setProperty("sidebar", {"open": True, "selected": 0, "label": "x", "clock": "", "time_left": ""})
+two = [{"label": "x", "label2": "y", "year": "2001"}] * 2
+root.setProperty("episodes", {"open": True, "window": "episodes", "title": "x", "landscape": "", "seasons": two,
+                              "season_cursor": 0, "season_offset": 0, "heading": "x", "episodes": two,
+                              "episode_cursor": 0, "episode_offset": 0, "thumb": "", "plot": "x"})
 import time
 for _ in range(20):                                   # the sidebar slides in
     app.processEvents(); time.sleep(0.03)
