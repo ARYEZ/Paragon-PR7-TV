@@ -44,12 +44,13 @@ def test_television_renamed_as_paragon_tv_names_them(tmp_path):
     _write(str(show / "Season 5" / "05x02 - Kept - Bob's Burgers - Animation Elite - 1080 - 6 - EAC3 - None.mkv"))
     config = PtvConfig({}, {"NFOTelevisionPath": "nfs://10.0.0.39/mnt/user/TELEVISION/"})
     local = lambda address: str(tmp_path / "TELEVISION") if address.rstrip("/").endswith("TELEVISION") else None
+    before = {name: sys.modules.get(name) for name in ("xbmc", "xbmcvfs", "xbmcgui", "xbmcaddon")}
     assert run("NFOTelevision", config, local) == "TV Shows complete"
     names = sorted(os.listdir(str(show / "Season 5")))
     assert names == ["05x01 - Dawn of the Peck - Bob's Burgers - Animation Elite - 1080 - 6 - EAC3 - Thanksgiving.mkv",
                      "05x01 - Dawn of the Peck - Bob's Burgers - Animation Elite - 1080 - 6 - EAC3 - Thanksgiving.nfo",
                      "05x02 - Kept - Bob's Burgers - Animation Elite - 1080 - 6 - EAC3 - None.mkv"]
-    assert "xbmc" not in sys.modules and "xbmcvfs" not in sys.modules     # the stand-ins don't leak
+    assert {name: sys.modules.get(name) for name in before} == before   # the stand-ins don't leak
 
 
 def test_no_share_set_or_not_mounted(tmp_path):
