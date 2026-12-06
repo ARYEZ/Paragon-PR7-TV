@@ -151,7 +151,7 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   "dtshd_hra" by codec-profile). Arrows / Select / Back close (button 999 + onAction); fades 0.2 s.
 - `ui/favorites.py` (no Qt): the overlay's favorite shows. **The owner uses the pop-up, Add from library and
   View upcoming** (not Add Show Manually: a note). **The pop-up comes 60 s before the start, on time** (the owner's choice:
-  ALERT_BEFORE; FavoriteShowAdvance not read; the last scan's airings checked every tick). Scan =
+  ALERT_BEFORE; none for a show on the channel being watched, not counted for the cooldown; FavoriteShowAdvance not read; the last scan's airings checked every tick). Scan =
   scanEPGForFavorites (titles lower-cased, as Paragon TV kept them), timer only if favorites at start (10 s, then 60 s), rescan after adding; pop-up in
   Overlay.qml (TVOverlay.xml's favorite group), Select / Back handled in App.key before the overlay's keys.
   Menus are flows like the speed dial's; App.resume_flow takes select / multiselect / yesno / ok / note /

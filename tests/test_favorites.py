@@ -12,9 +12,10 @@ from pr7tv.ui.select import Select
 
 
 class TV:
-    def __init__(self, channels):
+    def __init__(self, channels, current=0):
         self.channels = channels
         self.max_channels = len(channels)
+        self.current = current
 
 
 def _channel(number, shows, now, name="Ch"):
@@ -138,3 +139,17 @@ def test_the_multiselect_dialog():
     select.up()                                           # on OK: the arrows go nowhere
     assert select.on_button and select.choose() == [2] and not select.open
     assert Select("H", ["a"], multi=True).cancel() is None
+
+
+def test_no_popup_for_the_channel_being_watched(tmp_path):
+    now = [10_000.0]
+    tv = TV([_channel(1, [("Bob", 600), ("Archer", 600)], now[0] - 570), _channel(2, [("Bob", 600)], now[0])],
+            current=1)
+    fav, _ = _favorites(tmp_path, tv, ["Archer"], clock=lambda: now[0])
+    now[0] += 10
+    fav.tick()                                             # Archer again on channel 1 in 20 s: watching it
+    assert fav.popup is None and "Archer" not in fav.last_notified
+    tv.current = 2                                         # switched away before it starts
+    now[0] += 1
+    fav.tick()
+    assert fav.popup["channel"] == 1

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.22
+
+- **No favorite pop-up for the channel you're watching** (the owner's choice). It isn't counted as shown
+  either, so switching to another channel before the show starts still brings it up.
+
 ## 0.0.21
 
 - **A favorite show's pop-up comes 60 seconds before it starts**, on the second (the owner's choice). Paragon

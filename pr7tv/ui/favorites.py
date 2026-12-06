@@ -11,7 +11,9 @@
   EnableFavoriteShows, a favorite starting within the next 60 seconds (or up to a minute ago), not shown for
   it within FavoriteShowsCooldown minutes. **The owner's choice: 60 seconds before, on the second** (Paragon
   TV used FavoriteShowAdvance, 5 minutes, and only checked at each scan, so up to a minute late): the last
-  scan's airings are checked every tick, and FavoriteShowAdvance isn't read. the overlay's favorite group (TVOverlay.xml) for 15 s,
+  scan's airings are checked every tick, and FavoriteShowAdvance isn't read. **Nor when it's on the channel
+  being watched** (the owner's choice too): nothing shows, and it isn't counted as shown, so switching away
+  before it starts still brings the pop-up. the overlay's favorite group (TVOverlay.xml) for 15 s,
   with the show's art (the library's, by title "contains"; else the channel's landscape logo, its logo, the
   icon), its title and channel (number and logo). Select jumps there, Back dismisses (the overlay's
   onAction, before anything else).
@@ -174,6 +176,8 @@ class Favorites:
         cooldown = int(self.config.get("FavoriteShowsCooldown")) * 60
         for show, (number, start, end, title) in self.next_airing.items():
             until = start - now
+            if number == self.tv.current:
+                continue               # on the channel being watched: no pop-up (the owner's choice)
             if -60 < until <= before and now - self.last_notified.get(show, 0) > cooldown:
                 self.show_popup(show, number, until, title)
                 self.last_notified[show] = now
