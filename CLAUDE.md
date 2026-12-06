@@ -57,21 +57,36 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   - `builder.py`: channels end to end in the order asked, writes <data>/cache/channel_N.m3u, `hidden`.
 - Not yet: the other rules (1 rename, 2 no show, 4 / 11 watched,
   12 play in order, 17 limit duration; none used on the owner's boxes), mixed playlists, append, carrying out the
-  scheduler's steps (maintenance's renamers / library scans / rebuild, the push, TV on / off, volume), satellites, web remote, the screens (Qt
-  Quick: overlay, EPG, sidebar, speed dial, episode browser; look from the Paragon skin `ARYEZ/skin.paragon`),
-  video engine (Qt Multimedia vs libmpv: decided by a test on the boxes), CEC input, the images.
+  scheduler's steps (maintenance's renamers / library scans / rebuild, the push, TV on / off, volume), satellites, web remote, the rest of the screens
+  (sidebar, speed dial, episode browser; the overlay and guide are done), the video engine (Qt Multimedia vs
+  libmpv: decided by a test on the boxes), CEC input, the images.
 
 ## The screens (pr7tv/ui)
 
 - Qt Quick, drawn at Paragon TV's 1920x1080 coordinates (its window XMLs in script.paragontv
-  resources/skins/default/1080i) and scaled (`qml/Main.qml`). Fonts: every FontSize_N in skin.paragon's
-  Font.xml is Bebas Neue at N px (`ARYEZ/skin.paragon` 720p/Font.xml). Art: `ui/media` (Paragon TV's media).
+  resources/skins/default/1080i) and scaled (`qml/Main.qml`). A right-aligned label placed with <posx> has its
+  right edge there. Fonts: every FontSize_N in skin.paragon's Font.xml (720p) is Bebas Neue at N px **of the
+  skin's 720p**: Kodi makes fonts for the skin's resolution and doesn't scale them at render time
+  (GUIFontManager::RescaleFontSizeAndAspect), so in a 1080i window FontSize_N is 1.5 x N (`KodiLabel.qml`:
+  `font: N`). A skin window (DialogNotification.xml, 720p) is drawn at 1280x720 scaled up instead.
+- Art: `ui/media`. Kodi finds a texture in the skin (skin.paragon media / Textures.xbt) before the add-on's
+  media (TextureManager: skin paths first, the add-on's media path added after), so a name both have is the
+  **skin's** copy (EPG / MUSIC VIZ / SIDEBAR / SPEED DIAL / LOADING BG, fanart.jpg, CHANNEL PAUSED BG.png).
 - `ui/state.py` (no Qt) decides what shows when (Overlay's showChannelLabel / showInfo / setShowInfo /
   updateChannelBug / notificationAction / showComingUpOverlay); `qml/Overlay.qml` draws `view`.
 - Known gaps: where Paragon TV drew the info bar's text (labels 502-505 have no position in its XML: placed
   in the bar for now; ask the owner for a photo); a typed number is shown as typed (Paragon TV's showInfo
-  wrote the current channel over it). "CHANNEL PAUSED BG.png" and resources/images/Default.png are named by
-  Paragon TV but don't exist: nothing is drawn there, as on the boxes.
+  wrote the current channel over it). resources/images/Default.png is named by Paragon TV but doesn't exist:
+  nothing is drawn there, as on the boxes.
+- `ui/guide.py` (no Qt): EPGWindow. Cells are kept as Paragon TV's pixels and their times read back from x /
+  width, exactly as it did, so moving lands on the same cells. Its music test also asked for channel type 12
+  but read it from settings.xml (EPGWindow's module ADDON_SETTINGS is xbmcaddon.Addon), where types never are:
+  kept (only the name keywords decide). Logos: with ShowEpgLogo on, every row's logo image gets a file name
+  (the _c.png or the missing Default.png), and the XML shows the channel name only when the image has no file
+  name: a channel without a logo shows neither (as on the boxes). Select: ignored within 2 s of the last
+  (lastActionTime, set when the window was made); "tune" = Overlay's showEPG -> setChannel(newChannel), even for
+  the same channel. Opened with G until the sidebar exists. Tests: tests/test_guide.py against
+  tests/reference_epg.py (EPGWindow with stand-in window / buttons / player; its slow-info timer runs at once).
 - `ui/app.py`: App = Station + QQuickView + keys; StandInPlayer until the engine is chosen.
   Tests: tests/test_screen_state.py, tests/test_ui.py (renders off-screen; CI installs Qt's libraries).
 

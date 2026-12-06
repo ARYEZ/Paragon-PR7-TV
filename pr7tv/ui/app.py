@@ -1,4 +1,4 @@
-"""PR7-TV's window: the station, the overlay, the remote's keys. Qt starts here.
+"""PR7-TV's window: the station, the overlay and guide, the remote's keys. Qt starts here.
 
     python -m pr7tv --data FOLDER [--windowed]
 
@@ -21,10 +21,12 @@ from PySide6.QtQuick import QQuickView
 
 from ..engine.station import Station
 from ..engine.tv import Player
-from .state import ScreenState
+from .guide import Guide, tune_in_note
+from .state import COMING_UP_CHECK, ScreenState
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MEDIA = os.path.join(HERE, "media") + os.sep
+NOTE_SECONDS = 7.0     # Paragon TV's notification time for "Tune in at ..."
 
 
 class StandInPlayer(Player):
@@ -92,6 +94,9 @@ class App:
         self.player = StandInPlayer(clock)
         self.station = Station(data_dir, self.player, clock=clock)
         self.state = None
+        self.guide = None
+        self.note = None
+        self.note_until = 0.0
         self.view = QQuickView()
         self.view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
         font_id = QFontDatabase.addApplicationFont(os.path.join(HERE, "fonts", "BebasNeue-Regular.ttf"))
@@ -126,6 +131,10 @@ class App:
         self.state = ScreenState(tv, self.station.config, logos, os.path.join(MEDIA, "icon.png"),
                                  local_path=self._local_path, artist_of=self._artist_of)
         self.state.channel_changed(self.clock())
+        # Paragon TV's guide logo when a channel has none: resources/images/Default.png, which it
+        # doesn't ship (so nothing is drawn); kept as a name that doesn't exist.
+        self.guide = Guide(tv, self.station.config, logos, clock=self.clock, local_path=self._local_path,
+                           default_logo=os.path.join(MEDIA, "Default.png"))
         return True
 
     def _length_of(self, path):
@@ -163,7 +172,57 @@ class App:
             view = {"on": False}
         else:
             view = self.state.view(self.clock())
-        self.view.rootObject().setProperty("view", view)
+        root = self.view.rootObject()
+        root.setProperty("view", view)
+        guide = self.guide
+        if guide and guide.open and (tv is None or tv.stopped or guide.tv is not tv):
+            self.close_guide()
+        root.setProperty("guide", guide.view() if guide and guide.open else {"open": False})
+        if self.note and self.clock() >= self.note_until:
+            self.note = None
+        root.setProperty("note", self.note)
+
+    # -- the guide ---------------------------------------------------------------------------
+
+    def open_guide(self):
+        """Paragon TV's showEPG: the info goes, "coming up" waits, the guide opens on what's on now."""
+        now = self.clock()
+        self.state.hide_info()
+        self.state.next_check = float("inf")
+        if not self.guide.show(now):
+            self.close_guide()
+
+    def close_guide(self):
+        if self.guide:
+            self.guide.close()
+        if self.state:
+            self.state.next_check = self.clock() + COMING_UP_CHECK
+
+    def guide_key(self, key):
+        """A key while the guide is up: it takes them all."""
+        guide, now = self.guide, self.clock()
+        if key == Qt.Key.Key_Up:
+            guide.up()
+        elif key == Qt.Key.Key_Down:
+            guide.down()
+        elif key == Qt.Key.Key_Left:
+            guide.left()
+        elif key == Qt.Key.Key_Right:
+            guide.right()
+        elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            closed, result = guide.press_select()
+            if closed:
+                self.close_guide()
+                if result and result[0] == "tune":
+                    tv = self.station.tv
+                    if tv.set_channel(result[1]):
+                        self.state.channel_changed(now)
+                elif result and result[0] == "later":
+                    self.note = tune_in_note(result)
+                    self.note_until = now + NOTE_SECONDS
+        elif key in (Qt.Key.Key_Escape, Qt.Key.Key_Backspace, Qt.Key.Key_G, Qt.Key.Key_X):
+            self.close_guide()
+        return True
 
     # -- keys --------------------------------------------------------------------------------
 
@@ -178,7 +237,12 @@ class App:
                 QGuiApplication.quit()
                 return True
             return False
+        if self.guide and self.guide.open:
+            return self.guide_key(key)
         before = tv.current
+        if key == Qt.Key.Key_G:
+            self.open_guide()
+            return True
         if key in (Qt.Key.Key_Up, Qt.Key.Key_PageUp):
             tv.channel_up()
         elif key in (Qt.Key.Key_Down, Qt.Key.Key_PageDown):

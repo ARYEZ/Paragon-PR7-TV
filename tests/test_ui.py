@@ -1,4 +1,4 @@
-"""The overlay draws: the QML loads without errors and renders the info bar over the picture."""
+"""The screens draw: the QML loads without errors, the info bar over the picture, the guide; the app runs."""
 
 import os
 import subprocess
@@ -23,7 +23,7 @@ def test_screenshots_render(tmp_path):
     # the info bar's background is drawn over the picture at the top
     top = info.pixelColor(300, 120)
     assert top.red() < 40 and top.green() < 40 and top.blue() < 40
-    for name in ("2-picture-with-channel-bug", "3-coming-up-next", "4-paused", "5-music-channel"):
+    for name in ("2-picture-with-channel-bug", "3-coming-up-next", "4-paused", "5-music-channel", "6-guide", "7-tune-in-later"):
         assert os.path.getsize(str(tmp_path / (name + ".png"))) > 10000
 
 
@@ -63,6 +63,18 @@ clock[0] += 3
 assert app.key(Qt.Key.Key_Up, "")
 assert app.station.tv.current != start
 clock[0] += 3
+assert app.key(Qt.Key.Key_G, "") and app.guide.open          # the guide (the sidebar will open it)
+app.redraw()
+guide = app.view.rootObject().property("guide")
+assert guide["open"] and len(guide["rows"]) == 5 and guide["rows"][2]["number"] == app.station.tv.current, guide
+assert app.key(Qt.Key.Key_Right, "") and app.key(Qt.Key.Key_Return, "") and not app.guide.open
+app.redraw()
+note = app.view.rootObject().property("note")
+assert note and note["message"].startswith("Tune in at "), note    # the next show isn't on yet
+assert app.key(Qt.Key.Key_G, "") and app.key(Qt.Key.Key_Escape, "") and not app.guide.open and app.station.on
+clock[0] += 8
+app.redraw()
+assert app.view.rootObject().property("note") is None
 assert app.key(Qt.Key.Key_P, "") and app.player.is_paused()
 app.redraw()
 assert app.view.rootObject().property("view")["paused"]

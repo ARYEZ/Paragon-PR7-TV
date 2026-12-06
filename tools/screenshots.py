@@ -4,8 +4,8 @@
     QT_QPA_PLATFORM=offscreen python tools/screenshots.py OUT [--logos FOLDER] [--picture IMAGE]
 
 Each state is drawn by the real ScreenState and QML over a still standing in
-for the video: the info bar, coming up next, paused, the music screen and the
-plain picture with the channel bug. --logos: a folder of channel logos named
+for the video: the info bar, coming up next, paused, the music screen, the
+plain picture with the channel bug, the guide and a "Tune in at" notification. --logos: a folder of channel logos named
 as Paragon TV names them ("Animation Elite TV.png").
 """
 
@@ -27,6 +27,7 @@ from pr7tv.engine.config import PtvConfig  # noqa: E402
 from pr7tv.engine.playlist import Playlist, PlaylistItem  # noqa: E402
 from pr7tv.engine.tv import Television  # noqa: E402
 from pr7tv.ui.app import MEDIA, StandInPlayer  # noqa: E402
+from pr7tv.ui.guide import Guide, tune_in_note  # noqa: E402
 from pr7tv.ui.state import ScreenState  # noqa: E402
 
 UI = os.path.join(os.path.dirname(HERE), "pr7tv", "ui")
@@ -74,18 +75,27 @@ def main():
 
     clock = [1_800_000_000.0]
     player = StandInPlayer(lambda: clock[0])
-    channels = [channel(n, "Animation Elite TV", EPISODES) for n in range(1, 6)]
+    names = ["Adult Swim", "Comedy Classics", "Cartoon Conspiracy", "Bumpers", "Animation Elite TV"]
+    channels = [channel(n, names[n - 1], EPISODES[n % 3:] + EPISODES[:n % 3]) for n in range(1, 6)]
     channels += [channel(n, "Music Genre - Metal", SONGS) for n in range(6, 96)]
+    # ShowEpgLogo off: with it on, the guide shows a channel's logo in place of its name, and
+    # there are no logos here unless --logos is given.
     config = PtvConfig({}, {"CurrentChannel": "5", "InfoOnChange": "true", "ShowChannelBug": "true",
-                            "EnableComingUp": "true"})
+                            "EnableComingUp": "true", "ShowEpgLogo": "true" if args.logos else "false"})
     tv = Television(channels, player, config, clock=lambda: clock[0])
     tv.start(clock[0], False)
     state = ScreenState(tv, config, args.logos, os.path.join(MEDIA, "icon.png"),
                         artist_of=lambda path: path.split("/")[-3])
 
+    guide = Guide(tv, config, args.logos, clock=lambda: clock[0], local_path=lambda path: None,
+                  default_logo=os.path.join(MEDIA, "Default.png"))
+    note = [None]
+
     def shot(name, picture=True):
         root.setProperty("picture", QUrl.fromLocalFile(args.picture).toString() if picture else "")
         root.setProperty("view", state.view(clock[0]))
+        root.setProperty("guide", guide.view() if guide.open else {"open": False})
+        root.setProperty("note", note[0])
         for _ in range(5):
             app.processEvents()
             time.sleep(0.05)
@@ -111,6 +121,19 @@ def main():
     state.channel_changed(clock[0])
     state.hide_info()
     shot("5-music-channel", picture=False)
+    tv.last_action = 0
+    tv.tune(5)
+    clock[0] += 5
+    guide.show()
+    guide.right()
+    shot("6-guide")
+    clock[0] += 5
+    guide.right()
+    guide.right()
+    _, result = guide.press_select()
+    note[0] = tune_in_note(result) if result and result[0] == "later" else None
+    state.hide_info()
+    shot("7-tune-in-later")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.0.8
+
+- **The guide (EPG)** (`ui/guide.py`, `qml/Guide.qml`): Paragon TV's EPGWindow and its window. Five channels (the
+  one being watched in the middle) by an hour and a half from the half hour, each show a button as wide as its
+  time (short leftovers and, with Hide Clips, short items left out), paused channels as one button, music
+  channels as 3-hour blocks named by their tagline; up / down / left / right as Paragon TV moves (paging by a
+  channel or half an hour); the selected show's title, episode (or a movie's tagline from its NFO), plot and
+  art (the show folder's landscape / fanart / ..., else the channel's logo); Select tunes to a show that's on
+  (moving the channel to it) or shows "Tune in at 9:30 PM for ..." for a later one, and does nothing within
+  2 s of the last Select. The date, clock, half-hour times and the "now" bar as Paragon TV draws them.
+  Checked against Paragon TV's own EPGWindow on 150 generated line-ups with random key presses: every button's
+  place, width and label, the focus, the times, the channel column and the info after every key, and what Select
+  did. G opens it for now; in Paragon TV it opens from the sidebar, which is next.
+- **Notifications** as the Paragon skin draws them (`qml/Notification.qml`), 7 s.
+- **Font sizes**: Kodi sizes the skin's fonts for the skin (720p), not the window, so FontSize_N is 1.5 x N in
+  Paragon TV's 1920x1080 windows. The overlay drew them at N; now at 1.5 x N, like the guide (`KodiLabel.qml`).
+- **The skin's art**: Kodi looks in the skin's media before the add-on's, so where the Paragon skin has an image
+  of the same name the boxes show the skin's. Now the same: the EPG, music, sidebar, speed dial and loading
+  backgrounds and the default fanart, and the pause screen's "CHANNEL PAUSED BG.png" (thought missing: it's the
+  skin's).
+
 ## 0.0.7
 
 - **The first screen: the TV overlay** (`pr7tv/ui`), Paragon TV's TVOverlay window in Qt Quick, at its 1920x1080
