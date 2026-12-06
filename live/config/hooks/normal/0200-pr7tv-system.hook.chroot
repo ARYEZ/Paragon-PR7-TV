@@ -12,7 +12,9 @@ apt-get purge -y live-config live-config-systemd || true
 mkdir -p /storage/.ssh /mnt/pr7tv
 chmod 700 /storage/.ssh
 cp -a /root/. /storage/ 2>/dev/null || true
-usermod -d /storage root
+# (usermod refuses while root runs anything, which it always does during the build)
+sed -i 's#^\(root:[^:]*:0:0:[^:]*:\)/root:#\1/storage:#' /etc/passwd
+grep -q '^root:[^:]*:0:0:[^:]*:/storage:' /etc/passwd || { echo "root's home isn't /storage"; exit 1; }
 echo "root:pr7tv" | chpasswd
 echo pr7tv > /etc/hostname
 printf '127.0.0.1\tlocalhost\n127.0.1.1\tpr7tv\n::1\tlocalhost ip6-localhost ip6-loopback\n' > /etc/hosts
