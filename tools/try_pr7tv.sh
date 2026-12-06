@@ -126,7 +126,11 @@ for line in "${SHARES[@]}"; do
 done
 
 say "Starting PR7-TV (Q quits)"
-cd "$APP" && "$WORK/venv/bin/python" -m pr7tv --data "$DATA" --no-schedule "$@"
+# The day plan stays off for a try-out unless PR7TV_SCHEDULE=1 (then today's preset runs here: shutdowns,
+# maintenance reading the library, the rebuild, startups; on this computer's copy only).
+SCHEDULE=(--no-schedule)
+[ "${PR7TV_SCHEDULE:-}" = "1" ] && SCHEDULE=()
+cd "$APP" && "$WORK/venv/bin/python" -m pr7tv --data "$DATA" "${SCHEDULE[@]}" "$@"
 }
 
 main "$@"

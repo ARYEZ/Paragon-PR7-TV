@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.0.25
+
+- **The day plan, as Paragon TV's preset timer shows it**: each phase's toast ("Phase 2: Maintenance - Alpha",
+  "Phase 3: First Startup - Alpha", "Final startup complete: ..."), and maintenance's own in its order
+  ("Updating video library...", "Cleaning video library...", "Channel reset scheduled for next startup",
+  "Maintenance completed: ..."). Toasts now wait their turn, as Kodi's do.
+- **Maintenance runs in the background**: the screen stays alive while the shares are read; the phases
+  after it wait for it (a First Startup it ran past starts as soon as it's done, as in Paragon TV).
+- Video and music are read separately, as Kodi's two library updates were.
+- The NFO renamers are next (the owner uses them); the organizer and config reloader aren't part of the
+  owner's maintenance and stay out.
+- Try-out: PR7TV_SCHEDULE=1 runs today's preset on the computer (on its copy of the data).
+
 ## 0.0.24
 
 - **Playback** (the sidebar's fifth row): the Paragon skin's "playback settings" panel with Video and Audio,

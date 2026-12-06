@@ -156,6 +156,11 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   Overlay.qml (TVOverlay.xml's favorite group), Select / Back handled in App.key before the overlay's keys.
   Menus are flows like the speed dial's; App.resume_flow takes select / multiselect / yesno / ok / note /
   tune requests. Paragon TV quirks kept: removals in the multiselect are saved only with an addition.
+- The day plan in the app: App.schedule_tick (10 s) runs the scheduler's due steps; maintenance in a thread
+  (Station.maintenance(tasks, notify)), the scheduler holding later phases until App calls
+  maintenance_done; toasts = ptv_preset_timer's notify texts (station.step_note), queued as Kodi's
+  CGUIDialogKaiToast. **The owner uses the NFO renamers** (next: port with parity tests against
+  nfo_renamer_*.py; they change files on the server) and not the organizer / config reloader.
 - `ui/filebrowser.py` (no Qt) + `qml/FileBrowser.qml`: On Demand = Dialog().browse(1, ..., "video", mask) ->
   CGUIDialogFileBrowser (skin FileBrowser.xml): sources = the video mounts (named by share), "..", folders
   then masked files by natural label, hidden left out; Backspace = Kodi's Back (up, closes at the root),

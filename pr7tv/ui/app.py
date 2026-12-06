@@ -10,6 +10,8 @@ keys, channels and day plan are the real ones.
 """
 
 import argparse
+import collections
+import threading
 import logging
 import os
 import sys
@@ -19,7 +21,7 @@ from PySide6.QtCore import QObject, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QGuiApplication, QKeyEvent
 from PySide6.QtQuick import QQuickView
 
-from ..engine.station import Station
+from ..engine.station import Station, step_note
 from ..engine.tv import Player
 from .episodes import EpisodeBrowser
 from .guide import Guide, tune_in_note
@@ -154,6 +156,9 @@ class App:
         self.blackout = False
         self.note = None
         self.note_until = 0.0
+        self.notes = collections.deque()  # Kodi's toasts wait their turn (CGUIDialogKaiToast's queue)
+        self.maintaining = None           # the maintenance thread while the day plan's maintenance runs
+        self.maintenance_done = False
         self.view = QQuickView()
         self.view.setColor(QColor("black"))
         self.view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
@@ -170,7 +175,7 @@ class App:
         self.remote = Remote(self)
         self.view.installEventFilter(self.remote)
         self.timers = []
-        jobs = [(200, self.redraw), (2000, self.tv_tick)] + ([(10000, self.station.tick)] if schedule else [])
+        jobs = [(200, self.redraw), (2000, self.tv_tick)] + ([(10000, self.schedule_tick)] if schedule else [])
         for ms, fn in jobs:
             timer = QTimer()
             timer.timeout.connect(fn)
@@ -343,8 +348,16 @@ class App:
         root.setProperty("favorite", self.favorites.popup if self.favorites and not off else None)
         root.setProperty("videoInfo", self.video_info.view(self.player.media_info() if self.video_info.open else {}))
         root.setProperty("blackout", self.blackout)
+        if self.maintenance_done:
+            self.maintenance_done, self.maintaining = False, None
+            # what was due while maintenance ran (Paragon TV started a First Startup it had overrun)
+            for late in self.station.scheduler.maintenance_done(_now(self.clock())):
+                self.do_step(late)
         if self.note and self.clock() >= self.note_until:
             self.note = None
+        if self.note is None and self.notes:
+            self.note, seconds = self.notes.popleft()
+            self.note_until = self.clock() + seconds
         root.setProperty("note", self.note)
 
     # -- the guide ---------------------------------------------------------------------------
@@ -383,18 +396,61 @@ class App:
                     if tv.set_channel(result[1]):
                         self.state.channel_changed(now)
                 elif result and result[0] == "later":
-                    self.note = tune_in_note(result)
-                    self.note_until = now + NOTE_SECONDS
+                    self.notes.append((tune_in_note(result), NOTE_SECONDS))
+                    self.redraw()
         elif key in (Qt.Key.Key_Escape, Qt.Key.Key_Backspace, Qt.Key.Key_G, Qt.Key.Key_X):
             self.close_guide()
         return True
 
     # -- the sidebar and the speed dial -----------------------------------------------------------
 
+    # -- the day plan -----------------------------------------------------------------------------
+
+    def schedule_tick(self):
+        """Every 10 s: the day plan's due steps (Station.tick's work), maintenance in a thread of its own
+        so the screen stays alive while the shares are read; the later steps wait for it, as the scheduler
+        holds them until maintenance_done."""
+        if self.maintaining is not None:
+            return
+        for step in self.station.scheduler.due(_now(self.clock())):
+            if step.kind == "maintenance":
+                self._announce(step)
+                notes = self.notes
+
+                def work(tasks=step.tasks):
+                    try:
+                        self.station.maintenance(tasks, notify=lambda m: notes.append((self._toast(m), 5.0)))
+                    except Exception:                    # noqa: BLE001 - a failed run still ends maintenance
+                        logging.getLogger("pr7tv").exception("maintenance failed")
+                    self.maintenance_done = True
+                self.maintaining = threading.Thread(target=work, name="maintenance", daemon=True)
+                self.maintaining.start()
+                return
+            self.do_step(step)
+
+    def do_step(self, step):
+        self._announce(step)
+        self.station.do(step)
+        if step.kind == "startup" and step.phase == 9:
+            self.notes.append((self._toast("Final startup complete: %s" % step.preset, "PTV Preset Timer"), 5.0))
+
+    def _announce(self, step):
+        message = step_note(step)
+        if message:
+            self.notes.append((self._toast(message, "PTV Preset Timer"), 5.0))
+
+    @staticmethod
+    def _toast(message, heading="PTV Scheduler"):
+        return {"heading": heading, "message": message, "image": os.path.join(MEDIA, "icon.png")}
+
     def notify(self, message, seconds=SHORT_NOTE_SECONDS, heading="Paragon TV"):
         """Kodi's Notification(heading, message, time, Paragon TV's icon)."""
-        self.note = {"heading": heading, "message": message, "image": os.path.join(MEDIA, "icon.png")}
-        self.note_until = self.clock() + seconds
+        self.notes.append(({"heading": heading, "message": message, "image": os.path.join(MEDIA, "icon.png")}, seconds))
+        if self.note is not None and self.clock() >= self.note_until:
+            self.note = None                     # its time is up (the screen just hasn't been redrawn)
+        if self.note is None:
+            self.note, seconds = self.notes.popleft()
+            self.note_until = self.clock() + seconds
 
     def not_yet(self, what):
         self.notify("%s isn't in PR7-TV yet" % NOT_YET.get(what, what), heading="PR7-TV")
@@ -859,3 +915,8 @@ def main(argv=None):
     qt.aboutToQuit.connect(app.shutdown)
     app.turn_on()
     return qt.exec()
+
+
+def _now(timestamp):
+    import datetime
+    return datetime.datetime.fromtimestamp(timestamp)

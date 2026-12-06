@@ -203,14 +203,34 @@ class Station:
         elif step.kind == "startup":
             self.startup(step)
 
-    def maintenance(self, tasks):
-        for task in tasks:
-            if task in NOT_PORTED_TASKS:
+    def maintenance(self, tasks, notify=lambda message: None):
+        """ptv_preset_timer's execute_phase1_maintenance: its tasks in its order, with its notifications
+        (notify(message): Paragon TV's "PTV Scheduler" toasts). Kodi's Update Library is the scan of that
+        kind's shares (which also drops what's gone: Kodi's Clean Library, which only ran after an update)."""
+        completed = []
+        for task, message in (("NFOBumpers", "Renaming Bumper files..."), ("NFOMovies", "Renaming Movie files..."),
+                              ("NFOTelevision", "Renaming TV Show files...")):
+            if task in tasks:
+                notify(message)
                 log.warning("maintenance: %s not ported yet", task)
-        if "VideoLibrary" in tasks or "MusicLibrary" in tasks:
-            self.scan()
+        for kind, update, clean in (("video", "VideoLibrary", "CleanVideo"), ("music", "MusicLibrary", "CleanMusic")):
+            if update in tasks:
+                notify("Updating %s library..." % kind)
+                self.scan((kind,))
+                completed.append("%s Library Updated" % kind.title())
+                if clean in tasks:
+                    notify("Cleaning %s library..." % kind)
+                    completed.append("%s Library Cleaned" % kind.title())
+        for task, message in (("OrganizeChannels", "Organizing channels..."), ("ReloadConfig", "Reloading configuration...")):
+            if task in tasks:
+                notify(message)
+                log.warning("maintenance: %s not ported yet", task)
         if "ForceReset" in tasks:
             self.config.set_addon("ForceChannelReset", "true")
+            completed.append("Channel Reset Flag Set")
+            notify("Channel reset scheduled for next startup")
+        if completed:
+            notify("Maintenance completed: %s" % (", ".join(completed[:3]) + ("..." if len(completed) > 3 else "")))
         self.config.set_addon("LastMaintenanceRun", _time.strftime("%Y-%m-%d %H:%M",
                                                                    _time.localtime(self.clock())))
 
@@ -229,6 +249,17 @@ class Station:
                 pass
         if step.phase == 5:
             self.config.set_addon("ForceChannelReset", "false")
+
+
+def step_note(step):
+    """The toast ptv_preset_timer showed as a phase began ("PTV Preset Timer"), or None."""
+    if step.phase == 0:
+        return "Phase 1: Shutdown - %s" % step.preset
+    if step.kind == "maintenance":
+        return "Phase 2: Maintenance - %s" % step.preset
+    if step.kind == "push":
+        return "Phase 5: Pushing to satellites - %s" % step.preset if step.push else None
+    return "Phase %d: %s - %s" % (step.phase + 1, step.name, step.preset)
 
 
 def _datetime(timestamp):

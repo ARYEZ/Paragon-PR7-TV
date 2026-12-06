@@ -168,12 +168,24 @@ for key in (Qt.Key.Key_S, Qt.Key.Key_Up, Qt.Key.Key_Up, Qt.Key.Key_Up, Qt.Key.Ke
 assert app.key(Qt.Key.Key_Up, "") and app.after_sidebar   # sliding out: keys are swallowed
 clock[0] += 0.3
 app.redraw()
-assert app.player.muted and app.view.rootObject().property("note")["message"] == "Muted"
+def note_shown(message, within=15.0):
+    """Kodi's toasts queue: wait (on the test clock) until this one is on screen."""
+    waited = 0.0
+    while waited <= within:
+        note = app.view.rootObject().property("note")
+        if note and note["message"] == message:
+            return True
+        clock[0] += 0.5
+        waited += 0.5
+        app.redraw()
+    return False
+
+assert app.player.muted and note_shown("Muted")
 for key in (Qt.Key.Key_S, Qt.Key.Key_Up, Qt.Key.Key_Up, Qt.Key.Key_Return):
     assert app.key(key, "")
 clock[0] += 0.3
 app.redraw()
-assert app.view.rootObject().property("blackout") and app.view.rootObject().property("note")["message"] == "Blackout Activated"
+assert app.view.rootObject().property("blackout") and note_shown("Blackout Activated")
 # Favorites (the third row): add a show from the library with Kodi's multiselect, then clear with yes / no
 def press(*keys, wait=0.0):
     for key in keys:
@@ -190,7 +202,7 @@ press(Qt.Key.Key_Return, Qt.Key.Key_Right)                              # tick S
 assert app.view.rootObject().property("select")["on_button"]
 press(Qt.Key.Key_Return, wait=0.2)
 assert app.favorites.shows == ["Show 1"]
-assert app.view.rootObject().property("note")["message"] == "Added 1 shows to favorites"
+assert note_shown("Added 1 shows to favorites")
 assert app.dialog.heading == "Manage Favorite Shows" and app.dialog.labels[5] == "Clear All"
 for _ in range(5):
     press(Qt.Key.Key_Down)
@@ -273,3 +285,61 @@ print("APP OK")
 '''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert "APP OK" in run.stdout, run.stdout + run.stderr
+
+
+def test_the_day_plan_runs_maintenance_in_the_background(tmp_path):
+    pytest.importorskip("PySide6.QtQuick")
+    code = r'''
+import os, sys, json, time
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["QT_QUICK_BACKEND"] = "software"
+from PySide6.QtGui import QGuiApplication
+from pr7tv.engine.config import write_settings_file
+from pr7tv.engine.schedule import Step
+from test_nfo import _episode
+from pr7tv.ui.app import App
+
+tmp = TMP
+media = os.path.join(tmp, "media")
+for n in range(1, 3):
+    _episode(media, "Show %d" % n, 1, n, "Ep %d" % n, seconds=600, genre="Comedy")
+data = os.path.join(tmp, "data"); os.makedirs(data)
+write_settings_file(os.path.join(data, "settings2.xml"), {"Channel_1_type": "3", "Channel_1_1": "Comedy"})
+write_settings_file(os.path.join(data, "settings.xml"), {}, sort=True)
+json.dump({"video": [{"local": media, "recorded": "nfs://10.0.0.39/mnt/user/TELEVISION"}]},
+          open(os.path.join(data, "pr7tv.json"), "w"))
+clock = [1_800_000_000.0]
+qt = QGuiApplication([])
+app = App(data, windowed=True, clock=lambda: clock[0], schedule=False)
+
+class Scheduler:          # today's plan: maintenance, then First Startup (due while maintenance ran)
+    def __init__(self):
+        self.steps = [Step("Alpha", 1, "04:00", tasks=("VideoLibrary", "ForceReset"))]
+    def due(self, now):
+        steps, self.steps = self.steps, []
+        return steps
+    def maintenance_done(self, now):
+        return [Step("Alpha", 2, "05:00", channel="1", tune=True)]
+app.station.scheduler = Scheduler()
+app.schedule_tick()
+assert app.maintaining is not None
+app.schedule_tick()                       # nothing more while it runs
+app.maintaining.join(30)
+app.redraw()
+assert app.station.on and len(app.station.library.items) == 2
+assert app.station.config.get("ForceChannelReset") == "false"   # set by maintenance, used up by the rebuild
+seen = []
+for _ in range(80):
+    note = app.view.rootObject().property("note")
+    if note and (not seen or seen[-1] != note["message"]):
+        seen.append(note["message"])
+    clock[0] += 1
+    app.redraw()
+assert seen == ["Phase 2: Maintenance - Alpha", "Updating video library...", "Channel reset scheduled for next startup",
+                "Maintenance completed: Video Library Updated, Channel Reset Flag Set",
+                "Phase 3: First Startup - Alpha"], seen
+print("PLAN OK")
+'''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    assert "PLAN OK" in run.stdout, run.stdout + run.stderr
