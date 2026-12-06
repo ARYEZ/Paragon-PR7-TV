@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.0.11
+
+- **Text exactly where Paragon TV draws it**, from its window files and Kodi 17's own rules rather than by eye:
+  - every label's rectangle as Kodi works it out (a right-aligned `posx` is the right edge, a missing width
+    or height reaches the end of its group, positions ending in "r" count from the group's far edge),
+    checked against the window files by a test (tests/test_qml_layout.py, tests/kodi_layout.py);
+  - text placed on Kodi's baseline: a line's top plus the font's ascender (the larger of its outline box and
+    its ascender, rounded outwards), centred by Kodi's "cell" height; checked in pixels;
+  - each label's own alignment, colour and shadow from the XML (Kodi draws no shadow unless one is given).
+- Fixed by that: the channel number sits 51 px further right (its group is shifted left and stretches past
+  the edge); the info bar shows no status / title / episode / plot (those labels have an empty font in
+  Paragon TV's window, so Kodi never draws them); "Coming up" is top-aligned; the pause screen's "Paused"
+  and "Channel N" are centred in what's left of the screen below them, as Kodi does (they overlap, as the
+  window file has it); the info bar's logo is stretched (no aspect ratio in the XML).
+- **The boxes' font**: the Paragon skin's Bebas Neue 1.002, which the boxes draw with, is used when it's in
+  the data folder (DATA/fonts/BebasNeue.ttf; the try-out script copies it from the box). Its licence doesn't
+  allow passing it on, so PR7-TV's own Bebas Neue 2.000 (OFL) is used otherwise.
+
 ## 0.0.10
 
 - **A share that can't be read keeps its shows.** If the server or a share is away when the library is

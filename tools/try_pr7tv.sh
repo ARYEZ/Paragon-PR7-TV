@@ -6,7 +6,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/ARYEZ/Paragon-PR7-TV/main/tools/try_pr7tv.sh | PR7TV_BOX=10.0.0.X bash
 #
 # with PR7TV_BOX set to one of the boxes (a name or an address). The first time,
-# it copies that box's Paragon TV data folder and channel logos over SSH (the
+# it copies that box's Paragon TV data folder, channel logos and the skin's font over SSH (the
 # box's root password is asked: LibreELEC's is "libreelec" unless it was
 # changed) into ~/pr7tv/data. The box itself isn't changed. Later runs use the
 # copy and don't need PR7TV_BOX; set it again to take a fresh copy.
@@ -71,6 +71,10 @@ if [ -n "$BOX" ]; then
         || die "couldn't copy from $BOX (is SSH on? LibreELEC settings > Services > SSH)"
     scp -q -r "root@$BOX:/storage/.kodi/addons/script.paragontv/resources/logos/." "$DATA.new/logos/" 2>/dev/null \
         || mkdir -p "$DATA.new/logos"
+    # The Paragon skin's Bebas Neue, which the boxes draw with (its licence keeps it out of PR7-TV's code).
+    mkdir -p "$DATA.new/fonts"
+    scp -q "root@$BOX:/storage/.kodi/addons/skin.paragon/fonts/BebasNeue.ttf" "$DATA.new/fonts/" 2>/dev/null \
+        || echo "  (no skin.paragon font on $BOX; PR7-TV's own Bebas Neue will do)"
     rm -rf "$DATA"
     mv "$DATA.new" "$DATA"
 fi

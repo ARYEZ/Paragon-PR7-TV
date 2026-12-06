@@ -28,6 +28,7 @@ from pr7tv.engine.playlist import Playlist, PlaylistItem  # noqa: E402
 from pr7tv.engine.tv import Television  # noqa: E402
 from pr7tv.ui.app import MEDIA, StandInPlayer  # noqa: E402
 from pr7tv.ui.guide import Guide, tune_in_note  # noqa: E402
+from pr7tv.ui.fonts import font_path, metrics  # noqa: E402
 from pr7tv.ui.state import ScreenState  # noqa: E402
 
 UI = os.path.join(os.path.dirname(HERE), "pr7tv", "ui")
@@ -57,14 +58,16 @@ def main():
     parser.add_argument("out")
     parser.add_argument("--logos", default="")
     parser.add_argument("--picture", default=os.path.join(MEDIA, "fanart.jpg"))
+    parser.add_argument("--data", default="", help="a data folder: its fonts/BebasNeue.ttf (the boxes') is used")
     args = parser.parse_args()
     os.makedirs(args.out, exist_ok=True)
 
     app = QGuiApplication(sys.argv[:1])
-    font = QFontDatabase.applicationFontFamilies(
-        QFontDatabase.addApplicationFont(os.path.join(UI, "fonts", "BebasNeue-Regular.ttf")))
+    font_file = font_path(args.data)
+    font = QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(font_file))
     view = QQuickView()
     view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
+    view.rootContext().setContextProperty("kodiFont", metrics(font_file))
     view.setSource(QUrl.fromLocalFile(os.path.join(UI, "qml", "Main.qml")))
     view.resize(1920, 1080)
     view.show()

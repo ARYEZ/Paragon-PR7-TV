@@ -15,7 +15,9 @@ Item {
     function file(path) { return path ? "file://" + path : "" }
     function art(name) { return root.media ? root.media + name : "" }
 
-    // Kodi's labels (KodiLabel.qml): `font` is the FontSize_ number from Paragon's window.
+    // Kodi's labels (KodiLabel.qml): `font` is the FontSize_ number from Paragon's window. Every label
+    // below is at its rectangle as Kodi works it out from the window (tests/test_qml_layout.py checks
+    // them against the XML), with the XML's aligny, colour and shadow.
     component Label: KodiLabel { family: root.fontFamily }
 
     // ---- music channels: Paragon's full-screen music screen ------------------------------
@@ -32,16 +34,19 @@ Item {
         Image { anchors.fill: parent; source: root.art("MUSIC VIZ BG.png") }
         Label {   // time left: a black copy behind, as Paragon's
             x: -46; y: 660; width: 690; height: 180; font: 115; color: "black"; shadow: "#55000000"
-            align: Text.AlignHCenter; text: root.view.music ? root.view.music.time_left : ""
+            align: Text.AlignHCenter; valign: Text.AlignVCenter; text: root.view.music ? root.view.music.time_left : ""
         }
         Label {
             x: -40; y: 655; width: 690; height: 180; font: 115; shadow: "#55000000"
-            align: Text.AlignHCenter; text: root.view.music ? root.view.music.time_left : ""
+            align: Text.AlignHCenter; valign: Text.AlignVCenter; text: root.view.music ? root.view.music.time_left : ""
         }
-        Label { x: 590; y: 728; width: 1290; height: 45; font: 90; text: root.view.music ? root.view.music.title : "" }
+        Label {
+            x: 590; y: 728; width: 1290; height: 45; font: 90; shadow: "black"; valign: Text.AlignVCenter
+            text: root.view.music ? root.view.music.title : ""
+        }
         Label {
             x: 592; y: 818; width: 1290; height: 45; font: 60; color: "#99ffffff"; shadow: "#55000000"
-            text: root.view.music ? root.view.music.artist : ""
+            valign: Text.AlignVCenter; text: root.view.music ? root.view.music.artist : ""
         }
     }
 
@@ -59,30 +64,24 @@ Item {
         anchors.fill: parent
         visible: !!(root.view.on && root.view.info)
         Image { anchors.fill: parent; source: root.art("PARAGON MAIN OVERLAY BG.png") }
-        Image {
+        Image {   // no aspectratio in the XML: Kodi stretches it
             x: 1610; y: 20; width: 275; height: 155
-            fillMode: Image.PreserveAspectFit
             source: root.view.on ? root.file(root.view.logo) : ""
             opacity: 0.5
         }
-        Label {   // the channel number: black behind, white in front
-            x: 1579; y: 34; width: 230; height: 120; font: 120; color: "black"; shadow: "transparent"
-            align: Text.AlignHCenter; text: root.view.label || ""
+        // The channel number, black behind and white in front. Their group sits 51 px left and has no
+        // width, so it reaches 51 px past the right edge: "290r" is 1630, not 1579.
+        Label {
+            x: 1630; y: 34; width: 230; height: 120; font: 120; color: "black"
+            align: Text.AlignHCenter; valign: Text.AlignVCenter; text: root.view.label || ""
         }
         Label {
-            x: 1582; y: 30; width: 230; height: 120; font: 120; shadow: "transparent"
-            align: Text.AlignHCenter; text: root.view.label || ""
+            x: 1633; y: 30; width: 230; height: 120; font: 120
+            align: Text.AlignHCenter; valign: Text.AlignVCenter; text: root.view.label || ""
         }
-        // Where Paragon drew these isn't in its window file; placed in the bar for now.
-        Label { x: 40; y: 30; width: 400; height: 44; font: 26; color: "#ffb36b"; text: root.view.status || "" }
-        Label { x: 440; y: 26; width: 1130; height: 52; font: 35; text: root.view.title || "" }
-        Label { x: 40; y: 84; width: 1530; height: 40; font: 24; color: "#ddffffff"; text: root.view.episode || "" }
-        Text {
-            x: 40; y: 124; width: 1530; height: 38
-            text: root.view.plot || ""
-            color: "#bbffffff"; font.family: root.fontFamily; font.pixelSize: 26
-            elide: Text.ElideRight; maximumLineCount: 1; wrapMode: Text.WordWrap
-        }
+        // The window also has the status, title, episode and plot (502-505), which Paragon TV fills in,
+        // but with an empty <font/>: Kodi gives them no font and draws nothing (GUIFontManager::GetFont,
+        // GUITextLayout::Render). So nothing here either.
     }
 
     // ---- paused ------------------------------------------------------------------------------------
@@ -91,10 +90,23 @@ Item {
         visible: !!(root.view.on && root.view.paused)
         // From skin.paragon: Kodi looks in the skin's media before the add-on's.
         Image { anchors.fill: parent; source: root.art("CHANNEL PAUSED BG.png") }
-        Label { x: 71; y: 550; width: 885; height: 200; font: 160; color: "black"; align: Text.AlignHCenter; text: "Paused" }
-        Label { x: 75; y: 545; width: 885; height: 200; font: 160; align: Text.AlignHCenter; text: "Paused" }
-        Label { x: 265; y: 355; width: 400; height: 100; font: 90; color: "#99ffffff"; text: "Channel" }
-        Label { x: 655; y: 355; width: 200; height: 100; font: 90; color: "#99ffffff"; text: root.view.channel || "" }
+        // No heights in the XML: each reaches the bottom of the screen, and is centred in that.
+        Label {
+            x: 71; y: 550; width: 885; height: 530; font: 160; color: "black"; shadow: "black"
+            align: Text.AlignHCenter; valign: Text.AlignVCenter; text: "Paused"
+        }
+        Label {
+            x: 75; y: 545; width: 885; height: 535; font: 160; shadow: "black"
+            align: Text.AlignHCenter; valign: Text.AlignVCenter; text: "Paused"
+        }
+        Label {
+            x: 265; y: 355; width: 400; height: 725; font: 90; color: "#99ffffff"; shadow: "black"
+            valign: Text.AlignVCenter; text: "Channel"
+        }
+        Label {
+            x: 655; y: 355; width: 200; height: 725; font: 90; color: "#99ffffff"; shadow: "black"
+            valign: Text.AlignVCenter; text: root.view.channel || ""
+        }
         Image {
             x: 1010; y: 300; width: 835; height: 470
             fillMode: Image.PreserveAspectFit
@@ -114,7 +126,7 @@ Item {
             opacity: 0.95
         }
         Label {
-            x: 593; y: 829; width: 1340; height: 40; font: 50
+            x: 593; y: 829; width: 1340; height: 40; font: 50; shadow: "black"
             text: root.view.coming_up ? root.view.coming_up.title : ""
         }
     }

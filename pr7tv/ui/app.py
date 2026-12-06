@@ -22,6 +22,7 @@ from PySide6.QtQuick import QQuickView
 from ..engine.station import Station
 from ..engine.tv import Player
 from .guide import Guide, tune_in_note
+from .fonts import font_path, metrics
 from .state import COMING_UP_CHECK, ScreenState
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -108,8 +109,9 @@ class App:
         self.view = QQuickView()
         self.view.setColor(QColor("black"))
         self.view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
-        font_id = QFontDatabase.addApplicationFont(os.path.join(HERE, "fonts", "BebasNeue-Regular.ttf"))
-        families = QFontDatabase.applicationFontFamilies(font_id)
+        font = font_path(data_dir)          # the box's Bebas Neue if it was copied in, else ours
+        families = QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(font))
+        self.view.rootContext().setContextProperty("kodiFont", metrics(font))
         self.view.setSource(QUrl.fromLocalFile(os.path.join(HERE, "qml", "Main.qml")))
         root = self.view.rootObject()
         root.setProperty("media", QUrl.fromLocalFile(MEDIA).toString())

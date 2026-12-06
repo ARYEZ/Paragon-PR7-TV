@@ -16,7 +16,7 @@ Item {
     function file(path) { return path ? "file://" + path : "" }
     function art(name) { return root.media ? root.media + name : "" }
 
-    component Label: KodiLabel { family: root.fontFamily; shadow: "transparent" }
+    component Label: KodiLabel { family: root.fontFamily }
 
     readonly property var numberY: [293, 378, 463, 548, 633]
     readonly property var nameY: [293, 378, 463, 548, 631]
@@ -25,14 +25,14 @@ Item {
     Image { anchors.fill: parent; source: root.art("EPG BG.png") }
 
     // the header: date and time, top right (the group sits 10 px up)
-    Label { x: 1891 - 800; y: -75; width: 800; height: 200; font: 26; align: Text.AlignRight; text: root.view.date || "" }
-    Label { x: 1895 - 750; y: -10; width: 750; height: 200; font: 80; align: Text.AlignRight; text: root.view.clock || "" }
+    Label { x: 1891 - 800; y: -75; width: 800; height: 200; font: 26; align: Text.AlignRight; valign: Text.AlignVCenter; text: root.view.date || "" }
+    Label { x: 1895 - 750; y: -10; width: 750; height: 200; font: 80; align: Text.AlignRight; valign: Text.AlignVCenter; text: root.view.clock || "" }
 
     // the half hours
     Repeater {
         model: 3
         Label {
-            x: [400, 845, 1315][index]; y: 107; width: 270; height: 26; font: 30
+            x: [400, 845, 1315][index]; y: 107; width: 270; height: 26; font: 30; valign: Text.AlignVCenter
             text: root.view.times ? root.view.times[index] : ""
         }
     }
@@ -51,11 +51,11 @@ Item {
         Item {
             property var row: root.view.rows ? root.view.rows[index] : null
             Label {
-                x: 50 - 80; y: root.numberY[index]; width: 80; height: 42; font: 32; align: Text.AlignRight
+                x: 50 - 80; y: root.numberY[index]; width: 80; height: 42; font: 32; align: Text.AlignRight; valign: Text.AlignVCenter
                 text: row ? String(row.number) : ""
             }
             Label {
-                x: 75; y: root.nameY[index]; width: index == 4 ? 215 : 220; height: 42; font: 24; color: "#99ffffff"
+                x: 75; y: root.nameY[index]; width: index == 4 ? 215 : 220; height: 42; font: 24; color: "#99ffffff"; valign: Text.AlignVCenter
                 visible: !!row && !row.logo_set
                 text: row ? row.name : ""
             }
@@ -81,7 +81,7 @@ Item {
                 }
                 KodiLabel {
                     x: 10; width: parent.width - 20; height: parent.height
-                    family: root.fontFamily; font: 22; shadow: "#aa000000"
+                    family: root.fontFamily; font: 22; shadow: "#aa000000"; valign: Text.AlignVCenter
                     text: modelData.label
                 }
             }

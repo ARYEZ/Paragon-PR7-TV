@@ -21,11 +21,11 @@ Item {
         scale: 1.5
         Image { anchors.fill: parent; source: root.media ? root.media + "NOTIFICATIONS BG.png" : "" }
         KodiLabel {
-            x: 45 + 350; y: 645 - 155; width: 890; height: 70; font: 104 / 1.5; valign: Text.AlignTop
+            x: 45 + 350; y: 645 - 155; width: 890; height: 230; font: 104 / 1.5; shadow: "black"
             family: root.fontFamily; text: root.note ? root.note.heading : ""
         }
         KodiLabel {
-            x: 45 + 350; y: 645 - 95; width: 890; height: 40; font: 50 / 1.5; valign: Text.AlignTop
+            x: 45 + 350; y: 645 - 95; width: 890; height: 170; font: 50 / 1.5; shadow: "black"
             family: root.fontFamily; color: "#99ffffff"; text: root.note ? root.note.message : ""
         }
         Image {
