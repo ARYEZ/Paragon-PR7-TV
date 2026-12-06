@@ -27,6 +27,7 @@ from .fonts import load_font, metrics
 from .sidebar import SLIDE_SECONDS, Sidebar
 from .confirm import Confirm
 from .favorites import Favorites
+from .filebrowser import FileBrowser
 from .select import Select
 from .speeddial import SpeedDial, find_show_art, load_overlay
 from .state import COMING_UP_CHECK, ScreenState
@@ -40,7 +41,7 @@ SIDEBAR_KEYS = (Qt.Key.Key_C, Qt.Key.Key_M, Qt.Key.Key_S, Qt.Key.Key_Menu)   # c
 BACK_KEYS = (Qt.Key.Key_Escape, Qt.Key.Key_Backspace)
 SELECT_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
 NOT_YET = {
-    "browse": "On Demand", "settings": "Playback", "homespeeddial": "Paragon Home",
+    "settings": "Playback", "homespeeddial": "Paragon Home",
 }
 
 
@@ -133,6 +134,8 @@ class App:
         self.after_dialog = None      # (when, row): the dialog's answer, once it has faded out
         self.episodes = None          # a show's seasons and episodes (EpisodeBrowser) while they're up
         self.favorites = None         # favorite shows: the list, the scan, the pop-up (Favorites)
+        self.browser = None           # On Demand's file browser (FileBrowser) while it's up
+        self.after_browser = None     # (when, file): what it closed with, once it has slid away
         self.back_to_live_at = None   # when to tune back after Special Programming (1 s after its note)
         self.video_info = VideoInfo(os.path.join(MEDIA, "ptv_flags"))
         self.muted = False
@@ -267,6 +270,9 @@ class App:
             tv = self.station.tv
             if tv and not tv.stopped and tv.return_to_live():
                 self.state.channel_changed(self.clock())
+        if self.after_browser and self.clock() >= self.after_browser[0]:
+            chosen, self.after_browser, self.browser = self.after_browser[1], None, None
+            self.on_demand_chosen(chosen)
         if self.after_dialog and self.clock() >= self.after_dialog[0]:
             row, self.after_dialog = self.after_dialog[1], None
             self.dialog = None
@@ -292,6 +298,7 @@ class App:
                 self.speed_dial.close()
             self.video_info.close()
             self.after_sidebar = self.dialog = self.flow = self.after_dialog = self.episodes = None
+            self.browser = self.after_browser = None
         root.setProperty("guide", guide.view() if guide and guide.open else {"open": False})
         sidebar = self.sidebar.view(self.clock(), self.time_left()) if self.sidebar else {"open": False}
         root.setProperty("sidebar", sidebar)
@@ -301,6 +308,8 @@ class App:
         confirm = self.dialog.view() if isinstance(self.dialog, Confirm) else {"open": False}
         root.setProperty("select", select)
         root.setProperty("confirm", confirm)
+        browser = dict(self.browser.view(), genre=self.genre_picture()) if self.browser else {"open": False}
+        root.setProperty("browser", browser)
         root.setProperty("episodes", self.episodes.view() if self.episodes and self.episodes.open else {"open": False})
         if self.favorites and not off:
             self.favorites.tick()
@@ -396,6 +405,10 @@ class App:
             if hasattr(self.player, "set_mute"):
                 self.player.set_mute(self.muted)
             self.notify("Muted" if self.muted else "Unmuted")
+        elif action == "browse":
+            # Kodi's Dialog().browse(1, "Browse Videos", "video", ".avi|.flv|.mkv|.mp4|.strm|.ts")
+            sources = [(m.recorded.rstrip("/").split("/")[-1], m.local, m.recorded) for m in self.station.sources["video"]]
+            self.browser = FileBrowser(sources)
         elif action == "favorites":
             self.start_flow(self.favorites.menu())
         elif action == "codecinfo":
@@ -405,6 +418,55 @@ class App:
             self.notify("Blackout Activated" if self.blackout else "Blackout Deactivated")
         else:
             self.not_yet(action)
+
+    def genre_picture(self):
+        """The file browser's picture: skin.paragon's flags/genre/<television|movies>/<VideoPlayer.Genre>.png for
+        what's playing, from DATA/skin (tools/try_pr7tv.sh copies the folder from a box: 58 MB, not in
+        this repository), else "" (the window's own Paragon Landscape v4.png)."""
+        tv = self.station.tv
+        path = tv.on_demand
+        if path is None and tv.current:
+            item = tv.channels[tv.current - 1].playlist.item(tv.playing_index)
+            path = item.filename if item else None
+        for item in self.station.library.items if path else ():
+            if item.file == path:
+                kind = "television" if item.kind == "episodes" else "movies"
+                found = os.path.join(self.station.data_dir, "skin", "flags", "genre", kind, " / ".join(item.genres) + ".png")
+                return found if item.genres and os.path.exists(found) else ""
+        return ""
+
+    def browser_key(self, key):
+        """A key while On Demand's file browser is up (or sliding away: swallowed)."""
+        browser = self.browser
+        if not browser.open:
+            return True
+        chosen = None
+        if key == Qt.Key.Key_Up:
+            browser.up()
+        elif key == Qt.Key.Key_Down:
+            browser.down()
+        elif key == Qt.Key.Key_Left:
+            browser.left()
+        elif key == Qt.Key.Key_Right:
+            browser.right()
+        elif key in SELECT_KEYS:
+            chosen = browser.choose()
+        elif key == Qt.Key.Key_Backspace:
+            browser.back()
+        elif key == Qt.Key.Key_Escape:
+            browser.cancel()
+        if not browser.open:
+            self.after_browser = (self.clock() + browser.close_seconds, chosen)
+        return True
+
+    def on_demand_chosen(self, recorded):
+        """Overlay.showSidebar's "browse": a file picked (and there) plays as Special Programming."""
+        tv = self.station.tv
+        if not recorded or tv is None or tv.stopped:
+            return
+        local = self._local_path(recorded)
+        if local and os.path.exists(local):
+            self.special_programming(recorded)
 
     def now_playing_art(self):
         """PTV.NowPlaying.Landscape: the playing show's folder art (Special Programming's episode, or the
@@ -572,6 +634,8 @@ class App:
             return False
         if self.dialog:
             return self.select_key(key)
+        if self.browser:
+            return self.browser_key(key)
         if self.video_info.open:
             return self.video_info_key(key)
         if self.episodes:

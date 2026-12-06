@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.23
+
+- **On Demand** (the sidebar's fourth row): Kodi's file browser as the Paragon skin draws it, over the video
+  shares (each share PR7-TV mounts is a source: PR7-TV has no sources.xml). Folders first, then the video
+  files (.avi .flv .mkv .mp4 .strm .ts), "..", Enter opens or picks, Backspace goes up, Esc closes; Down off
+  the list or Left reaches Save / Cancel. A picked file plays as Special Programming (X or its end: back to
+  live).
+- The browser's picture is the playing show's genre picture from the Paragon skin, which the try-out now
+  copies from the box (58 MB, kept out of this repository) when run with PR7TV_BOX; else the Paragon picture.
+  A re-copy from the box keeps the library PR7-TV already read.
+
 ## 0.0.22
 
 - **No favorite pop-up for the channel you're watching** (the owner's choice). It isn't counted as shown

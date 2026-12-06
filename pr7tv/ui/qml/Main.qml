@@ -13,6 +13,7 @@ Rectangle {
     property alias speedDial: speedDial.view
     property alias select: selectDialog.view
     property alias confirm: confirmDialog.view
+    property alias browser: fileBrowser.view
     property alias favorite: overlay.favorite
     property alias episodes: episodes.view
     property alias videoInfo: videoInfo.view
@@ -40,6 +41,7 @@ Rectangle {
         Episodes { id: episodes; media: screen.media; fontFamily: screen.fontFamily }
         Sidebar { id: sidebar; media: screen.media; fontFamily: screen.fontFamily }
         SelectDialog { id: selectDialog; media: screen.media; fontFamily: screen.fontFamily }
+        FileBrowser { id: fileBrowser; media: screen.media; fontFamily: screen.fontFamily }
         ConfirmDialog { id: confirmDialog; media: screen.media; fontFamily: screen.fontFamily }
         Notification { id: note; media: screen.media; fontFamily: screen.fontFamily }
     }

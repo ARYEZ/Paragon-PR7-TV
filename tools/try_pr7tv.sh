@@ -81,6 +81,12 @@ if [ -n "$BOX" ]; then
     mkdir -p "$DATA.new/fonts"
     scp -q "${SSH_OPTS[@]}" "root@$BOX:/storage/.kodi/addons/skin.paragon/fonts/BebasNeue.ttf" "$DATA.new/fonts/" 2>/dev/null \
         || echo "  (no skin.paragon font on $BOX; PR7-TV's own Bebas Neue will do)"
+    # The skin's genre pictures (On Demand's file browser shows the playing show's): 58 MB, also kept out.
+    mkdir -p "$DATA.new/skin/flags"
+    scp -q -r "${SSH_OPTS[@]}" "root@$BOX:/storage/.kodi/addons/skin.paragon/media/flags/genre" "$DATA.new/skin/flags/" 2>/dev/null \
+        || echo "  (no skin.paragon genre pictures on $BOX; the file browser shows the Paragon picture)"
+    # The library read from the shares last time: the shares haven't changed, so no need to read it again.
+    [ -f "$DATA/library.json" ] && cp "$DATA/library.json" "$DATA.new/"
     rm -rf "$DATA"
     mv "$DATA.new" "$DATA"
 fi

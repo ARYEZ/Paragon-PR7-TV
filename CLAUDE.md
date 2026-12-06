@@ -62,7 +62,7 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
 - Not yet: the other rules (1 rename, 2 no show, 4 / 11 watched,
   12 play in order, 17 limit duration; none used on the owner's boxes), mixed playlists, append, carrying out the
   scheduler's steps (maintenance's renamers / library scans / rebuild, the push, TV on / off, volume), satellites, web remote, the rest of the screens
-  (the sidebar's On Demand / Playback / Paragon Home, Kodi's keyboard (Favorites' Add Show Manually); the overlay, guide, sidebar, speed dial and Kodi's select dialog are done), CEC input, the images. Kodi's
+  (the sidebar's Playback (the owner uses its Video / Audio Settings) / Paragon Home, Kodi's keyboard (Favorites' Add Show Manually); the overlay, guide, sidebar, speed dial and Kodi's select dialog are done), CEC input, the images. Kodi's
   zip:// items (songs inside zip files, a few in channel 95) don't play in mpv yet: they die and are skipped.
 
 ## The screens (pr7tv/ui)
@@ -156,6 +156,13 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   Overlay.qml (TVOverlay.xml's favorite group), Select / Back handled in App.key before the overlay's keys.
   Menus are flows like the speed dial's; App.resume_flow takes select / multiselect / yesno / ok / note /
   tune requests. Paragon TV quirks kept: removals in the multiselect are saved only with an addition.
+- `ui/filebrowser.py` (no Qt) + `qml/FileBrowser.qml`: On Demand = Dialog().browse(1, ..., "video", mask) ->
+  CGUIDialogFileBrowser (skin FileBrowser.xml): sources = the video mounts (named by share), "..", folders
+  then masked files by natural label, hidden left out; Backspace = Kodi's Back (up, closes at the root),
+  Escape closes; list Up wraps, Down off the end / Left -> buttons (Save disabled on a folder), Right ->
+  scrollbar. Returns the nfs:// address; App plays it as Special Programming if the file is there. Genre
+  picture: DATA/skin/flags/genre/<television|movies>/<genres " / ">.png (copied from a box), else the
+  window's fallback.
 - `ui/confirm.py` (no Qt) + `qml/ConfirmDialog.qml`: Kodi's yes/no and OK (skin DialogConfirm.xml): the
   grouplist ignores its buttons' posx / posy (no usecontrolcoords): Yes 135, No 315 (OK alone 225), y 628;
   focus Yes (defaultcontrol always beats CGUIDialogYesNo's No); only the first visible label 1 gets the

@@ -7,7 +7,7 @@ Each state is drawn by the real ScreenState and QML over a still standing in
 for the video: the info bar, coming up next, paused, the music screen, the
 plain picture with the channel bug, the guide, a "Tune in at" notification, the sidebar, the speed dial and
 Kodi's select dialog (assigning a channel), a show's seasons and episodes, Video Info,
-a favorite show's pop-up and Kodi's yes / no dialog. --logos: a folder of channel logos named
+a favorite show's pop-up, Kodi's yes / no dialog and On Demand's file browser. --logos: a folder of channel logos named
 as Paragon TV names them ("Animation Elite TV.png").
 """
 
@@ -35,6 +35,7 @@ from pr7tv.ui.episodes import EpisodeBrowser  # noqa: E402
 from pr7tv.ui.select import Select  # noqa: E402
 from pr7tv.ui.videoinfo import VideoInfo  # noqa: E402
 from pr7tv.ui.confirm import Confirm  # noqa: E402
+from pr7tv.ui.filebrowser import FileBrowser  # noqa: E402
 from pr7tv.ui.sidebar import Sidebar  # noqa: E402
 from pr7tv.ui.speeddial import SpeedDial  # noqa: E402
 from pr7tv.ui.fonts import load_font, metrics  # noqa: E402
@@ -106,6 +107,7 @@ def main():
     browser = [None]
     favorite = [None]
     confirm = [None]
+    browse = [None]
     info = VideoInfo(os.path.join(MEDIA, "ptv_flags"))
     media = {"width": 1920, "height": 1080, "video_codec": "h264", "audio_codec": "eac3", "audio_channels": 6}
     sidebar = Sidebar()
@@ -127,6 +129,7 @@ def main():
         root.setProperty("videoInfo", info.view(media) if info.open else {"open": False})
         root.setProperty("favorite", favorite[0])
         root.setProperty("confirm", confirm[0].view() if confirm[0] else {"open": False})
+        root.setProperty("browser", browse[0].view() if browse[0] else {"open": False})
         for _ in range(5):
             app.processEvents()
             time.sleep(0.05)
@@ -225,6 +228,24 @@ def main():
         app.processEvents()
         time.sleep(0.05)
     shot("15-yes-no")
+    confirm[0].choose()
+    root.setProperty("confirm", confirm[0].view())
+    confirm[0] = None
+    for _ in range(10):
+        app.processEvents()
+        time.sleep(0.05)
+    shows = os.path.join(tempfile.mkdtemp(), "TELEVISION")
+    for name in ("American Dad!", "Bob's Burgers", "Cartoon Conspiracy", "Futurama", "King of the Hill",
+                 "Rick and Morty", "The Simpsons"):
+        os.makedirs(os.path.join(shows, name))
+    browse[0] = FileBrowser([("TELEVISION", shows, "nfs://x/TELEVISION")])
+    browse[0].choose()
+    browse[0].down()
+    root.setProperty("browser", browse[0].view())
+    for _ in range(12):
+        app.processEvents()
+        time.sleep(0.05)
+    shot("16-on-demand")
 
 
 if __name__ == "__main__":
