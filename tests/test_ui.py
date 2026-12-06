@@ -136,9 +136,31 @@ assert app.key(Qt.Key.Key_Return, "")
 app.redraw()
 episodes = app.view.rootObject().property("episodes")
 assert episodes["window"] == "episodes" and episodes["episodes"][0]["label"] == "02. EP 2", episodes
+# Special Programming: the episode plays in place of the channel, then back to the channel, live
+tv = app.station.tv
+before = (tv.current, tv.playing_index)
 assert app.key(Qt.Key.Key_Return, "") and app.episodes is None
 app.redraw()
-assert app.view.rootObject().property("note")["message"] == "Special Programming isn't in PR7-TV yet"
+assert app.view.rootObject().property("note")["message"] == "Special Programming"
+assert tv.preempting and app.player.path.endswith(".mkv") and "Show 2" in app.player.path
+clock[0] += 601                                   # the episode (600 s) plays out
+app.redraw()
+assert app.view.rootObject().property("note")["message"].startswith("Returning to live programming")
+assert tv.preempting
+clock[0] += 1
+app.redraw()
+assert not tv.preempting and tv.current == before[0] and app.player.path != tv.on_demand
+# and X goes back at once from a second one
+assert app.key(Qt.Key.Key_X, "") is True and app.station.on is False
+app.station.turn_on()
+app.redraw()
+tv = app.station.tv
+tv.last_action = 0
+app.special_programming(app.station.library.items[0].file)
+assert tv.preempting and app.key(Qt.Key.Key_X, "")
+clock[0] += 1
+app.redraw()
+assert not tv.preempting and app.station.on
 # Silence and Blackout (rows 7 and 8, going up from the first round the end)
 clock[0] += 3
 for key in (Qt.Key.Key_S, Qt.Key.Key_Up, Qt.Key.Key_Up, Qt.Key.Key_Up, Qt.Key.Key_Return):

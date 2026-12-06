@@ -38,7 +38,7 @@ BACK_KEYS = (Qt.Key.Key_Escape, Qt.Key.Key_Backspace)
 SELECT_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
 NOT_YET = {
     "favorites": "Favorites", "browse": "On Demand", "settings": "Playback", "homespeeddial": "Paragon Home",
-    "codecinfo": "Video Info", "special": "Special Programming",
+    "codecinfo": "Video Info",
 }
 
 
@@ -127,6 +127,7 @@ class App:
         self.flow = None              # the speed dial's flow waiting on it (a generator: speeddial.py)
         self.after_dialog = None      # (when, row): the dialog's answer, once it has faded out
         self.episodes = None          # a show's seasons and episodes (EpisodeBrowser) while they're up
+        self.back_to_live_at = None   # when to tune back after Special Programming (1 s after its note)
         self.muted = False
         self.blackout = False
         self.note = None
@@ -182,6 +183,8 @@ class App:
                                     library_items=lambda: self.station.library.items)
         # the number keys' speed dial: the overlay's (speeddial.json, else the settings)
         tv.speed_dial = load_overlay(self.station.data_dir, self.station.config)[0]
+        tv.on_demand_ended = self.return_from_on_demand
+        self.back_to_live_at = None
         self.after_sidebar = self.dialog = self.flow = self.after_dialog = self.episodes = None
         self._scan_if_empty()
         return True
@@ -207,6 +210,11 @@ class App:
 
     def _length_of(self, path):
         tv = self.station.tv
+        if tv and tv.on_demand == path:                     # Special Programming: the episode's length
+            for item in self.station.library.items:
+                if item.file == path:
+                    return item.duration or item.runtime
+            return 0
         item = tv.channels[tv.current - 1].playlist.item(tv.playing_index) if tv and tv.current else None
         return item.duration if item and item.filename == path else 0
 
@@ -244,6 +252,11 @@ class App:
         if self.after_sidebar and self.clock() >= self.after_sidebar[0]:
             action, self.after_sidebar = self.after_sidebar[1], None
             self.sidebar_action(action)
+        if self.back_to_live_at is not None and self.clock() >= self.back_to_live_at:
+            self.back_to_live_at = None
+            tv = self.station.tv
+            if tv and not tv.stopped and tv.return_to_live():
+                self.state.channel_changed(self.clock())
         if self.after_dialog and self.clock() >= self.after_dialog[0]:
             row, self.after_dialog = self.after_dialog[1], None
             self.dialog = None
@@ -418,6 +431,23 @@ class App:
             # Overlay.openShowLibrary: the show's seasons, then its episodes
             self.episodes = EpisodeBrowser(action[1], self.station.library.items, self._local_path)
 
+    def special_programming(self, path):
+        """Overlay.preemptChannelWithShow: the episode plays in place of the channel."""
+        logging.getLogger("pr7tv").info("special programming: %s", path)
+        self.station.tv.preempt(path)
+        self.state.hide_info()
+        self.notify("Special Programming", seconds=3.0)
+
+    def return_from_on_demand(self):
+        """Overlay.returnFromOnDemand, as the owner has it (OnDemandReturnMode "Always return to live"; the
+        other three ways back and "ask each time" aren't wanted): the note, then a second later the channel
+        where it is live now."""
+        tv = self.station.tv
+        if not tv or not tv.preempting or self.back_to_live_at is not None:
+            return
+        self.notify("Returning to live programming...already in progress", seconds=4.0)
+        self.back_to_live_at = self.clock() + 1.0
+
     def episodes_key(self, key):
         """A key while a show's seasons / episodes are up."""
         browser = self.episodes
@@ -429,8 +459,7 @@ class App:
             chosen = browser.select()
             if chosen:
                 self.episodes = None
-                logging.getLogger("pr7tv").info("special programming asked for: %s", chosen)
-                self.not_yet("special")       # Overlay.preemptChannelWithShow: part 2
+                self.special_programming(chosen)
         elif key in BACK_KEYS:
             browser.back()
             if not browser.open:
@@ -521,6 +550,12 @@ class App:
                 self.player.resume()
             else:
                 self.player.pause()
+        elif key == Qt.Key.Key_X:
+            # Kodi's Stop: back from Special Programming, else the television off (Paragon TV's exit)
+            if tv.preempting:
+                self.return_from_on_demand()
+            else:
+                self.station.turn_off()
         elif key in (Qt.Key.Key_Escape, Qt.Key.Key_Backspace):
             if self.state.info_until > now:
                 self.state.hide_info()

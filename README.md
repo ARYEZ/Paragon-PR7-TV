@@ -36,9 +36,9 @@ A box moves between the two without rebuilding anything, and master / satellite 
 | Speed dial | Three show and four channel slots with their pictures and frames; jump to a channel, assign, change or remove a slot, the slot menu (long press) |
 | Kodi's select dialog | As the Paragon skin draws it, for the speed dial's menus and lists |
 | Seasons and episodes | A speed dial show's seasons, then a season's episodes with year, thumbnail and plot |
+| Special Programming | The chosen episode in place of the channel, back to the channel live when it ends or on X |
 
-Not yet: playing the chosen episode ("Special Programming", back to live when it ends), the sidebar's Favorites,
-On Demand, Playback, Paragon Home and Video Info. Then satellites.
+Not yet: the sidebar's Favorites, On Demand, Playback, Paragon Home and Video Info. Then satellites.
 
 Run it: `python -m pr7tv --data FOLDER` (a Paragon TV data folder with a `pr7tv.json`; see
 `pr7tv/engine/station.py`; `--windowed`, `--no-video`, `--no-schedule`). Screens as pictures:

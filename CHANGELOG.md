@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.18
+
+- **Special Programming.** Picking an episode in a show's episode list plays it in place of the channel
+  ("Special Programming"). When it ends, or on X (Stop), "Returning to live programming...already in
+  progress" and a second later the channel, where it would be now had it played on (Paragon TV's "return to
+  live position"). Only that way back, as the owner uses it: Paragon TV's other three and "ask each time"
+  aren't ported.
+- As in Paragon TV, changing channel during Special Programming leaves it "on": X later goes back to the
+  channel it started from, live. X with no Special Programming turns the television off (Paragon TV's Stop).
+
 ## 0.0.17
 
 - The first library read (no library saved yet) reads the TV and film shares first and saves them, then the

@@ -205,3 +205,35 @@ def test_times_saved_on_exit():
     assert float(saved["Channel_3_time"]) == 100 + 20       # the one on: where it was
     assert "Channel_4_time" not in saved
     assert saved["LastExitTime"] == "1172" and tv.config.settings["CurrentChannel"] == "3"
+
+
+def test_special_programming_returns_to_where_the_channel_is_live():
+    """Overlay.preemptChannelWithShow, then returnToLivePosition: on from where the channel was left by the
+    time away (left 50 s into a 100 s item, away 400 s: the third item, 150 s in)."""
+    tv, player, clock = make_tv([channel(1, [100, 200, 300, 400]), channel(2, [100] * 3)], {"CurrentChannel": "1"})
+    tv.start(clock(), False)
+    clock.now += 50
+    ended = []
+    tv.on_demand_ended = lambda: ended.append(True)
+    tv.preempt("nfs://x/episode.mkv")
+    assert tv.preempting and player.played[-1] == ("nfs://x/episode.mkv", 0)
+    clock.now += 400
+    player.end_item()                                  # the episode played out: the app's to handle
+    assert ended == [True] and player.playing is None
+    assert tv.return_to_live() and not tv.preempting
+    assert player.played[-1] == ("ch1-item2", 150)
+
+
+def test_a_channel_change_during_special_programming():
+    """Paragon TV left isPreempting on after a channel change: Stop later went back to the first channel, live."""
+    tv, player, clock = make_tv([channel(1, [1000] * 3), channel(2, [100] * 3)], {"CurrentChannel": "1"})
+    tv.start(clock(), False)
+    clock.now += 10
+    tv.preempt("nfs://x/episode.mkv")
+    clock.now += 5
+    tv.channel_up()
+    assert tv.current == 2 and tv.preempting and tv.on_demand is None
+    clock.now += 100
+    player.end_item()                                  # a channel item: the next one, as ever
+    assert player.played[-1][0] == "ch2-item1"
+    assert tv.return_to_live() and tv.current == 1 and player.played[-1] == ("ch1-item0", 115)

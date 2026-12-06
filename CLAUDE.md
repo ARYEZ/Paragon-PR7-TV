@@ -62,8 +62,7 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
 - Not yet: the other rules (1 rename, 2 no show, 4 / 11 watched,
   12 play in order, 17 limit duration; none used on the owner's boxes), mixed playlists, append, carrying out the
   scheduler's steps (maintenance's renamers / library scans / rebuild, the push, TV on / off, volume), satellites, web remote, the rest of the screens
-  (the sidebar's Favorites / On Demand / Playback / Paragon Home / Video Info, Special Programming
-  (preemptChannelWithShow; the owner: only "return to live", OnDemandReturnMode 1), Kodi's OK dialog; the overlay, guide, sidebar, speed dial and Kodi's select dialog are done), CEC input, the images. Kodi's
+  (the sidebar's Favorites / On Demand / Playback / Paragon Home / Video Info, Kodi's OK dialog; the overlay, guide, sidebar, speed dial and Kodi's select dialog are done), CEC input, the images. Kodi's
   zip:// items (songs inside zip files, a few in channel 95) don't play in mpv yet: they die and are skipped.
 
 ## The screens (pr7tv/ui)
@@ -137,7 +136,12 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   LibraryItem.aired). Pictures: show folder landscape / fanart, "<file>-thumb.jpg" / .png / .tbn (Kodi's
   extracted video thumbnails aren't made). DefaultVideo.png (fallback) and the quality icon aren't in the
   skin: nothing drawn. Both lists KodiList (select.py) with 3 rows a page, wrapping. The chosen file goes
-  to Special Programming (not yet: a note).
+  to Special Programming: Television.preempt / return_to_live (Overlay.preemptChannelWithShow /
+  returnToLivePosition). **The owner wants only "return to live"** (OnDemandReturnMode's other modes and
+  "ask" not ported; the setting isn't read). Return on the episode's end (tv.on_demand_ended, only while the
+  on-demand file plays) or X (ACTION_STOP; X otherwise = off, Paragon TV's exit): 4 s note, tune 1 s later.
+  A channel change meanwhile clears on_demand but leaves preempting set, as Paragon TV (X then returns to the
+  first channel, live).
 - With no library.json (a new data folder, a try-out) App reads the library from the shares in a background
   thread after turning on (`_scan_if_empty`; not under station.busy, which would block turning off).
 - `ui/select.py` (no Qt) + `qml/SelectDialog.qml`: Kodi's select dialog as skin.paragon draws it (720p

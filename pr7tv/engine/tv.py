@@ -89,6 +89,14 @@ class Television:
         self.exiting = False
         self.stopped = False
         self.speed_dial = self._speed_dial()
+        # Special Programming (Overlay.preemptChannelWithShow): an episode played in place of the channel
+        self.preempting = False
+        self.on_demand = None             # the file playing in place of the channel
+        self.preempted_channel = 0
+        self.preempt_start = 0.0
+        self.preempted_position = None    # where the channel was (kept from the last time if nothing played)
+        self.preempted_index = None
+        self.on_demand_ended = None       # called when Special Programming's episode plays out
         player.on_ended = self._item_ended
         player.on_failed = self._item_failed
 
@@ -159,6 +167,7 @@ class Television:
                 channel.setShowTime(0)
 
         self.playing_index = channel.playlistPosition
+        self.on_demand = None             # a channel plays now (Special Programming stays "on" till X: Paragon TV)
         item = channel.currentItem()
         if item is None:
             return False
@@ -250,9 +259,51 @@ class Television:
 
     # -- playing ----------------------------------------------------------------------------
 
+    # -- Special Programming -------------------------------------------------------------------
+
+    def preempt(self, path):
+        """Overlay.preemptChannelWithShow: note where the channel is, then play the chosen episode."""
+        self.preempted_channel = self.current
+        self.preempt_start = self.clock()
+        if self.player.is_playing():
+            position = self.player.position()
+            self.preempted_position = position if position is not None else 0
+            self.preempted_index = self.playing_index
+        self.preempting = True
+        self.on_demand = path
+        self.player.play(path, 0)
+
+    def return_to_live(self):
+        """Overlay.returnToLivePosition (OnDemandReturnMode 1, the owner's): back to the channel where it is
+        now, as if it had played on: from where it was left, on by the time away. The channel's anchor is
+        set to that spot at this moment, so set_channel's catch-up adds nothing."""
+        self.preempting = False
+        self.on_demand = None
+        channel = self.channels[self.preempted_channel - 1]
+        now = self.clock()
+        position = channel.playlistPosition if self.preempted_index is None else int(self.preempted_index)
+        remaining = (self.preempted_position or 0) + (now - self.preempt_start)
+        size = channel.playlist.size()
+        duration = channel.itemDuration(position)
+        guard = 0
+        while duration > 0 and remaining >= duration and guard < 100000:
+            remaining -= duration
+            position = (position + 1) % size if size else position + 1
+            duration = channel.itemDuration(position)
+            guard += 1
+        channel.setPaused(False)
+        channel.setShowPosition(position)
+        channel.setShowTime(remaining)
+        channel.setAccessTime(now)
+        return self.set_channel(self.preempted_channel)
+
     def _item_ended(self):
-        """The item played out: the next one on the channel (its playlist repeats)."""
+        """The item played out: the next one on the channel (its playlist repeats). Special Programming's
+        episode ending is the App's to handle (back to live)."""
         if not self.current or self.exiting:
+            return
+        if self.on_demand is not None and self.on_demand_ended is not None:
+            self.on_demand_ended()
             return
         channel = self.channels[self.current - 1]
         size = channel.playlist.size()
