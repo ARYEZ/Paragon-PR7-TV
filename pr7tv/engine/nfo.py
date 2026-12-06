@@ -47,12 +47,15 @@ class Mount:
         return self.recorded.rstrip("/") + "/" + relative
 
 
-def read_xml(path):
-    """An NFO's root element, or None. Text after the XML (a URL line) is ignored."""
+def read_xml(path, errors=None):
+    """An NFO's root element, or None. Text after the XML (a URL line) is ignored.
+    A file that can't be read (not one that's broken) goes into `errors` if given."""
     try:
         with open(path, "rb") as handle:
             data = handle.read()
-    except OSError:
+    except OSError as error:
+        if errors is not None:
+            errors.append(error)
         return None
     try:
         return ET.fromstring(data)
@@ -122,23 +125,24 @@ def item_from_nfo(root, recorded_file, show_genres=None):
     return None
 
 
-def _show_genres(folder, cache):
+def _show_genres(folder, cache, errors=None):
     """The genres in the tvshow.nfo of an episode's show (its folder or the one above)."""
     for candidate in (folder, os.path.dirname(folder)):
         if candidate not in cache:
             nfo = os.path.join(candidate, "tvshow.nfo")
-            root = read_xml(nfo) if os.path.exists(nfo) else None
+            root = read_xml(nfo, errors) if os.path.exists(nfo) else None
             cache[candidate] = genres_of(root) if root is not None and root.tag == "tvshow" else None
         if cache[candidate]:
             return cache[candidate]
     return None
 
 
-def scan(mount):
-    """Every episode and movie under a mount that has an NFO."""
+def scan(mount, errors=None):
+    """Every episode and movie under a mount that has an NFO. Folders and files that couldn't be read
+    (the share going away mid-scan, say) go into `errors` if given."""
     items = []
     show_cache = {}
-    for folder, dirs, files in os.walk(mount.local):
+    for folder, dirs, files in os.walk(mount.local, onerror=None if errors is None else errors.append):
         dirs.sort()
         names = set(files)
         for name in sorted(files):
@@ -150,10 +154,10 @@ def scan(mount):
                 nfo = "movie.nfo"
             if nfo not in names:
                 continue
-            root = read_xml(os.path.join(folder, nfo))
+            root = read_xml(os.path.join(folder, nfo), errors)
             if root is None:
                 continue
-            show_genres = _show_genres(folder, show_cache) if root.tag == "episodedetails" else None
+            show_genres = _show_genres(folder, show_cache, errors) if root.tag == "episodedetails" else None
             item = item_from_nfo(root, mount.record(os.path.join(folder, name)), show_genres)
             if item is not None:
                 items.append(item)

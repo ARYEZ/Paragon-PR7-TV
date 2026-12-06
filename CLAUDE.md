@@ -54,6 +54,10 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   - `station.py`: data folder (Paragon TV layout + pr7tv.json mounts + library.json), turn_on / turn_off
     (no off while busy = 2.5.55), tick() -> Scheduler steps -> do(): maintenance (scan, ForceReset; renamers /
     organizer / reloader not ported), startup (on, tune, volume, phase 5 clears the flag), push (not ported).
+    scan(): a mount that can't be listed or is empty (not mounted) keeps the items the library had under its
+    recorded prefix; read errors mid-scan (os.walk onerror, NFO / song files that can't be opened: nfo.scan /
+    scan_music `errors`) = found + the old items not found; a clean read replaces. The owner's choice, after
+    Kodi's Clean Library (on in every preset, shared MySQL library) emptied channels 44 and 70-77 (BUMPERS share).
   - `builder.py`: channels end to end in the order asked, writes <data>/cache/channel_N.m3u, `hidden`.
 - Not yet: the other rules (1 rename, 2 no show, 4 / 11 watched,
   12 play in order, 17 limit duration; none used on the owner's boxes), mixed playlists, append, carrying out the

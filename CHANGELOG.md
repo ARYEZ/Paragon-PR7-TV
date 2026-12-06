@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.10
+
+- **A share that can't be read keeps its shows.** If the server or a share is away when the library is
+  scanned (maintenance), what the library had from it is kept instead of dropped, so the morning rebuild
+  still puts those shows in their channels: they're skipped while the share is away and play again when it's
+  back. In Paragon TV, Kodi's Clean Library dropped such shows and their channels stayed empty until a rescan
+  and rebuild. A share that went away partway through keeps what couldn't be read; a share that reads fine is
+  taken as it is, so deleted or moved shows still go.
+
 ## 0.0.9
 
 - **Video: mpv**, the choice from the video test on the PR7-OS PC (faster picture after a channel change,

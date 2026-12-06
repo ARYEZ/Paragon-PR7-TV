@@ -43,14 +43,21 @@ def _track(text):
         return 0
 
 
-def read_song(path, recorded_file):
-    """The LibraryItem for one audio file, or None if it can't be read."""
+def read_song(path, recorded_file, errors=None):
+    """The LibraryItem for one audio file, or None if it can't be read. If the file itself couldn't be
+    opened (not just broken tags), the error goes into `errors` if given."""
     import mutagen
 
     try:
         audio = mutagen.File(path, easy=True)
     except Exception as error:  # mutagen raises its own errors for broken files
         log.warning("can't read %s (%s)", path, error)
+        if errors is not None:
+            try:
+                with open(path, "rb") as handle:
+                    handle.read(1)
+            except OSError as io_error:
+                errors.append(io_error)
         return None
     if audio is None:
         return None
@@ -63,15 +70,16 @@ def read_song(path, recorded_file):
                        track=_track(_first(tags, "tracknumber")))
 
 
-def scan_music(mount):
-    """Every audio file under a mount that can be read."""
+def scan_music(mount, errors=None):
+    """Every audio file under a mount that can be read. Folders and files that couldn't be read go into
+    `errors` if given."""
     items = []
-    for folder, dirs, files in os.walk(mount.local):
+    for folder, dirs, files in os.walk(mount.local, onerror=None if errors is None else errors.append):
         dirs.sort()
         for name in sorted(files):
             if os.path.splitext(name)[1].lower() in AUDIO_EXTS:
                 path = os.path.join(folder, name)
-                item = read_song(path, mount.record(path))
+                item = read_song(path, mount.record(path), errors)
                 if item is not None:
                     items.append(item)
     return items

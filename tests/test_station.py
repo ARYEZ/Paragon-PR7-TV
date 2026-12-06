@@ -77,3 +77,83 @@ def test_no_shutdown_while_starting_up(tmp_path):
     finally:
         station.busy.release()
     assert station.turn_off()
+
+
+# -- a share that can't be read keeps its shows --------------------------------------------------------
+
+def _files(station):
+    return sorted(item.file.rsplit("/", 1)[-1][:7] for item in station.library.items)
+
+
+def test_an_unmounted_share_keeps_its_shows(tmp_path):
+    import shutil
+    station, player, clock, data = _station(tmp_path)
+    assert station.scan() == 6
+    before = _files(station)
+    media = str(tmp_path / "media")
+    shutil.rmtree(media)
+    os.makedirs(media)                     # the mount point is there, the share isn't mounted on it
+    assert station.scan() == 6 and _files(station) == before
+    shutil.rmtree(media)                   # not even the mount point (the server unreachable)
+    assert station.scan() == 6 and _files(station) == before
+    again = Station(data, player, clock=clock)
+    assert len(again.library.items) == 6   # what's saved in library.json too
+
+
+def test_a_readable_share_drops_what_was_deleted(tmp_path):
+    import shutil
+    station, player, clock, data = _station(tmp_path)
+    station.scan()
+    shutil.rmtree(str(tmp_path / "media" / "Show 3"))
+    assert station.scan() == 5 and "01x03 -" not in _files(station)
+
+
+def test_a_share_that_goes_away_mid_scan_keeps_what_it_couldnt_read(tmp_path, monkeypatch):
+    import pr7tv.engine.nfo as nfo
+    station, player, clock, data = _station(tmp_path)
+    station.scan()
+    before = _files(station)
+    real_open = open
+
+    def flaky_open(path, *args, **kwargs):     # the share drops out while Show 2's NFO is read
+        if "Show 2" in str(path) and str(path).endswith(".nfo"):
+            raise OSError(5, "Input/output error")
+        return real_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(nfo, "open", flaky_open, raising=False)
+    import shutil
+    shutil.rmtree(str(tmp_path / "media" / "Show 5"))    # and Show 5 really went
+    assert station.scan() == 6 and _files(station) == before   # kept Show 2 (unreadable) and Show 5 (can't tell)
+
+
+def test_music_keeps_its_songs_too(tmp_path):
+    import shutil
+    from test_music import _mp3
+    station, player, clock, data = _station(tmp_path)
+    music = str(tmp_path / "music")
+    os.makedirs(os.path.join(music, "Artist"))
+    _mp3(os.path.join(music, "Artist", "song.mp3"), 200)
+    with open(os.path.join(data, "pr7tv.json")) as handle:
+        sources = json.load(handle)
+    sources["music"] = [{"local": music, "recorded": "nfs://10.0.0.39/mnt/user/AUDIO"}]
+    with open(os.path.join(data, "pr7tv.json"), "w") as handle:
+        json.dump(sources, handle)
+    station = Station(data, player, clock=clock)
+    assert station.scan() == 7
+    shutil.rmtree(music)
+    assert station.scan() == 7
+
+
+def test_a_folder_that_cant_be_listed_keeps_its_shows(tmp_path, monkeypatch):
+    station, player, clock, data = _station(tmp_path)
+    station.scan()
+    before = _files(station)
+    real_scandir = os.scandir
+
+    def flaky_scandir(path="."):              # Show 4's folder can't be listed this time
+        if "Show 4" in str(path):
+            raise OSError(5, "Input/output error")
+        return real_scandir(path)
+
+    monkeypatch.setattr(os, "scandir", flaky_scandir)
+    assert station.scan() == 6 and _files(station) == before

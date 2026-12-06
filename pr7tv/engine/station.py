@@ -93,16 +93,45 @@ class Station:
     # -- library ----------------------------------------------------------------------
 
     def scan(self):
-        """Read the library from the media again (maintenance's Update Video / Music Library)."""
+        """Read the library from the media again (maintenance's Update Video / Music Library).
+
+        A share that can't be read (not mounted, the server down) keeps what the library had from it,
+        rather than losing it: in Paragon TV, Kodi's Clean Library dropped such shows, and the next
+        rebuild left their channels empty until a rescan. Items it had are skipped while the share is
+        away and play again when it's back. If a share reads but some of it couldn't be (it went away
+        mid-scan), what was found is added to what it had. A share that reads cleanly is taken as it
+        is, so deleted or moved shows go."""
+        previous = list(self.library.items)
         items = []
-        for mount in self.sources["video"]:
-            items.extend(scan(mount))
-        for mount in self.sources["music"]:
-            items.extend(scan_music(mount))
+        for kind, scanner in (("video", scan), ("music", scan_music)):
+            for mount in self.sources[kind]:
+                items.extend(self._scan_mount(mount, scanner, previous))
         self.library.items[:] = items
         save_library(self._library_path(), self.library)
         log.info("library: %d items", len(items))
         return len(items)
+
+    @staticmethod
+    def _scan_mount(mount, scanner, previous):
+        prefix = mount.recorded.rstrip("/") + "/"
+        had = [item for item in previous if item.file.startswith(prefix)]
+        try:
+            readable = bool(os.listdir(mount.local))   # an empty folder: the share isn't mounted there
+        except OSError:
+            readable = False
+        if not readable:
+            if had:
+                log.warning("library: %s can't be read - keeping its %d items", mount.local, len(had))
+            return had
+        errors = []
+        found = scanner(mount, errors)
+        if not errors:
+            return found
+        seen = {item.file for item in found}
+        kept = [item for item in had if item.file not in seen]
+        log.warning("library: %d parts of %s couldn't be read (%s) - kept %d items it had there",
+                    len(errors), mount.local, errors[0], len(kept))
+        return found + kept
 
     # -- on and off ---------------------------------------------------------------------------
 
