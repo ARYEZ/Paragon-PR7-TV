@@ -100,6 +100,9 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   (prepare_qt(), also xcb_egl for VA-API interop). Files open only once the render context exists (attach()).
   Shutdown: free the render context first (window's GL context made current, else an offscreen surface:
   Qt hides the window before aboutToQuit), then mpv.terminate() (mpv aborts otherwise).
+- libmpv needs LC_NUMERIC "C" (else "Non-C locale detected", mpv_create fails, python-mpv segfaults).
+  python-mpv sets it on import, QGuiApplication resets it from the system: MpvPlayer sets it right before
+  creating mpv. C.UTF-8 is accepted by libmpv, so the test (test_video.py) uses a real en_US locale.
 - Tried here under Xvfb + Mesa llvmpipe: playback, channel changes, next show and both ways of quitting work,
   but mpv's GL output is black in some runs on llvmpipe (mpv's own vo=gpu window is black every time there),
   so the picture itself needs a check on real hardware (tools/try_pr7tv.sh on the owner's PR7-OS PC).

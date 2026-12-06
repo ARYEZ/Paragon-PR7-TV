@@ -24,6 +24,7 @@ always started at the right moment (Qt Multimedia once started minutes early).
 import collections
 import ctypes
 import ctypes.util
+import locale
 import logging
 import os
 
@@ -90,6 +91,11 @@ class MpvPlayer(Player):
                        osc=False)
         if not audio:
             options["ao"] = "null"
+        # libmpv won't start unless numbers are read the "C" way (it says "Non-C locale detected" and
+        # python-mpv then crashes). python-mpv sets that when imported, but Qt sets the system's locale
+        # again when the QGuiApplication starts, so it's set here, after Qt. Numbers only: text, dates
+        # and sorting keep the system's language.
+        locale.setlocale(locale.LC_NUMERIC, "C")
         self.mpv = mpv_module.MPV(log_handler=self._log, loglevel="warn", **options)
         self.mpv.register_event_callback(self._on_event)
 

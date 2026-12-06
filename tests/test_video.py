@@ -217,3 +217,46 @@ def test_real_mpv_loads():
     p = MpvPlayer(audio=False)
     assert p.mpv_module is mpv and p.mpv.mpv_version.startswith("mpv")
     p.terminate()
+
+
+def _english_locale(tmp_path):
+    """Environment for a real language locale (C.UTF-8 doesn't count: libmpv accepts it): en_US.UTF-8 if
+    the system has it, else one made into tmp_path with localedef; None if neither works."""
+    import shutil
+    import subprocess
+    listed = subprocess.run(["locale", "-a"], capture_output=True, text=True).stdout.lower().split()
+    if "en_us.utf8" in listed or "en_us.utf-8" in listed:
+        return {"LC_ALL": "en_US.UTF-8", "LANG": "en_US.UTF-8"}
+    if shutil.which("localedef"):
+        made = subprocess.run(["localedef", "-i", "en_US", "-f", "UTF-8", str(tmp_path / "en_US.UTF-8")],
+                              capture_output=True)
+        if made.returncode == 0:
+            return {"LC_ALL": "en_US.UTF-8", "LANG": "en_US.UTF-8", "LOCPATH": str(tmp_path)}
+    return None
+
+
+def test_mpv_starts_after_qt_with_the_systems_locale(tmp_path):
+    """The owner's PC: python-mpv sets LC_NUMERIC to C on import, Qt puts the system's back, and libmpv
+    then refused to start ("Non-C locale detected") and python-mpv crashed."""
+    import os
+    import subprocess
+    import sys
+    try:
+        import mpv  # noqa: F401
+    except (ImportError, OSError):
+        pytest.skip("python-mpv or libmpv isn't installed")
+    pytest.importorskip("PySide6.QtGui")
+    english = _english_locale(tmp_path)
+    if english is None:
+        pytest.skip("no en_US locale to test with")
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    code = ("import sys; sys.path.insert(0, %r)\n"
+            "import mpv\n"                                   # before Qt, as python -m pr7tv does
+            "from PySide6.QtGui import QGuiApplication\n"
+            "app = QGuiApplication([])\n"
+            "from pr7tv.ui.video import MpvPlayer\n"
+            "MpvPlayer(audio=False).terminate()\n"
+            "print('STARTED')\n" % root)
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", **english)
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=60)
+    assert "STARTED" in run.stdout, run.stdout + run.stderr

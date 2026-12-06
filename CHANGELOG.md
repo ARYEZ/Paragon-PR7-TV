@@ -11,6 +11,9 @@
 - **Try it on a computer**: `tools/try_pr7tv.sh` (one line, like the video test) copies a box's Paragon TV data
   and logos, mounts the shares its channels use and starts PR7-TV with that box's channels.
 - requirements: python-mpv (needs libmpv2).
+- Fixed: on a computer with a normal language setting PR7-TV crashed at start ("Non-C locale detected"):
+  python-mpv sets the number format libmpv needs when imported, and Qt set the system's back. Now set
+  when the player is made (numbers only).
 
 ## 0.0.8
 
