@@ -35,6 +35,8 @@ NET
 systemctl enable systemd-networkd systemd-resolved systemd-timesyncd ssh pr7tv.service pr7tv-update.timer
 systemctl disable getty@tty1.service || true
 systemctl set-default multi-user.target
+# names through systemd-resolved (tmpfiles.d/pr7tv-resolv.conf makes the link at every boot as well)
+ln -sf ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
 # boot doesn't wait for the network (the shares mount when first used)
 systemctl disable systemd-networkd-wait-online.service || true
 systemctl mask systemd-networkd-wait-online.service

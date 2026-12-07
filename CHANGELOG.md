@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.33
+
+- **The standalone box can look names up** (github.com for its updates): /etc/resolv.conf points at
+  systemd-resolved (set in the image and again at every boot), with public fallback servers when the network
+  gives none, and a fixed address copied without DNS servers uses its gateway. The first real box's update
+  failed with "Temporary failure in name resolution".
+
 ## 0.0.32
 
 - **Copying from another box no longer takes its network address.** The first real standalone box, set up by

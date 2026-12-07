@@ -55,6 +55,12 @@ def test_the_package_list():
     assert not any("plasma" in p or p.startswith("kde") for p in packages)        # nothing from the desktop
 
 
+def test_names_can_be_looked_up():
+    assert "stub-resolv.conf" in read(INCLUDES, "etc/tmpfiles.d/pr7tv-resolv.conf")
+    assert "FallbackDNS=" in read(INCLUDES, "etc/systemd/resolved.conf.d/pr7tv.conf")
+    assert "systemd-resolved" in read(LIVE, "config/package-lists/pr7tv.list.chroot")
+
+
 def test_the_splash():
     theme = read(INCLUDES, "usr/share/plymouth/themes/pr7tv/pr7tv.plymouth")
     assert "ModuleName=script" in theme
