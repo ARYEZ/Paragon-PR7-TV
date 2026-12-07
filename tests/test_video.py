@@ -260,3 +260,19 @@ def test_mpv_starts_after_qt_with_the_systems_locale(tmp_path):
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen", **english)
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=60)
     assert "STARTED" in run.stdout, run.stdout + run.stderr
+
+
+def test_h265_is_never_decoded():
+    """The owner's rule: an H.265 file counts as one that won't play; the channel moves on."""
+    p = player()
+    p.attach()
+    p.play("nfs://server/x265.mkv")
+    p.mpv.start_file()
+    p.mpv.props["current-tracks/video/codec"] = "hevc"
+    p.check_end()
+    assert p.failed == ["/mnt/x265.mkv"] and not p.is_playing() and ("stop",) in p.mpv.commands
+    p.play("nfs://server/b.mkv")
+    p.mpv.start_file()
+    p.mpv.props["current-tracks/video/codec"] = "h264"
+    p.check_end()
+    assert p.failed == ["/mnt/x265.mkv"] and p.is_playing()

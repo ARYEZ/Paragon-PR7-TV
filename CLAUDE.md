@@ -253,6 +253,8 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   venv per requirements, marked .complete; tidy), `audio.py` (carried device, else the HDMI with a screen from
   /proc/asound ELDs), `dialog.py` (whiptail in Paragon colours; `report` = serial lines for the boot test),
   `shares.py` (also used by tools/try_setup.py).
+- **H.265 is never decoded** (owner, 2026-12-07): video.NEVER_DECODED (mpv's current-tracks/video/codec checked per
+  file: skipped as failed) and nfo.is_hevc (left out of the library; LIBRARY_VERSION 3). A difference from Paragon TV.
 - **The screen is locked to 1920x1080 at 60 Hz** (owner, 2026-12-07; the CN60s can't do 4K): pr7tv.system.xstart,
   run by app.main when the data folder is the box's (so it reaches installed boxes with updates).
 - App options for it: `--start-off`, `--audio-device`, `--restart-when FILE` (App.restart_when: ends with

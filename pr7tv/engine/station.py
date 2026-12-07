@@ -43,7 +43,7 @@ NOT_PORTED_TASKS = ("OrganizeChannels", "ReloadConfig")
 
 # library.json's layout: 2 = episodes' show titles from tvshow.nfo and their aired dates (0.0.16). An older
 # file is read again from the shares rather than used.
-LIBRARY_VERSION = 2
+LIBRARY_VERSION = 3        # 3: H.265 files left out (read again)
 
 
 def load_library(path):

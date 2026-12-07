@@ -139,3 +139,17 @@ def test_the_show_title_is_the_tvshow_nfos(tmp_path):
     _put(root, "Lone/01x01 - A.nfo", "<episodedetails><title>A</title><showtitle>Lone Show</showtitle></episodedetails>")
     shows = {item.title: item.showtitle for item in scan(Mount(root, SERVER))}
     assert shows == {"Pilot": "Bob's Burgers", "A": "Lone Show"}
+
+
+def test_h265_files_are_left_out(tmp_path):
+    """The owner's rule: H.265 never goes in a channel (by the NFO's codec, or x265 / HEVC in the file name)."""
+    from pr7tv.engine.nfo import Mount, scan
+    folder = tmp_path / "Show" / "Season 1"
+    folder.mkdir(parents=True)
+    for stem, codec in (("01 - a", "h264"), ("02 - b", "hevc"), ("03 - c.x265", ""), ("04 - d", "")):
+        (folder / (stem + ".mkv")).write_bytes(b"")
+        (folder / (stem + ".nfo")).write_text(
+            "<episodedetails><title>%s</title><season>1</season><episode>1</episode><fileinfo><streamdetails><video>"
+            "<codec>%s</codec></video></streamdetails></fileinfo></episodedetails>" % (stem, codec))
+    titles = sorted(item.title for item in scan(Mount(str(tmp_path), "nfs://s/mnt/user/TV")))
+    assert titles == ["01 - a", "04 - d"]

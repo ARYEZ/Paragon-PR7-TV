@@ -164,7 +164,7 @@ def test_an_older_library_file_is_read_again(tmp_path):
     assert station.scan() == 6
     path = os.path.join(data, "library.json")
     saved = json.load(open(path))
-    assert saved["version"] == 2
+    assert saved["version"] == 3
     del saved["version"]                               # as 0.0.15 and before wrote it
     json.dump(saved, open(path, "w"))
     assert Station(data, player, clock=clock).library.items == []

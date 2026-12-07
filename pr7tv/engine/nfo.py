@@ -97,6 +97,16 @@ def genres_of(root):
     return tuple(found)
 
 
+HEVC_CODECS = {"hevc", "h265", "h.265", "x265", "hev1", "hvc1"}      # Paragon TV's VideoInfoWindow aliases
+HEVC_IN_NAME = re.compile(r"(?:^|[\s._\-\[\(])(?:x265|h\.?265|hevc)(?:$|[\s._\-\]\)])", re.I)
+
+
+def is_hevc(root, file_name):
+    """H.265 by the NFO's <fileinfo><streamdetails><video><codec>, or by its file name ("...x265...", "HEVC")."""
+    return (_text(root, "fileinfo/streamdetails/video/codec").strip().lower() in HEVC_CODECS
+            or bool(HEVC_IN_NAME.search(os.path.splitext(file_name)[0])))
+
+
 def item_from_nfo(root, recorded_file, show_genres=None, show_title=""):
     """The LibraryItem an NFO describes, or None when it's neither an episode nor a movie."""
     title = _text(root, "title")
@@ -161,6 +171,8 @@ def scan(mount, errors=None):
             if root is None:
                 continue
             show_genres, show_title = _show(folder, show_cache, errors) if root.tag == "episodedetails" else (None, "")
+            if is_hevc(root, name):
+                continue        # never in a channel: the owner's boxes can't play H.265 (2026-12-07)
             item = item_from_nfo(root, mount.record(os.path.join(folder, name)), show_genres or None, show_title)
             if item is not None:
                 items.append(item)

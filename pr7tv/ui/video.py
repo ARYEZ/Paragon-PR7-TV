@@ -32,6 +32,8 @@ from ..engine.tv import Player
 
 log = logging.getLogger("pr7tv.video")
 
+NEVER_DECODED = {"hevc", "h265"}     # the owner's boxes can't (2026-12-07): skipped as files that won't play
+
 
 def prepare_qt():
     """Before the QGuiApplication: Qt Quick draws with OpenGL, on the Qt thread (and on X11 through
@@ -82,6 +84,7 @@ class MpvPlayer(Player):
         self.ready = False      # the picture's drawing context is there: files can open
         self._pending = None
         self.hwdec_reported = False
+        self._codec_checked = -1        # the opened file whose video codec has been checked
         # video_timing_offset=0: frames are drawn when Qt draws, not waited for (libmpv's advice when
         # render() doesn't block for the frame's time, which would stall the Qt thread).
         # audio_fallback_to_null: with no sound device (the TV's audio off, HDMI unplugged) mpv would end
@@ -251,6 +254,19 @@ class MpvPlayer(Player):
             callback = self.on_ended if what == "ended" else self.on_failed
             if callback:
                 callback()
+        if self.path is not None and self._codec_checked != self._opened and self._current_file_started():
+            codec = self._property("current-tracks/video/codec")
+            if codec:
+                self._codec_checked = self._opened
+                if str(codec).lower() in NEVER_DECODED:
+                    # the owner's rule (2026-12-07): H.265 is never decoded on these boxes; the file counts as one
+                    # that won't play, so the channel moves on to its next item
+                    log.warning("skipping %s: it's %s, never decoded here", self.path, codec)
+                    self.path = None
+                    self.mpv.command("stop")
+                    if self.on_failed:
+                        self.on_failed()
+                    return
         if not self.hwdec_reported and self.path is not None and self._current_file_started():
             codec = self._property("video-codec")
             if codec:

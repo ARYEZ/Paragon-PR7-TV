@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.39
+
+- **H.265 (HEVC) is never decoded** (the owner's rule: none of the boxes can): a file mpv finds is H.265 counts
+  as one that won't play, so the channel moves on to its next item at once, whoever built the channels (a
+  LibreELEC master's channel files too). And when PR7-TV reads the library (its channels, the speed dial's
+  episodes), files whose NFO says H.265 (hevc / h265 / x265 / hev1 / hvc1), or with x265 / H.265 / HEVC in their
+  name, are left out. The library file is read again once (version 3) to drop them.
+
 ## 0.0.38
 
 - **Sound on the standalone box**: the sound output carried over from Kodi is tried before it's used; when this
