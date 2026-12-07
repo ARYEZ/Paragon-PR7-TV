@@ -14,7 +14,7 @@ lb config noauto \
     --binary-images iso-hybrid \
     --apt-recommends false \
     --firmware-chroot false --firmware-binary false \
-    --memtest none \
+    --memtest memtest86+ \
     --cache-packages false \
     --checksums sha256 \
     --chroot-squashfs-compression-type xz \

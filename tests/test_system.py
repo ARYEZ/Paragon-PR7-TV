@@ -194,8 +194,19 @@ def test_the_stick_is_checked_before_the_disk_is_touched(tmp_path, monkeypatch):
     (medium / "sha256sum.txt").write_text("%s  ./live/filesystem.squashfs\n%s  ./live/vmlinuz\n" % (good, "0" * 64))
     assert install.check_medium(medium=str(medium)) is True
     (medium / "live/filesystem.squashfs").write_bytes(b"systen" * 1000)          # one byte off
-    with pytest.raises(install.DamagedStick):
+    with pytest.raises(install.DamagedStick) as caught:
         install.check_medium(medium=str(medium))
+    assert not caught.value.stick_fine and "reads " in str(caught.value) and good[:8] in str(caught.value)
+    # a box that reads differently each time: its fault, not the stick's
+    answers = iter(["a" * 64, "b" * 64])
+    monkeypatch.setattr(install, "_hash", lambda path, progress: next(answers))
+    with pytest.raises(install.DamagedStick) as caught:
+        install.check_medium(medium=str(medium))
+    assert caught.value.stick_fine and "two different answers" in str(caught.value)
+    # a second read that comes out right (a passing glitch): carry on
+    answers = iter(["a" * 64, good])
+    assert install.check_medium(medium=str(medium)) is True
+    monkeypatch.undo()
     monkeypatch.setattr(install, "MEDIUM", str(medium))
     ran = []
     with pytest.raises(install.DamagedStick):

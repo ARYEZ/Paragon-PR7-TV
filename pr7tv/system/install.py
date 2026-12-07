@@ -198,7 +198,9 @@ class Installer:
 
 
 class DamagedStick(RuntimeError):
-    pass
+    def __init__(self, message, stick_fine=False):
+        super().__init__(message)
+        self.stick_fine = stick_fine
 
 
 def check_medium(progress=lambda percent, text: None, medium=None):
@@ -215,6 +217,27 @@ def check_medium(progress=lambda percent, text: None, medium=None):
     if not match:
         return False
     path = os.path.join(medium, "live", "filesystem.squashfs")
+    expected = match.group(1)
+    first = _hash(path, lambda part: progress(int(2 * part), "Checking the USB stick"))
+    if first == expected:
+        return True
+    # Read again, from the stick itself (not memory's copy of the first read): the same wrong answer = the stick
+    # holds a different copy; a different answer = this box reads wrong (its memory or USB).
+    _drop_cache(path)
+    second = _hash(path, lambda part: progress(int(2 * part), "Checking the USB stick again"))
+    report("PR7TV-STICK expected %s read %s then %s" % (expected, first, second))
+    if second == expected:
+        return True
+    if first != second:
+        raise DamagedStick("This box read the USB stick twice and got two different answers (%s, then %s; PR7-TV's "
+                           "is %s). The stick is fine: this box's memory or USB is giving wrong data. The memory test "
+                           "is in the stick's boot menu (Utilities)." % (first[:8], second[:8], expected[:8]),
+                           stick_fine=True)
+    raise DamagedStick("The USB stick's copy of PR7-TV is damaged: it reads %s each time, PR7-TV's is %s."
+                       % (first[:8], expected[:8]))
+
+
+def _hash(path, progress):
     size = max(os.path.getsize(path), 1)
     digest, done = hashlib.sha256(), 0
     try:
@@ -222,12 +245,21 @@ def check_medium(progress=lambda percent, text: None, medium=None):
             for block in iter(lambda: handle.read(4 << 20), b""):
                 digest.update(block)
                 done += len(block)
-                progress(int(2 * done / size), "Checking the USB stick")
+                progress(done / size)
     except OSError as error:
         raise DamagedStick("The USB stick couldn't be read (%s)." % error) from error
-    if digest.hexdigest() != match.group(1):
-        raise DamagedStick("The USB stick's copy of PR7-TV is damaged.")
-    return True
+    return digest.hexdigest()
+
+
+def _drop_cache(path):
+    """Forget what's been read of the file, so it's read from the stick again."""
+    try:
+        with open(path, "rb") as handle:
+            os.posix_fadvise(handle.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+        with open("/proc/sys/vm/drop_caches", "w") as handle:
+            handle.write("1\n")
+    except (OSError, AttributeError):
+        pass
 
 
 def medium_disk(run=subprocess.run):
@@ -298,8 +330,9 @@ def main():
                                lambda progress: installer.install(disk, progress=progress))
     except DamagedStick as error:
         report("PR7TV-INSTALL-FAILED %s" % error)
-        dialog.message("Install stopped", "%s\n\nNothing on this box was changed. Write the ISO to the stick again "
-                       "(balenaEtcher checks what it wrote), or use another stick." % error)
+        advice = ("Try another box." if error.stick_fine else
+                  "Write the ISO to the stick again (balenaEtcher checks what it wrote), or use another stick.")
+        dialog.message("Install stopped", "%s\n\nNothing on this box was changed. %s" % (error, advice))
         return 1
     except RuntimeError as error:
         report("PR7TV-INSTALL-FAILED %s" % error)

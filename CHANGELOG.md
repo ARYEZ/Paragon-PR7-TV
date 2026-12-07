@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.31
+
+- When the stick check fails, the installer reads the stick a second time, from the stick itself, and says
+  which side is at fault: two different answers = this box reads wrong (its memory or USB); the same wrong
+  answer twice = the stick holds a different copy (both shown, against PR7-TV's own). The first real box
+  failed the check with two sticks on different ports while the ISO on GitHub checks out (its squashfs hashes
+  to the value in its own sha256sum.txt).
+- The stick's boot menu has a memory test (memtest86+, under Utilities).
+
 ## 0.0.30
 
 - **The installer checks the USB stick before it erases anything**: the stick's system file is read in full and
