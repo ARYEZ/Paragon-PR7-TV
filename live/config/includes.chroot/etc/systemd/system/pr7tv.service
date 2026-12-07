@@ -2,8 +2,11 @@
 # then PR7-TV under X. As Kodi on LibreELEC: root, started at boot, started again if it ever stops.
 [Unit]
 Description=Paragon PR7-TV
-After=systemd-user-sessions.service plymouth-start.service systemd-logind.service network.target remote-fs.target
-Conflicts=getty@tty1.service plymouth-quit.service
+# After the splash has gone (plymouth-quit-wait: the end of the boot), as kiosk services do: while it's up it holds
+# tty1, and taking tty1 from it left the service waiting for good on some starts (the boot test's UEFI run).
+After=systemd-user-sessions.service plymouth-quit-wait.service systemd-logind.service network.target remote-fs.target
+Wants=systemd-logind.service
+Conflicts=getty@tty1.service
 
 [Service]
 ExecStart=/usr/libexec/pr7tv/session

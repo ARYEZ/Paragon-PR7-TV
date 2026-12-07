@@ -253,8 +253,29 @@ def main():
     for firmware, uefi in (("bios", False), ("uefi", True)):
         m = Machine(drive, work, firmware, uefi=uefi)
         running = m.wait_for("PR7TV-RUNNING", 600, frames=out / "boot", every=2)
-        time.sleep(45)                    # the channel's picture up (software video in QEMU is slow)
-        shot = m.screenshot(out / (firmware + ".png"))
+        # the channel's picture (software video in QEMU is slow): the best of a minute's screenshots
+        shot, best = None, -1.0
+        for n in range(6):
+            time.sleep(10)
+            image = m.screenshot(work / ("%s-%d.png" % (firmware, n)))
+            if lit(image) > best:
+                shot, best = image, lit(image)
+                shutil.copy(work / ("%s-%d.png" % (firmware, n)), out / (firmware + ".png"))
+        # what X itself shows, read inside the box (tells a picture X never got from one QEMU didn't show)
+        grab = m.guest(
+            "cd /opt/pr7tv/current && DISPLAY=:0 XAUTHORITY= ./venv/bin/python -c '"
+            "import sys, base64; from PySide6.QtGui import QGuiApplication; from PySide6.QtCore import QBuffer, Qt; "
+            "app = QGuiApplication(sys.argv); s = app.primaryScreen(); i = s.grabWindow(0).toImage(); "
+            "n = sum(1 for x in range(0, i.width(), 16) for y in range(0, i.height(), 16) if i.pixelColor(x, y).lightness() > 24); "
+            "print(\"X screen\", s.geometry(), \"lit samples\", n); b = QBuffer(); b.open(QBuffer.OpenModeFlag.WriteOnly); "
+            "i.scaled(640, 400, Qt.AspectRatioMode.KeepAspectRatio).save(b, \"PNG\"); print(\"PNG\", base64.b64encode(bytes(b.data())).decode())'",
+            timeout=90)
+        for line in grab.splitlines():
+            if line.startswith("PNG "):
+                import base64
+                (out / (firmware + "-x11.png")).write_bytes(base64.b64decode(line[4:]))
+            else:
+                print("%s: %s" % (firmware, line))
         (out / (firmware + "-journal.txt")).write_text(m.guest(
             "systemctl --no-pager status pr7tv.service plymouth-quit-wait.service 2>&1; "
             "journalctl -b --no-pager -u pr7tv.service 2>&1 | tail -n 150; "
