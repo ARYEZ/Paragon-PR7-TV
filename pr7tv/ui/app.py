@@ -940,6 +940,9 @@ def main(argv=None):
                         help="end with exit code %d once the television is off while FILE exists" % RESTART_CODE)
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    from ..system import DATA, xstart
+    if os.environ.get("DISPLAY") and os.path.realpath(args.data) == os.path.realpath(DATA) and not args.windowed:
+        xstart.main()      # the standalone box: the screen locked to 1920x1080 at 60 Hz before the window opens
     video = not args.no_video
     if video:
         try:

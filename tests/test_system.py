@@ -392,3 +392,21 @@ def test_the_sound_output(tmp_path):
     (data / "pr7tv.json").write_text(json.dumps({"audio_device": "alsa/hdmi:CARD=PCH,DEV=0"}))
     assert audio.device(str(data), str(asound)) == "alsa/hdmi:CARD=PCH,DEV=0"      # Kodi's, carried over
     assert audio.device(str(tmp_path / "none"), str(tmp_path / "none")) == ""
+
+
+# -- the screen ----------------------------------------------------------------------------------------------
+
+XRANDR_4K = """Screen 0: minimum 320 x 200, current 3840 x 2160, maximum 16384 x 16384
+HDMI-1 connected primary 3840x2160+0+0 (normal left inverted right x axis y axis) 597mm x 336mm
+   3840x2160     30.00*+  25.00    24.00    29.97    23.98
+   1920x1080     60.00    50.00    59.94    30.00    24.00    29.97    23.98
+   1280x720      60.00    50.00    59.94
+DP-1 disconnected (normal left inverted right x axis y axis)
+"""
+
+
+def test_the_screen_is_locked_to_1080p60():
+    from pr7tv.system import xstart
+    assert xstart.choose(XRANDR_4K) == ["--output", "HDMI-1", "--mode", "1920x1080", "--rate", "60.00"]
+    assert xstart.choose(XRANDR_4K.replace("60.00    50.00    59.94    30.00", "59.94    50.00"))[-1] == "59.94"
+    assert xstart.choose(XRANDR_4K, (2560, 1440, 60.0)) is None             # not offered: left as X set it

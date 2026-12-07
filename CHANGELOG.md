@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.36
+
+- **The standalone box's screen is locked to 1920x1080 at 60 Hz** (the owner's choice; the TV's nearest rate to
+  60 when it has no exact 60). X alone took a 4K TV's 3840x2160, too much for the owner's ASUS CN60 boxes.
+  PR7-TV sets it as it starts (pr7tv.system.xstart), so installed boxes get it with their update.
+
 ## 0.0.35
 
 - **NVIDIA cards draw**: the image has firmware-nvidia-graphics, the firmware the open NVIDIA driver (nouveau)
