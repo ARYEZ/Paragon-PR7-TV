@@ -124,6 +124,11 @@ def test_what_kodi_and_libreelec_wrote(tmp_path):
     (storage / ".cache/connman/ethernet_x_cable/settings").write_text("[ethernet_x_cable]\nIPv4.method=dhcp\n")
     assert carry.read_network(str(storage)) is None
     assert carry.network_file(None).endswith("[Network]\nDHCP=yes\n")
+    # a saved router outside the box's own network (the owner's CN60) counts as none
+    (storage / ".cache/connman/ethernet_x_cable/settings").write_text(
+        "[ethernet_x_cable]\nIPv4.method=manual\nIPv4.local_address=10.0.0.95\nIPv4.netmask_prefixlen=24\n"
+        "IPv4.gateway=192.168.1.254\nNameservers=192.168.1.254;\n")
+    assert carry.read_network(str(storage)) == {"address": "10.0.0.95/24", "gateway": None, "dns": []}
     no_way_out = carry.network_file({"address": "10.0.0.37/24", "gateway": None, "dns": []})
     assert "Address=10.0.0.37/24\nDHCP=yes\n" in no_way_out and "Gateway" not in no_way_out
     (storage / ".cache/hostname").write_text("bad name!\n")

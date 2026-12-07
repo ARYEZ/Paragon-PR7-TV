@@ -146,9 +146,22 @@ def read_network(storage):
         if section.get("IPv4.method") != "manual" or not section.get("IPv4.local_address"):
             continue
         dns = [server for server in section.get("Nameservers", "").split(";") if server.strip()]
-        return {"address": "%s/%s" % (section["IPv4.local_address"], section.get("IPv4.netmask_prefixlen", "24")),
-                "gateway": section.get("IPv4.gateway"), "dns": dns}
+        address = "%s/%s" % (section["IPv4.local_address"], section.get("IPv4.netmask_prefixlen", "24"))
+        gateway = section.get("IPv4.gateway")
+        if gateway and not _reachable(address, gateway):
+            # a router outside the box's own network can't be used (the owner's CN60: 10.0.0.95/24 with
+            # 192.168.1.254 saved): as none, so the setup asks / the router's automatic address is kept
+            gateway, dns = None, [server for server in dns if _reachable(address, server)]
+        return {"address": address, "gateway": gateway, "dns": dns}
     return None
+
+
+def _reachable(address, other):
+    import ipaddress
+    try:
+        return ipaddress.ip_address(other) in ipaddress.ip_interface(address).network
+    except ValueError:
+        return False
 
 
 def read_audio_device(storage):

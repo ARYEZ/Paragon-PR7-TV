@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.37
+
+- A router saved in LibreELEC's settings that isn't on the box's own network (the owner's CN60: 10.0.0.95/24
+  with 192.168.1.254) is taken as none: the setup asks for the router, the installer keeps the router's
+  automatic address as well. With it, the box had no way to the internet for its updates.
+
 ## 0.0.36
 
 - **The standalone box's screen is locked to 1920x1080 at 60 Hz** (the owner's choice; the TV's nearest rate to
