@@ -442,7 +442,7 @@ app = App(data, windowed=True, clock=lambda: clock[0], schedule=False)
 app.station.scan()
 app.redraw()
 home = lambda: app.view.rootObject().property("home")
-assert home()["open"] and home()["label"] == "Paragon TV"
+assert home()["open"] and home()["key"] == "paragontv" and home()["label"] == ""    # the mark says it
 app.key(Qt.Key.Key_Down, ""); app.redraw()
 assert home()["label"] == "Paragon Home"
 app.key(Qt.Key.Key_Down, ""); app.key(Qt.Key.Key_Return, ""); app.redraw()
@@ -457,11 +457,11 @@ for _ in range(5):
     app.redraw()
 assert app.dialog is None and not app.off_dialog
 app.key(Qt.Key.Key_Down, ""); app.redraw()
-assert home()["label"] == "Paragon TV"
+assert home()["key"] == "paragontv"
 app.key(Qt.Key.Key_Return, ""); app.redraw()
 assert app.station.on and not home()["open"]
 app.station.turn_off(); app.redraw()
-assert home()["open"] and home()["label"] == "Paragon TV"
+assert home()["open"] and home()["key"] == "paragontv"
 print("HOME OK")
 '''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)

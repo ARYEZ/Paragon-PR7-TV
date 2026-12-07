@@ -11,7 +11,8 @@ onright are itself and a vertical wraplist wraps).
 The menu: the skin's main menu (shortcuts/mainmenu.DATA.xml) as PR7-TV can have it (the owner's choices,
 2026-12-07): Paragon TV starts the television (in the skin it opened Paragon TV's settings); Paragon Home added;
 Settings and LibreELEC open the box's own settings; Paragon Paradex and Paragon Add-ons, Kodi add-ons, stay on the
-menu and say they aren't in PR7-TV yet. TV Shows, Movies and Music aren't on it.
+menu and say they aren't in PR7-TV yet. TV Shows, Movies and Music aren't on it. Paragon TV shows no name under the
+mark (the mark says it); every other item does.
 
 No Qt here: App draws `view()` with qml/Home.qml.
 """
@@ -50,9 +51,14 @@ class Home:
     def selected(self):
         return self.items[self.index][0]
 
+    @property
+    def name(self):
+        return self.items[self.index][1]
+
     def view(self, open_, when=None):
         """when: the time now (a timestamp), for the clock and date (HomeMenuExtraInfo)."""
-        view = {"open": bool(open_), "label": self.items[self.index][1], "key": self.selected}
+        # no name under the PARAGON TV mark for Paragon TV itself: the mark says it (the owner, 2026-12-07)
+        view = {"open": bool(open_), "label": "" if self.selected == "paragontv" else self.name, "key": self.selected}
         if when is not None:
             view["time"] = kodi_time(when)
             view["date"] = kodi_date(when)

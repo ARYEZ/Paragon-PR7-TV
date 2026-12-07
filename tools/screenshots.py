@@ -274,7 +274,9 @@ def main():
     root.setProperty("playback", {"open": False, "page": {"open": False}, "popup": {"open": False}})
     from pr7tv.ui.home import Home
     root.setProperty("view", {"on": False})
-    root.setProperty("home", Home().view(True, clock[0]))
+    home = Home()
+    home.up()                                   # Settings (Paragon TV shows no name under the mark)
+    root.setProperty("home", home.view(True, clock[0]))
     for _ in range(12):
         app.processEvents()
         time.sleep(0.05)

@@ -215,7 +215,7 @@ class App:
             self.off_dialog = True
             self.start_flow(self._box_settings())
         else:
-            self.notify("%s isn't in PR7-TV yet" % self.home.view(True)["label"], heading="PR7-TV")
+            self.notify("%s isn't in PR7-TV yet" % self.home.name, heading="PR7-TV")
 
     def _standalone(self):
         from ..system import DATA

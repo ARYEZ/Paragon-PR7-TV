@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.42
+
+- The home screen shows no name under the PARAGON TV mark while Paragon TV is selected (the mark says it); every
+  other item's name shows there as before.
+
 ## 0.0.41
 
 - **The home screen** (skin.paragon's Home window, from ARYEZ/skin.paragon), up whenever the television is off,
