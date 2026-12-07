@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.30
+
+- **The installer checks the USB stick before it erases anything**: the stick's system file is read in full and
+  checked against the ISO's own sha256 list. On the first real box a stick gave "xz uncompress failed" half-way
+  through the copy, with the disk already wiped; now a damaged stick stops the install with nothing changed
+  ("write the ISO to the stick again").
+- If a step fails after the disk was erased, the installer goes back to its first screen instead of ending, and
+  says that Paragon TV taken from the box is still in memory: another try puts it back.
+
 ## 0.0.29
 
 - PR7-TV sizes its window to the screen itself: with no window manager (the standalone box) Qt's "full

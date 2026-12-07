@@ -16,6 +16,7 @@ Kernel options: pr7tv.autoinstall=/dev/X installs onto X with no questions (the 
 the serial console and the test's reports on the installed system.
 """
 
+import hashlib
 import json
 import os
 import re
@@ -136,6 +137,7 @@ class Installer:
 
     def install(self, disk, carried=CARRY, progress=lambda percent, text: None):
         target = TARGET
+        check_medium(progress)        # before anything on the disk is touched
         progress(2, "Preparing the disk")
         for command in partition_commands(disk):
             self.run(command)
@@ -195,6 +197,39 @@ class Installer:
             os.remove(dbus_id)
 
 
+class DamagedStick(RuntimeError):
+    pass
+
+
+def check_medium(progress=lambda percent, text: None, medium=None):
+    """The stick's system file read in full and checked against the ISO's own sha256sum.txt, before the disk is
+    erased: a stick written badly (or failing) gave "xz uncompress failed" half-way through the copy, on a
+    disk already wiped. DamagedStick if it doesn't match; nothing to check against = carry on."""
+    medium = medium or MEDIUM
+    try:
+        with open(os.path.join(medium, "sha256sum.txt"), encoding="utf-8") as handle:
+            sums = handle.read()
+    except OSError:
+        return False
+    match = re.search(r"^([0-9a-f]{64})\s+\.?/?live/filesystem\.squashfs\s*$", sums, re.M)
+    if not match:
+        return False
+    path = os.path.join(medium, "live", "filesystem.squashfs")
+    size = max(os.path.getsize(path), 1)
+    digest, done = hashlib.sha256(), 0
+    try:
+        with open(path, "rb") as handle:
+            for block in iter(lambda: handle.read(4 << 20), b""):
+                digest.update(block)
+                done += len(block)
+                progress(int(2 * done / size), "Checking the USB stick")
+    except OSError as error:
+        raise DamagedStick("The USB stick couldn't be read (%s)." % error) from error
+    if digest.hexdigest() != match.group(1):
+        raise DamagedStick("The USB stick's copy of PR7-TV is damaged.")
+    return True
+
+
 def medium_disk(run=subprocess.run):
     """The disk the stick's system was started from (left out of the choice)."""
     result = run(["findmnt", "-n", "-o", "SOURCE", MEDIUM], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -248,6 +283,9 @@ def main():
     if old:
         report("PR7TV-CARRIED %s %s" % (old, " ".join(copied)))
         found_text = "Paragon TV was found on this box (%s): its channels and settings will be kept." % old
+    elif carry.has_paragon(CARRY):
+        found_text = ("Paragon TV taken from this box before the last try is still in memory: its channels and "
+                      "settings will be kept.")
     else:
         found_text = "No Paragon TV was found on this box: you'll be asked to copy it from another box afterwards."
     if not auto:
@@ -258,10 +296,16 @@ def main():
     try:
         done = dialog.progress("Installing Paragon PR7-TV",
                                lambda progress: installer.install(disk, progress=progress))
+    except DamagedStick as error:
+        report("PR7TV-INSTALL-FAILED %s" % error)
+        dialog.message("Install stopped", "%s\n\nNothing on this box was changed. Write the ISO to the stick again "
+                       "(balenaEtcher checks what it wrote), or use another stick." % error)
+        return 1
     except RuntimeError as error:
         report("PR7TV-INSTALL-FAILED %s" % error)
-        dialog.message("Install failed", str(error))
-        return 1
+        dialog.message("Install failed", "%s\n\nDon't turn the box off: Paragon TV's data taken from this box is "
+                       "still in memory and goes back on with another try." % error)
+        return main()
     report("PR7TV-INSTALLED %s %s" % (disk, " | ".join(done)))
     if auto:
         subprocess.run(["systemctl", "poweroff"])

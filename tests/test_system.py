@@ -185,6 +185,25 @@ def test_an_install_end_to_end_with_stand_in_commands(tmp_path, monkeypatch):
     assert progress[0] == 2 and progress[-1] == 100
 
 
+def test_the_stick_is_checked_before_the_disk_is_touched(tmp_path, monkeypatch):
+    import hashlib as h
+    medium = tmp_path / "medium"
+    (medium / "live").mkdir(parents=True)
+    (medium / "live/filesystem.squashfs").write_bytes(b"system" * 1000)
+    good = h.sha256(b"system" * 1000).hexdigest()
+    (medium / "sha256sum.txt").write_text("%s  ./live/filesystem.squashfs\n%s  ./live/vmlinuz\n" % (good, "0" * 64))
+    assert install.check_medium(medium=str(medium)) is True
+    (medium / "live/filesystem.squashfs").write_bytes(b"systen" * 1000)          # one byte off
+    with pytest.raises(install.DamagedStick):
+        install.check_medium(medium=str(medium))
+    monkeypatch.setattr(install, "MEDIUM", str(medium))
+    ran = []
+    with pytest.raises(install.DamagedStick):
+        install.Installer(run=lambda c, **k: ran.append(c)).install("/dev/sda")
+    assert ran == []                                  # nothing wiped
+    assert install.check_medium(medium=str(tmp_path / "none")) is False
+
+
 def test_a_failing_install_step_stops_it(tmp_path, monkeypatch):
     monkeypatch.setattr(install, "TARGET", str(tmp_path / "t"))
     failing = lambda c, **k: subprocess.CompletedProcess(c, 1 if c[0] == "sgdisk" else 0, b"Problem opening", b"")
