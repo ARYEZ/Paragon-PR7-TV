@@ -261,6 +261,21 @@ class MpvPlayer(Player):
         self.mpv.terminate()
 
 
+def _software_gl():
+    """The current OpenGL context is Mesa's software renderer (llvmpipe / softpipe)."""
+    from PySide6.QtGui import QOpenGLContext
+    context = QOpenGLContext.currentContext()
+    if context is None:
+        return False
+    GL_RENDERER = 0x1F01
+    try:
+        renderer = context.functions().glGetString(GL_RENDERER) or ""
+    except Exception:                           # noqa: BLE001 - not knowing = a real GPU's default
+        return False
+    renderer = renderer.decode() if isinstance(renderer, bytes) else str(renderer)
+    return any(name in renderer.lower() for name in ("llvmpipe", "softpipe", "software rasterizer"))
+
+
 def attach_video(window, player):
     """Have mpv draw the picture into `window` (a QQuickWindow) each frame, under everything else in it.
 
@@ -304,6 +319,12 @@ def attach_video(window, player):
                     self.fbo = None
                 return
             if self.context is None:
+                if _software_gl():
+                    # mpv's default in-between picture format (rgba16f) gave black frames on Mesa's software
+                    # OpenGL every other start (the boot test's virtual machine; reproduced on Xvfb); real
+                    # GPUs keep the default
+                    player.mpv["fbo-format"] = "rgba8"
+                    log.info("software OpenGL: mpv draws through rgba8")
                 self.context = player.mpv_module.MpvRenderContext(
                     player.mpv, "opengl", opengl_init_params={"get_proc_address": self._proc}, **_native_display())
                 self.context.update_cb = self.frame_ready.emit

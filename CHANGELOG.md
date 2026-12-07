@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.0.29
+
+- PR7-TV sizes its window to the screen itself: with no window manager (the standalone box) Qt's "full
+  screen" alone left a 160x160 window.
+- The stick's boot menu starts PR7-TV after 5 seconds and shows Paragon TV's logo, not Debian's picture.
+- On software OpenGL (Mesa's llvmpipe: virtual machines, a box without a working graphics driver) mpv draws
+  through an 8-bit picture: its default 16-bit one came out black on every other start. Real graphics chips
+  keep mpv's default.
+- The standalone box: PR7-TV starts once the boot splash has gone (it could wait for tty1 for good), and the
+  boot test now passes with BIOS and UEFI: installed over the stand-in LibreELEC box, PR7-TV plays its channel
+  full screen.
+
 ## 0.0.28
 
 - **The standalone image** (live/, built by CI with Debian's live-build, as PR7-OS is): Debian 13 with no
@@ -23,9 +35,6 @@
   root@SAT:<data>/`) copies the cache's contents into the satellite's data folder and deletes everything else
   there (settings.xml, settings2.xml, the cache folder). The LibreELEC masters have no rsync and always took
   the scp route, which works; a Debian master would have rsync. PR7-TV now always takes the scp route.
-- PR7-TV sizes its window to the screen itself: with no window manager (the standalone box) Qt's "full
-  screen" alone left a 160x160 window.
-- The stick's boot menu starts PR7-TV after 5 seconds and shows Paragon TV's logo, not Debian's picture.
 - CI installs the image over a stand-in LibreELEC box in QEMU, starts the installed box with BIOS and UEFI and
   checks PR7-TV plays its channel there (tools/boot_test.py; screenshots on the ci-boot-screens branch).
 
