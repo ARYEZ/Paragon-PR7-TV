@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.46
+
+- The picture on computers without a graphics chip PR7-TV can use (Mesa's software drawing, as in the boot
+  test's virtual machine): mpv draws it in one step. Its usual way came out black or all green at about one
+  start in three. Real graphics chips are unchanged. The boot test now also checks the picture is in colour.
+
 ## 0.0.45
 
 - **Paragon Home's lights, scenes, sequences and playback lighting on PR7-TV**, tested outside Kodi with Paragon

@@ -221,8 +221,9 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   python-mpv sets it on import, QGuiApplication resets it from the system: MpvPlayer sets it right before
   creating mpv. C.UTF-8 is accepted by libmpv, so the test (test_video.py) uses a real en_US locale.
 - Tried here under Xvfb + Mesa llvmpipe: playback, channel changes, next show and both ways of quitting work,
-  but mpv's GL output is black in some runs on llvmpipe (mpv's own vo=gpu window is black every time there),
-  so the picture itself needs a check on real hardware (tools/try_pr7tv.sh on the owner's PR7-OS PC).
+  but mpv's GL output came out black or all green (its colour planes empty) in about 1 start in 3 on llvmpipe,
+  in rgba16f and rgba8 in-between pictures alike. On software GL, video.py sets mpv's gpu-dumb-mode (one-step
+  drawing): 22 of 22 good. Real GPUs keep mpv's default. The boot test checks the picture is in colour.
 - `tools/try_pr7tv.sh` + `tools/try_setup.py`: try PR7-TV on a PR7-OS computer with a box's data folder and
   logos (scp from root@PR7TV_BOX: /storage/.kodi/userdata/addon_data/script.paragontv and
   /storage/.kodi/addons/script.paragontv/resources/logos, which is the box's ChannelLogoFolder; the owner's

@@ -197,6 +197,15 @@ def lit(image):
     return sum(1 for p in small.getdata() if p > 24) / (160 * 90)
 
 
+def in_colour(image):
+    """The test pattern shows in its colours: red and blue too, not only green (which is what mpv's picture
+    with its colour planes empty looks like)."""
+    if image is None:
+        return False
+    small = image.convert("RGB").resize((160, 90))
+    return sum(1 for r, g, b in small.getdata() if r > 60 or b > 60) / (160 * 90) > 0.05
+
+
 def main():
     iso, clip, out = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -300,6 +309,7 @@ def main():
         result(running, "%s: PR7-TV started on the installed box" % firmware.upper())
         result("PR7TV-STARTING Alpha" in log, "%s: the box is called Alpha" % firmware.upper())
         result(lit(shot) > 0.05, "%s: something on the screen (%.0f%% lit)" % (firmware.upper(), 100 * lit(shot)))
+        result(in_colour(shot), "%s: the picture is in colour" % firmware.upper())
         result("PR7TV-ENDED" not in log, "%s: PR7-TV kept running" % firmware.upper())
 
     # 4. the stick, as a person starts it (UEFI, its own boot menu): the installer's first screen

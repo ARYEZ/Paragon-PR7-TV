@@ -341,11 +341,12 @@ def attach_video(window, player):
                 return
             if self.context is None:
                 if _software_gl():
-                    # mpv's default in-between picture format (rgba16f) gave black frames on Mesa's software
-                    # OpenGL every other start (the boot test's virtual machine; reproduced on Xvfb); real
-                    # GPUs keep the default
-                    player.mpv["fbo-format"] = "rgba8"
-                    log.info("software OpenGL: mpv draws through rgba8")
+                    # On Mesa's software OpenGL mpv's in-between pictures came out empty at some starts and
+                    # stayed so: a black picture, or only the brightness (all green) (the boot test's virtual
+                    # machine; reproduced on Xvfb, 1 start in 3). Its simple one-step drawing never did (22 of
+                    # 22). Real GPUs keep mpv's default.
+                    player.mpv["gpu-dumb-mode"] = "yes"
+                    log.info("software OpenGL: mpv draws in one step")
                 self.context = player.mpv_module.MpvRenderContext(
                     player.mpv, "opengl", opengl_init_params={"get_proc_address": self._proc}, **_native_display())
                 self.context.update_cb = self.frame_ready.emit
