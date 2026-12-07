@@ -149,6 +149,7 @@ class App:
         self.dialog = None            # Kodi's select dialog (Select) while one is up
         self.flow = None              # the speed dial's flow waiting on it (a generator: speeddial.py)
         self.after_dialog = None      # (when, row): the dialog's answer, once it has faded out
+        self.off_dialog = False       # the dialog is Paragon TV's error, up with the television off
         self.episodes = None          # a show's seasons and episodes (EpisodeBrowser) while they're up
         self.favorites = None         # favorite shows: the list, the scan, the pop-up (Favorites)
         self.browser = None           # On Demand's file browser (FileBrowser) while it's up
@@ -201,6 +202,11 @@ class App:
 
     def turn_on(self):
         if not self.station.turn_on():
+            if self.dialog is None and self.flow is None:
+                # Overlay.validateChannels -> Error(): Kodi's OK dialog, "Error" (Kodi's string 257) and Paragon
+                # TV's 30038; instead of a black screen. Paragon TV then ended; PR7-TV stays off (Enter tries again).
+                self.off_dialog = True
+                self.start_flow(_error_flow(NO_CHANNELS))
             return False
         tv = self.station.tv
         if isinstance(self.player, StandInPlayer):
@@ -339,7 +345,9 @@ class App:
             if self.speed_dial:
                 self.speed_dial.close()
             self.video_info.close()
-            self.after_sidebar = self.dialog = self.flow = self.after_dialog = self.episodes = None
+            self.after_sidebar = self.episodes = None
+            if not self.off_dialog:            # (Paragon TV's error stays up with the television off)
+                self.dialog = self.flow = self.after_dialog = None
             self.browser = self.after_browser = None
             if self.playback:
                 self.playback.close()
@@ -715,6 +723,9 @@ class App:
                 request = next(self.flow) if first else self.flow.send(answer)
             except StopIteration as end:
                 self.flow = None
+                if self.off_dialog:
+                    self.off_dialog = False
+                    return
                 self.speed_dial_done(end.value)
                 return
             first = False
@@ -830,6 +841,8 @@ class App:
     def key(self, key, text):
         tv = self.station.tv
         now = self.clock()
+        if self.dialog and (tv is None or tv.stopped or self.state is None):
+            return self.select_key(key)          # Paragon TV's error, with the television off
         if tv is None or tv.stopped or self.state is None:
             if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
                 self.turn_on()
@@ -943,6 +956,14 @@ def main(argv=None):
     if not args.start_off:
         app.turn_on()
     return qt.exec()
+
+
+NO_CHANNELS = ("Unable to populate channels. Please verify that you have scraped media in your library and that you "
+               "have properly configured channels.")       # Paragon TV's string 30038
+
+
+def _error_flow(text):
+    yield ("ok", "Error", text)
 
 
 def _now(timestamp):

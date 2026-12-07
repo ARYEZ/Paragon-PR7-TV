@@ -29,6 +29,7 @@ DATA_REL = ".kodi/userdata/addon_data/script.paragontv"
 OVMF_CODE = ["/usr/share/OVMF/OVMF_CODE_4M.fd", "/usr/share/OVMF/OVMF_CODE.fd", "/usr/share/ovmf/OVMF.fd"]
 OVMF_VARS = ["/usr/share/OVMF/OVMF_VARS_4M.fd", "/usr/share/OVMF/OVMF_VARS.fd"]
 DISK_SIZE = "12G"
+SSH_PORT = 2222        # the machine's SSH, forwarded here
 
 
 def first(paths):
@@ -69,7 +70,7 @@ class Machine:
                 *(["-enable-kvm", "-cpu", "host"] if kvm else ["-accel", "tcg"]),
                 "-vga", "virtio", "-display", "none", "-serial", "file:%s" % self.serial,
                 "-device", "intel-hda", "-device", "hda-duplex",
-                "-netdev", "user,id=n", "-device", "virtio-net-pci,netdev=n",
+                "-netdev", "user,id=n,hostfwd=tcp:127.0.0.1:%d-:22" % SSH_PORT, "-device", "virtio-net-pci,netdev=n",
                 "-monitor", "unix:%s,server,nowait" % self.sock,
                 # the QEMU guest agent (qemu-guest-agent is in the image): the box's own logs
                 "-device", "virtio-serial", "-chardev", "socket,path=%s,server=on,wait=off,id=qga0" % self.qga,
@@ -280,8 +281,22 @@ def main():
             "systemctl --no-pager status pr7tv.service plymouth-quit-wait.service 2>&1; "
             "journalctl -b --no-pager -u pr7tv.service 2>&1 | tail -n 150; "
             "tail -n 60 /var/log/Xorg.0.log /storage/.local/share/xorg/Xorg.0.log 2>&1"))
+        # what failed on the first real box: names (github.com), the update check, SSH
+        names = m.guest("getent hosts github.com || echo NO-NAMES")
+        update = m.guest("cd /opt/pr7tv/current && PYTHONPATH=. ./venv/bin/python -m pr7tv.system.update check 2>&1; "
+                         "echo EXIT=$?", timeout=300)
+        try:
+            with socket.create_connection(("127.0.0.1", SSH_PORT), timeout=10) as s:
+                banner = s.recv(64).decode(errors="replace")
+        except OSError as error:
+            banner = str(error)
+        (out / (firmware + "-checks.txt")).write_text("names: %s\nupdate: %s\nssh: %s\n" % (names, update, banner))
         log = m.log()
         m.stop()
+        result("NO-NAMES" not in names and "github" in names, "%s: names are looked up (github.com)" % firmware.upper())
+        result("EXIT=0" in update, "%s: the update check works (%s)" % (
+            firmware.upper(), update.strip().splitlines()[-2] if update.strip().count("\n") else update.strip()))
+        result(banner.startswith("SSH-"), "%s: SSH answers (%s)" % (firmware.upper(), banner.strip()[:40]))
         result(running, "%s: PR7-TV started on the installed box" % firmware.upper())
         result("PR7TV-STARTING Alpha" in log, "%s: the box is called Alpha" % firmware.upper())
         result(lit(shot) > 0.05, "%s: something on the screen (%.0f%% lit)" % (firmware.upper(), 100 * lit(shot)))

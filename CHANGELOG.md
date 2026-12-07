@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.34
+
+- **No channel to show = Paragon TV's error, not a black screen**: Kodi's OK dialog, "Error" / "Unable to
+  populate channels. Please verify that you have scraped media in your library and that you have properly
+  configured channels." (Overlay.validateChannels, string 30038). It stays up with the television off; Enter
+  closes it, and Enter again tries to turn the television on.
+- The image's boot test now also checks on the installed box what failed on the first real one: names are
+  looked up (github.com), the update check works, SSH answers.
+
 ## 0.0.33
 
 - **The standalone box can look names up** (github.com for its updates): /etc/resolv.conf points at

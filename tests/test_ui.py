@@ -354,3 +354,36 @@ print("PLAN OK")
 '''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert "PLAN OK" in run.stdout, run.stdout + run.stderr
+
+
+def test_no_channel_to_show_says_so(tmp_path):
+    """Overlay.validateChannels: Kodi's OK dialog with Paragon TV's 30038, not a black screen."""
+    pytest.importorskip("PySide6.QtQuick")
+    code = r'''
+import os, sys
+sys.path[:0] = [ROOT]
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["QT_QUICK_BACKEND"] = "software"
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
+from pr7tv.engine.config import write_settings_file
+from pr7tv.ui.app import App
+data = os.path.join(TMP, "data"); os.makedirs(os.path.join(data, "cache"))
+write_settings_file(os.path.join(data, "settings2.xml"), {"Channel_1_type": "3", "Channel_1_1": "Comedy"})
+write_settings_file(os.path.join(data, "settings.xml"), {}, sort=True)
+clock = [1_800_000_000.0]
+qt = QGuiApplication([])
+app = App(data, windowed=True, clock=lambda: clock[0], schedule=False)
+assert app.turn_on() is False
+app.redraw()
+confirm = app.view.rootObject().property("confirm")
+assert app.dialog is not None and "Unable to populate channels" in str(app.dialog.view())
+app.key(Qt.Key.Key_Return, "")
+for _ in range(10):
+    clock[0] += 0.1
+    app.redraw()
+assert app.dialog is None and app.flow is None
+print("ERROR OK")
+'''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    assert "ERROR OK" in run.stdout, run.stdout + run.stderr
