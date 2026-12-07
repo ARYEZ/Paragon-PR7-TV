@@ -13,7 +13,8 @@ PAMName=login
 TTYPath=/dev/tty1
 TTYReset=yes
 TTYVHangup=yes
-StandardInput=tty
+# tty-force: the splash (plymouth) can still hold tty1 here; plain "tty" would wait for it for good
+StandardInput=tty-force
 StandardOutput=tty
 StandardError=journal
 Restart=always

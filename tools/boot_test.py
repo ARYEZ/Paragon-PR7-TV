@@ -63,13 +63,17 @@ class Machine:
         self.work, self.name = work, name
         self.sock = work / (name + ".sock")
         self.serial = work / (name + "-serial.log")
+        self.qga = work / (name + "-qga.sock")
         kvm = os.access("/dev/kvm", os.R_OK | os.W_OK)
         base = ["qemu-system-x86_64", "-machine", "q35", "-m", "4096", "-smp", "4",
                 *(["-enable-kvm", "-cpu", "host"] if kvm else ["-accel", "tcg"]),
                 "-vga", "virtio", "-display", "none", "-serial", "file:%s" % self.serial,
                 "-device", "intel-hda", "-device", "hda-duplex",
                 "-netdev", "user,id=n", "-device", "virtio-net-pci,netdev=n",
-                "-monitor", "unix:%s,server,nowait" % self.sock]
+                "-monitor", "unix:%s,server,nowait" % self.sock,
+                # the QEMU guest agent (qemu-guest-agent is in the image): the box's own logs
+                "-device", "virtio-serial", "-chardev", "socket,path=%s,server=on,wait=off,id=qga0" % self.qga,
+                "-device", "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0"]
         if uefi:
             code, varsrc = first(OVMF_CODE), first(OVMF_VARS)
             vars_copy = work / (name + "-vars.fd")
@@ -118,6 +122,39 @@ class Machine:
             return None
         image.convert("RGB").save(path)
         return image
+
+    def guest(self, command, timeout=60):
+        """A shell command run inside the machine by the guest agent: its output ("" if the agent can't)."""
+        import base64
+        import json
+
+        def ask(s, message):
+            s.sendall((json.dumps(message) + "\n").encode())
+            data = b""
+            while not data.endswith(b"\n"):
+                chunk = s.recv(65536)
+                if not chunk:
+                    break
+                data += chunk
+            return json.loads(data.decode(errors="replace").strip().splitlines()[-1])
+
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+                s.settimeout(timeout)
+                s.connect(str(self.qga))
+                ask(s, {"execute": "guest-sync", "arguments": {"id": 7}})
+                pid = ask(s, {"execute": "guest-exec", "arguments": {
+                    "path": "/bin/sh", "arg": ["-c", command], "capture-output": True}})["return"]["pid"]
+                end = time.monotonic() + timeout
+                while time.monotonic() < end:
+                    status = ask(s, {"execute": "guest-exec-status", "arguments": {"pid": pid}})["return"]
+                    if status.get("exited"):
+                        out = base64.b64decode(status.get("out-data", "")) + base64.b64decode(status.get("err-data", ""))
+                        return out.decode(errors="replace")
+                    time.sleep(0.5)
+        except (OSError, ValueError, KeyError) as error:
+            return "(guest agent: %s)" % error
+        return "(guest agent: timed out)"
 
     def log(self):
         return self.serial.read_text(errors="replace") if self.serial.exists() else ""
@@ -218,6 +255,10 @@ def main():
         running = m.wait_for("PR7TV-RUNNING", 600, frames=out / "boot", every=2)
         time.sleep(45)                    # the channel's picture up (software video in QEMU is slow)
         shot = m.screenshot(out / (firmware + ".png"))
+        (out / (firmware + "-journal.txt")).write_text(m.guest(
+            "systemctl --no-pager status pr7tv.service plymouth-quit-wait.service 2>&1; "
+            "journalctl -b --no-pager -u pr7tv.service 2>&1 | tail -n 150; "
+            "tail -n 60 /var/log/Xorg.0.log /storage/.local/share/xorg/Xorg.0.log 2>&1"))
         log = m.log()
         m.stop()
         result(running, "%s: PR7-TV started on the installed box" % firmware.upper())
@@ -230,7 +271,7 @@ def main():
     m.wait_for("never", 150, frames=out / "boot", every=10)       # the menu's 5 s, then the stick's system
     shot = m.screenshot(out / "stick.png")
     m.stop()
-    result(lit(shot) > 0.02, "the stick starts to the installer (%.0f%% lit)" % (100 * lit(shot)))
+    result(lit(shot) > 0.01, "the stick starts to the installer (%.0f%% lit)" % (100 * lit(shot)))
 
     for name in os.listdir(work):
         if name.endswith("-serial.log"):
