@@ -84,6 +84,7 @@ class MpvPlayer(Player):
         self.ready = False      # the picture's drawing context is there: files can open
         self._pending = None
         self.hwdec_reported = False
+        self.kodi_volume = 100          # Kodi's volume, as last set (set_volume)
         self._codec_checked = -1        # the opened file whose video codec has been checked
         # video_timing_offset=0: frames are drawn when Qt draws, not waited for (libmpv's advice when
         # render() doesn't block for the frame's time, which would stall the Qt thread).
@@ -193,7 +194,11 @@ class MpvPlayer(Player):
         return self.start
 
     def set_volume(self, volume):
-        self.mpv.volume = max(0, min(100, int(volume)))
+        """Kodi's volume (a percentage over 60 dB, as Paragon TV's presets and Paragon Home set it), in mpv's terms
+        (cubic): the same loudness as on the boxes' Kodi."""
+        from .paragon_home import kodi_volume_to_mpv
+        self.kodi_volume = max(0, min(100, int(volume)))
+        self.mpv.volume = kodi_volume_to_mpv(self.kodi_volume)
 
     def media_info(self):
         """What Video Info shows: {"width", "height", "video_codec", "audio_codec", "audio_channels"} of the

@@ -1,0 +1,1535 @@
+2.47.0 (Aryez - 2026)
+    Added: an RF command can now be learned by giving the frequency instead
+        of sweeping for it. "Learn an RF command..." asks first: sweep for
+        it, 433.92 MHz, 315 MHz, or type one.
+    The sweep is the pass that needs the button held down beside the blaster,
+        so knowing the frequency turns a hold and a press into a single
+        press. A blind or shade remote usually has its frequency printed on
+        the back, and 433.92 is most of them.
+    The number goes on the wire as kilohertz in four little-endian bytes, so
+        433.92 MHz is 433920. That unit is the whole risk: sent as megahertz
+        the blaster would listen on 433 kHz and simply never hear the remote,
+        with nothing about the failure saying so.
+    Only the RM4-class blasters read a frequency. An older Pro refuses it, so
+        that is reported and the sweep runs instead rather than making anyone
+        start again from the menu.
+    A typed frequency is checked against 280-960 MHz. The guard is for a slip
+        of the keyboard -- 433920 is the same frequency in kilohertz and
+        would otherwise be sent as 433 gigahertz -- not to argue with an
+        unusual remote.
+
+2.46.0 (Aryez - 2026)
+    Removed: Move files. It is now a separate add-on, Paragon Transit, at
+        github.com/Aryez/script.paragon.transit -- install that and the boxes
+        and slots set up here are carried over on its first run.
+    Moving folders between Kodi boxes has nothing to do with the lights, and
+        the add-on is worth having on a box with no lights at all. Nothing
+        had to be unpicked to separate them: places.py and transfer.py
+        imported nothing from the devices, the hub or the scenes, so both
+        moved across unchanged.
+    Everything else here is exactly as it was in v2.42.0. The removal was
+        checked by diffing every file it touched against that release: the
+        control panel, the session object, the tests and the Kodi stubs are
+        byte for byte identical, and the two modules are gone.
+    Your places.json is left in this add-on's saved data rather than deleted.
+        Nothing reads it here any more, and Paragon Transit copies it out on
+        first run.
+
+2.45.0 (Aryez - 2026)
+    Added: Enter an address... Type a box's address -- 10.0.0.99 -- and walk
+        down it, picking the share and then the folder from what is really
+        there. This is the step that was missing: Kodi's own browse dialog
+        shows the sources it already has and whatever its discovery happens
+        to find, and there is no way to type an address into it, so a box
+        that is not already a source could not be reached through it at all.
+    An address with no scheme is taken as SMB, because that is what a Kodi
+        box publishes. Anything with one is used as given, so
+        sftp://root@box and nfs://box still work.
+    The walk uses the same directory listing the slot picker does, so it
+        reaches anything Kodi's virtual filesystem can read with nothing to
+        configure first. Asked of a bare box address it answers with that
+        box's share list.
+    It will not climb above the address it was given: this is choosing a
+        base, not roaming the network.
+    Browse for it... is still there, for a box already set up as a source,
+        and Type the whole path... for anything neither reaches.
+
+2.44.0 (Aryez - 2026)
+    Added: a box's folder can now be browsed for instead of typed. "Add a
+        box" and "Change where it points" both offer Browse for it... first,
+        which opens Kodi's own file dialog -- the one behind Settings, Media,
+        Add source -- so it lists the network neighbourhood and every share a
+        box actually publishes.
+    This is what a wrong base costs otherwise: a share name typed from memory
+        is a guess, and a wrong guess surfaces much later as "Error getting
+        smb://box/share/", which points at the copy rather than at the share
+        being called something else.
+    Type it instead... stays for what browsing cannot reach: a box that is
+        switched off, or a path needing a user and password in it.
+    Added: a base Kodi cannot currently see is saved, and says so at the time
+        rather than failing during a copy later. Saved rather than refused,
+        because a box that is switched off is unreachable and its base is
+        still right.
+    Fixed: a base that could not be used at all left the bad value on the
+        host in memory even though it was never saved. The previous one is
+        put back.
+
+2.43.2 (Aryez - 2026)
+    Fixed: a copy no longer takes .git with it. These add-ons are installed
+        as git clones and updated with git pull, so copying one box's .git
+        onto another repointed that clone at the source's HEAD, refs and
+        branch -- the next pull on the destination would have been against a
+        history it was never on. The folder that keeps a box updatable was
+        the one folder the copy should never have touched.
+    .svn, __pycache__, .pyo and .pyc are skipped too. Kodi regenerates the
+        compiled Python, and a copied .py lands with a current timestamp so
+        anything stale beside it is rebuilt anyway.
+    Skipped files are counted and the confirmation says so -- "689 files,
+        41.2 MB (1204 skipped)". Leaving .git behind is right; leaving it
+        behind silently is not.
+    The same rule applies to both ends, so a destination's own .git is
+        invisible to the tool rather than being offered for deletion as a
+        file the source does not have.
+
+2.43.1 (Aryez - 2026)
+    Changed: setting a slot now offers the folders that are actually under
+        that box's base, instead of asking you to type the name. Typing a
+        path with a remote control is the thing the speed dial exists to
+        avoid, and making the setup do it four times per box was the step
+        that would have stopped anyone setting up the third box.
+    "Type it instead..." stays on the list, because the list is only one
+        level deep and a slot may want something nested -- skin.paragon/media
+        rather than skin.paragon.
+    Clearing a slot is its own row now. Backing out of the keyboard used to
+        read as "delete it", so cancelling destroyed the setting.
+    A box that cannot be reached offers typing on its own rather than an
+        error: an empty list is what an offline box looks like, and typing a
+        name is still a useful thing to do to one.
+
+2.43.0 (Aryez - 2026)
+    Added: Move files. Four numbered directory slots per Kodi box, paired by
+        number, so slot 1 here and slot 1 on the office box are the two ends
+        of one copy. Under "Move files..." on the main menu.
+    The job is pushing a folder to the boxes in the house -- a new
+        skin.paragon to three of them -- without scp-ing it three times. So
+        one row sends a slot to one box, and another sends it to every box
+        that has that slot set, asked once and naming each.
+    Menus rather than a two-pane window. A pane on each side is what you
+        need when you are hunting for a folder; with four numbered slots
+        there is nothing to hunt for, so the whole job is which slot and to
+        which box. That also keeps it working under any skin.
+    A copy overwrites and never deletes. Files the destination has and the
+        source does not are listed afterwards, and removing them is a
+        separate yes. A mirror that deletes as it walks is one wrong
+        direction away from destroying the destination, and on a screen
+        showing two boxes the direction is the easy thing to misread -- so
+        the confirmation spells FROM and TO out in words rather than drawing
+        an arrow, and names the destination twice.
+    A slot holds a path relative to its box's base, never a whole path, and
+        the full path is only ever rebuilt from the two. A slot able to hold
+        ".." would let a recursive overwrite reach anything on the box.
+    Refused rather than attempted: a destination inside its own source,
+        which would grow as it walked and never finish; a tree deeper than
+        24 folders, since Kodi cannot report a symlink and a loop is
+        otherwise indistinguishable from a deep tree; and one over 20,000
+        files, so a slot pointed at the root by accident stops.
+    Slots are not copied down to satellites, unlike scenes and the palette.
+        A slot says where files live on this box, so the box you are
+        standing at is the one whose slots you want to set -- and it is
+        usually a satellite, because the master is the one in the cabinet.
+    Everything goes through Kodi's virtual filesystem, so a destination can
+        be smb://box/share/... as easily as a local folder.
+
+2.42.0 (Aryez - 2026)
+    Added: a scene can carry a separate brightness for light strips, beside
+        the ones it already carries for lightbars and backlights. "Light
+        strip brightness" sits under Backlight brightness in the scene
+        editor and defaults to the same as above.
+    The third of one problem. A strip run along a counter or a shelf is a
+        line of light rather than something filling a room, and the
+        percentage that suits the bulbs overhead is rarely the one that
+        suits it.
+    Matched on the name containing "Strip", like a backlight is matched on
+        "Backlight", and for the same reason: what makes a light a strip is
+        its shape, and the name is the only place that is recorded. "Kitchen
+        Light Strip", "under cabinet led strip" and "Lightstrip" all match.
+    Where a name carries more than one of the words the order is backlight,
+        then lightbar, then strip -- most specific first. A backlight is
+        usually a strip, so "TV Backlight Strip" is a collision that happens
+        in a real room and has to resolve the same way every time.
+    Strip is asked last for a second reason: it was added after the other
+        two, so going last means no light that already took a bar or
+        backlight figure quietly started taking a different one. A test
+        holds that.
+
+2.41.2 (Aryez - 2026)
+    Fixed: picking a channel on the web remote went to a speed dial instead.
+        Channels 10-19 landed on speed dial 1, 20-29 on speed dial 2, and so
+        on for every speed dial that was set.
+    Paragon TV reads the first digit of a fresh entry as a speed dial and
+        jumps immediately -- handleNumberAction takes that branch and returns
+        before the second digit arrives -- so "1" then "4" never became 14.
+    Also fixed, and nobody had noticed it: the same thing happened to single
+        digits. Asking for channel 3 on a box with a speed dial on 3 went
+        wherever that speed dial pointed, which looks like a channel change
+        and is not the one that was asked for.
+    Paragon TV is unchanged. That behaviour is right for the remote in your
+        hand, where pressing 1 means speed dial 1; it is never right for a
+        channel tapped in a list. Channel entry from the remote now opens
+        with a zero, which the speed dial branch ignores -- it only runs
+        while nothing has been entered and only for 1 to 9 -- so the digits
+        that follow are read as digits.
+    tune() had no tests at all, which is how this survived. It has seven now.
+
+2.41.1 (Aryez - 2026)
+    Added: pressing Quiet or Louder now raises Kodi's own volume bar, the
+        same one the volume keys raise. Pressing it from a phone looks on
+        the television exactly like turning the volume down from the remote.
+    SetVolume takes a second parameter for this, and it has to be the
+        literal word "showvolumebar". Kodi compares against that exact
+        string and silently ignores anything else -- "true" leaves the bar
+        off with nothing going wrong to notice -- so a test asserts the
+        spelling rather than just the presence of a second parameter.
+
+2.41.0 (Aryez - 2026)
+    Changed: the web remote's Mute button sets a level instead of silencing
+        the television. Quiet enough to talk over, not so quiet the room
+        feels switched off. It reads "Quiet", and "Louder" once it is down.
+    Kodi cannot be told a decibel figure -- Application.SetVolume takes an
+        integer percentage -- so the level is kept in dB, which is the unit
+        the volume bar shows, and converted on the way out. -39.3 dB on
+        Kodi's -60 dB floor is 34.5%, which is why the SetVolume builtin is
+        used rather than the JSON-RPC method: the builtin parses a float,
+        and 34 or 35 is a different level.
+    A second press goes back up to the normal level rather than to wherever
+        the volume happened to be. Which way a press goes is decided by
+        which side of the midpoint the volume is on, not by a remembered
+        flag: the volume can be moved by the volume keys, a Kodi remote or
+        another script, and a button that needs pressing twice because it
+        believes it is somewhere it is not is worse than one that looks.
+    Kodi's own mute is cleared on the way, so a television muted from the
+        Kodi remote comes back rather than sitting silently at a new level.
+    Both levels are settings, under Remote, in decibels. A build whose
+        volume floor is not -60 dB puts every level in the wrong place, and
+        one number there is a better fix than a new version.
+    Kodi's real mute is no longer on the page.
+
+2.40.0 (Aryez - 2026)
+    Added: Tuya roller shades and curtain motors. Open, close or set a
+        percentage -- from the menus, a sequence step or the web remote --
+        entirely on the LAN, with the position read back from the motor.
+    This is the blind that does not need the internet. SwitchBot has to go
+        out to its own servers because its hardware speaks Bluetooth and
+        there is no local API for the bridge; a Tuya Wi-Fi motor is on the
+        network like the plugs are, so it keeps working on a dead uplink.
+    Telling a shade from a plug needs no table of product ids. Tuya sends
+        both down the same datapoints, but datapoint 1 is a bool on a plug
+        and one of open/stop/close on a cover. The driver reads the type,
+        the same way it already finds a multi-outlet plug by asking rather
+        than by model.
+    That distinction was worth making properly. Adopted as a plug -- which
+        is what would have happened before this -- a shade would have
+        claimed power and nothing else, and every "switch everything off"
+        path in the add-on would have shut the blinds as a side effect of
+        turning off a lamp.
+    Datapoint 2 is where the shade is being sent, 3 is where it has got to.
+        The real position is preferred; the target stands in for the cheaper
+        motors that report only what they were last told. A shade that
+        reports neither says nothing rather than claiming to be shut.
+    Open, Stop and Close are offered as named commands beside the
+        percentages, because "stop" has no percentage -- it means wherever
+        it has got to.
+
+2.39.0 (Aryez - 2026)
+    Added: SwitchBot blinds and shades -- Blind Tilt, Curtain, Roller Shade.
+        Open, close, or set a percentage, from the menus, a sequence step or
+        the web remote.
+    This is the first driver here that is not on the LAN, and that is not a
+        choice: a Blind Tilt speaks Bluetooth, the hub bridges it, and
+        SwitchBot publish no local API for that bridge. So the blinds are the
+        one thing in Paragon Home that stops when the internet does.
+        Everything else keeps working on a dead uplink.
+    Needs a token and a secret from the phone app -- Profile, Preferences,
+        About, then tap the version ten times for Developer Options -- under
+        Settings, SwitchBot. Every request is signed with the secret.
+    A blind is neither a light nor a plug, so it reports a new capability
+        rather than borrowing one. Reported as a plug it would have been shut
+        by every "everything off" path in the add-on; reported as a light it
+        would have been dimmed by scenes. Scenes now pass over it, and a
+        blind belongs in a sequence, which already switches plugs and fires
+        infrared.
+    A tilt is shut at both ends of its range and open in the middle, which is
+        not how a curtain reads. The hardware's own commands -- Open, Close
+        Up, Close Down, Pause -- are offered alongside the percentages so
+        nothing depends on this add-on's reading of the number.
+    Fixed, found on the way: a sequence step took its kind from its value, so
+        a learned code named "On" was saved as a power step rather than a
+        command. The kind now travels with the row that was chosen.
+
+2.38.0 (Aryez - 2026)
+    Added: Broadlink blasters can learn radio codes, not only infrared.
+        "Learn an RF command..." sits beside the infrared one under Manage
+        devices.
+    Radio takes two passes where infrared takes one: the blaster sweeps for
+        the frequency while the button is held down, then listens on it for
+        the code. Hence two presses, the first a hold.
+    What comes out is an ordinary learned command -- same list, same firing
+        path, usable in a scene, a sequence step or the web remote with
+        nothing else to change. The blaster does not care which kind it is
+        replaying, and send_code never did.
+    Needs a Pro-class blaster. Every Mini is infrared only, refuses the
+        sweep, and is now told that in those words rather than reporting a
+        bare protocol error.
+    A sweep that is cancelled, times out, or captures nothing is stopped on
+        the way out. A blaster left sweeping ignores ordinary commands until
+        it times out on its own, which would make the next thing anyone
+        pressed look broken rather than the learn look failed.
+    The three RF opcodes had been named in broadlink_lan.py since the driver
+        was written and never used. This is what they were for.
+    Changed: the blaster's command menu picks its rows by name rather than by
+        counting past the codes. What follows them has grown from one row to
+        three, and the arithmetic version breaks every time it does.
+
+2.37.1 (Aryez - 2026)
+    Changed: the mirrored table follows Omega's evening. Second shutdown
+        10:15, second startup 19:15, third shutdown 19:45, evening startup
+        20:30, on Omega and on Omicron alike.
+    Nothing before the first wake moved on either, and Alpha and its
+        satellite are untouched, so a sequence following an Alpha phase runs
+        exactly where it did.
+    Three tests: Omega's evening block pinned outright; Omicron holding
+        Omega's clock from the first wake on, as Sigma does with Alpha; and
+        one asserting that Omega's morning and the whole of Alpha did not
+        move, since a change to the last four offsets of a list is the sort
+        that takes the first four with it when it goes wrong.
+
+2.37.0 (Aryez - 2026)
+    Added: scenes carry a separate brightness for backlights, beside the one
+        they already carried for lightbars. "Backlight brightness" sits under
+        the lightbar row in the scene editor and defaults to "same as above".
+    Same reason as the lightbars, from the other end. A lightbar at 50% is far
+        brighter than a bulb at 50%; a strip washing a wall behind a screen at
+        the level that suits the room's bulbs is either glare or nothing.
+    A backlight is matched on its name alone -- any light whose name contains
+        "Backlight" -- with no model list behind it. What makes a light a
+        backlight is where it is pointed rather than what it is, and the name
+        is the only place that is recorded. "Lightbar" does not contain
+        "Backlight", so the two never collide by accident; a light matching
+        both takes the backlight figure, being the more specific claim.
+    The override applies to captured scenes too, exactly as the lightbar one
+        does, and neither writes back into the saved scene.
+    Scenes saved before this exist unchanged: the field is simply absent and
+        normalises to "same as the scene brightness".
+
+2.36.4 (Aryez - 2026)
+    Changed: the mirrored table drops the push phase from satellites, as
+        Paragon TV has. A sequence hung off phase 4 now simply never comes
+        round on a satellite day, which is the honest answer -- better than a
+        time that arrives and does nothing.
+    NO_PHASE_ONE existed for exactly this idea and was never used. It is now
+        MASTER_ONLY_PHASES, holding both phases a satellite does not have,
+        with the phases its offsets fill derived from it rather than written
+        out twice.
+    Sigma's negative offset is gone with the phase that needed it, so the
+        test for it goes too. Three tests replace it: that no satellite
+        anywhere has either master-only phase, that dropping the push left
+        every other satellite phase on its own minute, and Zeta's whole day
+        pinned as the worked example.
+    The collision test can be strict again. It was excluding satellite pushes
+        because Omicron, Theta and Lambda shared 06:25 between their first
+        shutdown and their push; that collision left with the phase.
+    One of the new tests names phases 1 and 4 rather than reading
+        MASTER_ONLY_PHASES. Asking the code which phases to check agrees with
+        the code by construction -- it passed against a deliberately broken
+        build until the constant was taken out of it.
+
+2.36.3 (Aryez - 2026)
+    Changed: the mirrored table follows Sigma's early phases. Its initial
+        shutdown is 01:30, its first startup 04:25 and its first shutdown
+        04:35; from the first wake at 04:45 onward it still matches Alpha.
+    Four tests replace the one that said Sigma keeps Alpha's clock exactly,
+        which stopped being true: the two now share the day only from the
+        first wake, and the reason they part is worth stating rather than
+        just recording -- a satellite that starts before its master pushes
+        comes up on yesterday's channels.
+    One of them pins the negative offset. Sigma's push is measured as twenty
+        minutes before the startup it hangs off, the first negative offset in
+        these tables, and the arithmetic here is a modulo where Paragon TV's
+        is a timedelta. They agree, and now something says so.
+    Another checks no two phases of a preset share a minute, since Paragon TV
+        checks its phases down an elif chain and the second of a pair would
+        never run. It found that Omicron, Theta and Lambda each have their
+        first shutdown and their push at 06:25. Nothing is lost -- a
+        satellite's push does nothing anyway, and that is the one the chain
+        swallows -- so the test excludes it and says why.
+
+2.36.2 (Aryez - 2026)
+    Changed: the mirrored copy follows Paragon TV again. Sigma now keeps
+        Alpha's clock exactly there, so a sequence hung off a phase runs at
+        the same minute whether the day is a master day or a satellite one.
+    Sigma's anchor moved 05:35 to 03:40 and its initial shutdown 03:30 to
+        00:30, with its offsets rewritten from the new anchor.
+    A test pins the two together now, phase for phase, rather than trusting
+        the numbers to have been copied correctly. It is the only guard
+        against these tables drifting from Paragon TV's, since the staleness
+        report can only see the anchor and the initial shutdown.
+    One test had to change its preset. It proved that the same sequence runs
+        at a different hour on a different day, and used Sigma to do it --
+        which no longer proves anything now that Sigma and Alpha agree. It
+        uses Omicron, anchored at 06:15, instead.
+
+2.36.1 (Aryez - 2026)
+    Changed: the mirrored copy of Paragon TV's phase times moves with it.
+        Alpha's phases 3 to 6 run an hour earlier there now, so a sequence
+        following one of those phases has to move with them or fire at an
+        hour nobody set.
+    In this add-on's numbering that is phase 2 (04:40 to 03:40), phase 3
+        (05:00 to 04:00), phase 4 (05:05 to 04:05) and phase 5 (05:45 to
+        04:45). Paragon TV's settings screen counts its unnumbered initial
+        shutdown as phase 1, which is why the two disagree by one.
+    Nothing reads across at run time. Paragon TV holds its times in its own
+        source and not in its settings, so there is nothing to read and this
+        table is a copy -- which is exactly why it has to be changed in the
+        same breath.
+    The staleness check cannot catch this one. It compares against the
+        disabled time fields on Paragon TV's settings page, and those hold
+        only the anchor and the initial shutdown -- neither of which moved.
+
+2.36.0 (Aryez - 2026)
+    Sequences hold fifteen steps instead of ten. Ten ran out: a sequence that
+        wakes a television, waits for it to come up, tunes it and then settles
+        the lights around it spends its slots quickly.
+    Sequences already saved are padded to fifteen when they are read, so
+        nothing needs re-entering and the steps stay in the slots they were
+        in. Update every box together -- a satellite still on ten trims a
+        fifteen-step sequence down to ten when it reads the master's copy.
+    Steps can be reordered. "Reorder steps..." in the sequence editor opens a
+        screen that stays open: pick a step, say which slot it goes to, and
+        repeat. Everything it passes slides along to make room, and the
+        destination list names what is in each slot, since the question being
+        asked is "before the scene" rather than "position 6".
+    The same move is on each step's own menu as "Move this step...", for when
+        the step is already open and only that one is out of place.
+    A step's pause travels with the step. The gap means "wait for the
+        television", not "wait at slot 2", so moving the television moves the
+        wait with it.
+    Reordering was the missing half of the fixed-slot design: the slots were
+        deliberately numbered and fixed, which is right, but getting the order
+        wrong then meant retyping the steps in a different order.
+
+2.35.1 (Aryez - 2025)
+    Fixed: nothing scrolled on a wall panel. With eighty-five channels only
+        the first ten could be reached, and there was no way to get at the
+        rest.
+    The tabs caused it. On a panel the page itself does not scroll -- each
+        column scrolls inside its own box -- and that works only while every
+        element between the page and the column passes the height down. The
+        tab panel put in between did not, so the column grew to the height of
+        its contents, had nothing smaller to scroll inside, and everything
+        past the fold was simply cut off.
+    A phone was never affected: there the page scrolls normally.
+
+2.35.0 (Aryez - 2025)
+    Added: the web remote has a television half. The page now has two tabs --
+        Home for the lights, scenes and sequences, TV for Paragon TV -- and
+        the TV tab is simply not there on a box without Paragon TV installed.
+    The television half is the whole of the remote that was built inside
+        Paragon TV: what is on, the artwork, the channel list with its logos,
+        the direction cross and playback keys, the scrubber, typing into a box
+        on screen, and the maintenance jobs. One address now, and one PIN.
+    It reads Paragon TV from the outside -- its properties on Kodi's home
+        window, its own settings2.xml, and the file its Overlay writes -- the
+        way this add-on already read its Rerack schedule. Nothing of Paragon
+        TV's is written.
+
+2.34.1 (Aryez - 2025)
+    Fixed: a sequence or scene edited in the add-on's own menus did not reach
+        the web remote until Kodi was restarted. Kodi gives a script its own
+        interpreter, so the menus and the background service each hold their
+        own session -- the menus wrote the file and the service went on
+        showing what it had read at startup.
+    The service now checks, before each pass, whether any of the saved files
+        has been rewritten since it last looked, and re-reads only those. It
+        is a handful of stat calls; nothing is rebuilt unless it moved.
+    Editing a sequence, a scene, the device list, the colour palette, a
+        learned Broadlink code or a Tuya key all count. The remote picks the
+        change up on its next poll, within a few seconds.
+
+2.34.0 (Aryez - 2025)
+    Added: a light can be marked "Switch only (no colour or brightness)" in
+        Manage devices. This add-on will still turn it on and off with
+        everything else in the house, and will never colour it or dim it --
+        for a strip that something else drives, or one set by hand and meant
+        to stay as it was set.
+    It stops being a light as far as scenes are concerned, exactly as a plug
+        already is, so every scene passes over it at once rather than each
+        one needing to be told. A bulk "make all the lights red" skips it
+        quietly rather than failing on it.
+    The choice is carried across a device refresh, the way the name and the
+        enabled flag already were, so re-discovering the house does not
+        silently undo it. On a satellite it is the master's to make, like
+        every other choice about the setup.
+
+v2.33.1
+- The remote's layout no longer depends on having enough devices to fill the
+  screen. An auto margin stops a flex item stretching, so on a wide screen the
+  page was sized to its contents rather than to the panel -- invisible in a
+  house with thirty lights, and a narrow ribbon down the middle of the screen
+  in one with three. Found while building the same page for Paragon TV, which
+  has less on it.
+
+v2.33.0
+- A satellite is a complete copy of the master now, not almost one.
+- Learned infrared codes travel down with everything else. They never did,
+  and they should have from the start: a sequence step that fires a code
+  failed flatly on a satellite that had never learned it, and a satellite
+  cannot learn one for itself. Half a copy is a sequence that works in one
+  room and not the next.
+- A satellite no longer searches for devices. Discovery invents entries, and
+  the master decides which devices the house has -- a satellite that found one
+  for itself would be listing something the master had not approved, until the
+  next copy deleted it again. The Refresh devices row is replaced by Copy from
+  the master now, and start-up discovery is skipped whatever the setting says.
+- Learning and deleting an infrared code are refused on a satellite, and the
+  blaster's menu offers neither. Firing one is untouched.
+- Fixed: a Tuya key arriving in a copy reached the session but not the driver
+  that needed it, so a plug whose key had just been copied down stayed
+  unusable until Kodi was restarted. The drivers are handed those dictionaries
+  when the hub is built, and the copy was replacing them rather than refilling
+  them. Learned codes would have had the same fault the moment they started
+  being copied.
+
+v2.32.0
+- A satellite can no longer edit anything the master owns. It never should
+  have been able to: the devices, scenes, sequences, palette and Tuya keys are
+  copied down from the master at start-up and every few minutes, and that copy
+  is a plain overwrite. Anything built on a satellite was deleted within the
+  sync interval, silently, with nothing anywhere saying why.
+- What that covered: new and edited sequences, new and edited scenes,
+  capturing a scene from the lights, renaming a device, disabling one,
+  forgetting one, editing the colour palette, and typing in a Tuya key. All of
+  it looked like it worked.
+- The rule is enforced on the session now rather than in the menus, so nothing
+  can write a shared file on a satellite whichever way it is reached. The
+  menus then stop offering what cannot be done, so you are not shown a door
+  that is locked.
+- Running things by hand is untouched: a scene, a sequence, a light, a plug, a
+  learned code, from the menu or a keymap or the web remote. That was always
+  the point of a satellite and it still is.
+- Device discovery still writes on a satellite. devices.json is also where a
+  refresh records what it found and at which address -- a cache rather than a
+  choice -- and refusing it would leave a satellite unable to reach the very
+  lights the master told it about. The choices inside it are guarded on their
+  own.
+- Only reracks were protected before. That was the one satellite check in the
+  whole control panel.
+
+v2.31.0
+- A driver's section in the web remote folds away. Tap the heading to open or
+  close it; the count beside the name says how much is in there either way.
+- A section with more than six devices starts closed. Thirty Govee bulbs left
+  open bury the plugs and the blasters under a screen and a half of scrolling,
+  where two plugs cost nothing to show. Whatever you open or close after that
+  is remembered.
+- Like the full screen preference, that is kept in the browser rather than in
+  a Kodi setting: it is how this panel is arranged, not how the house is, and
+  the phone that occasionally opens the same address has its own idea of which
+  sections it wants.
+- The whole-house controls are untouched -- they are three buttons and a
+  slider, and there is nothing to fold away.
+
+v2.30.0
+- Broadlink blasters have their own section in the web remote now, with a
+  button for every code they have been taught. They were the one thing left
+  out: a blaster has no power, brightness or colour, so the rule about what
+  earns a row on the page skipped them -- but the codes are as much a thing
+  to press as an on switch is.
+- A blaster that has learned nothing yet is still listed, saying so. Knowing
+  it was found and is reachable is most of what you wanted, and teaching it a
+  code is a job for the box it is plugged into.
+- `action=command` works from a keymap or a favourite too, not only from the
+  remote:
+
+      RunScript(script.paragon.home,action=command,target=Hall RM,name=TV Power)
+
+  There is no "all" for it. A learned code belongs to the blaster that
+  learned it, and firing every code in the house that happens to be called
+  "Power" is not something to do by accident.
+- One rule decides what firing a code means, on the session, so the remote
+  and a keymap cannot come to disagree about it.
+
+v2.29.1
+- Sequences sit above scenes in the web remote now, rather than below them.
+- Both blocks take the height their contents want, and the leftover collects
+  at the bottom of the column. Handing the spare height to one of them only
+  worked while it was the lower of the two -- a stretchy block on top pushes
+  the other down the screen and opens a gap in the middle.
+
+v2.29.0
+- The web remote can run full screen, with no browser wrapped around it.
+- Two ways there. Add it to the tablet's home screen and it launches without
+  browser chrome at all -- there is a web app manifest and the icons for it
+  now. Or press the Full screen button in the header, which is remembered:
+  after that the panel goes back to full screen on the first touch, every
+  time it is opened.
+- It cannot simply launch that way on its own. Every browser insists on a
+  gesture before it will give a page the whole display, or any site could
+  take over the screen of anything that visited it. The first touch is that
+  gesture, and on a wall panel it is a touch you were making anyway.
+- The button hides itself where the browser has no full screen to give --
+  Safari on an iPhone, for one. The home screen route still works there.
+- The preference lives in the browser, not in the settings: it belongs to the
+  tablet on the wall, and the phone that opens the same address occasionally
+  should not inherit it.
+
+v2.28.0
+- Every panel in the web remote now carries a gradient, the way the Govee
+  desktop app's cards do -- dark in one corner, warming through an ember band
+  about two thirds across, cooling again at the far edge. In our colours
+  rather than their cyan.
+- A device reporting itself on takes the same gradient in teal, so the state
+  still reads at a glance from across a room.
+- The schedule line under a sequence name was grey on grey and only reached
+  2.5:1 against the warm part of a card, under the 3:1 floor for text meant to
+  be read. It is a warm off-white now, at 5.1:1.
+
+v2.27.0
+- The web remote is laid out for a tablet now rather than a phone. A 16:9
+  panel is wide and short, so the height is the scarce thing: the page no
+  longer scrolls at all on one. The header stays put and the screen divides
+  into columns -- scenes and sequences, the whole-house controls, the devices
+  -- each scrolling inside itself.
+- Three columns on a 1080p panel, two on a smaller or portrait one, and one on
+  a phone, which still works exactly as it did.
+- The scene buttons size themselves against the height of the screen. Fixed
+  sizes either left a third of a 1080p panel empty or pushed the sequences off
+  the bottom of a 720p one.
+- Bigger type and bigger targets on a large screen, since a panel on a wall is
+  read from further away than a phone in a hand.
+- A device count sits beside its heading rather than at the far end of the
+  rule, where a scrollbar was cutting it in half.
+
+v2.26.0
+- The web remote now looks like the rest of the Paragon TV project rather than
+  like a generic dark page: the near-black ground, the orange-to-red accent,
+  the diagonal slashes in the margins, and the condensed uppercase type the
+  other Paragon apps are set in.
+- A device that reports itself on wears a teal edge instead of an orange one,
+  so the colour says something rather than just decorating.
+- The typeface, Saira Condensed, ships with the add-on and is served from the
+  Kodi box. Nothing is fetched from a font host: a remote that needs the
+  internet to look right looks wrong on the LAN it was built for, and asking
+  a font service for it would tell that service this house's address. Under
+  the SIL Open Font License; see resources/fonts/OFL.txt.
+- Only the two shipped font files are ever served, matched by name against a
+  list rather than by building a path out of what the URL asked for.
+
+v2.25.0
+- A web remote, for the phone in your pocket. Under Settings -> Remote, switch
+  it on and the background service serves one page and a JSON API on your LAN:
+  scenes, sequences, and every light and plug this box knows about.
+- It wants a PIN. One is made for you the first time it starts, and the server
+  refuses to run without one -- switching the remote on is never quietly the
+  same thing as opening the lights to whatever else is on the wi-fi. Five wrong
+  answers from an address and it stops listening to that address for a minute,
+  then two, then four.
+- Settings -> Remote -> Show the address and PIN puts both on the television,
+  because typing an address into a phone is the whole friction of this.
+- Scripts and keymaps skip the PIN: an API token in remote.json goes in a
+  header instead. The page never needs it.
+- The verbs are the ones RunScript already answers to, so there is one set of
+  actions to know rather than two.
+- Nothing the phone asks for runs on the web server's own thread. Requests
+  queue and the service loop performs them, which is the same arrangement
+  playback already used and keeps one thread in the scene engine. The queue is
+  drained inside a sequence's pauses too, so an hour-long pause no longer
+  means an hour of a remote that does not answer.
+- A phone still cannot start a second sequence inside the first one's pause.
+  That was already the rule for the schedule; it is now the rule for both.
+- Off by default on every box, and it can be switched on anywhere. The master
+  is the one to serve it: a satellite's copy of your scenes can be a quarter
+  of an hour old, so a satellite serving the remote says so on the page.
+- Sequences can be switched off for the remote on their own, for a phone that
+  lives in a pocket.
+
+v2.24.0
+- Satellite mode, for a house with more than one Kodi box. Under Settings ->
+  Satellite, name the master's address and this box follows it.
+- A satellite copies the devices, scenes, sequences, palette and Tuya keys
+  from the master: at start-up, every 15 minutes by default, and on demand.
+  Files are read over SSH the way Paragon TV reads its master's settings, so
+  boxes that already have passwordless access need nothing further. Nothing is
+  ever written to the master.
+- A satellite runs no schedule -- no reracks, no timed sequences. Three boxes
+  running the same rerack would send every phase three times. The Reracks menu
+  is replaced by a Satellite one.
+- Anything asked for by hand still runs on a satellite: a scene or sequence
+  from the menu, a keymap, Paragon TV's sidebar button. It follows the
+  master's schedule, not the master's remote control.
+- A master that is off or unreachable changes nothing. The satellite keeps
+  what it has, and a file that arrives truncated is discarded rather than
+  written over a good one.
+
+v2.23.1
+- Plugs are no longer offered in a scene's light list. 2.23.0 stopped "all"
+  meaning them but still listed them, on the idea that one might be named
+  deliberately -- which left a list headed "lights" full of plugs.
+- One rule now decides all three things: what the picker offers, what "all"
+  means, and what a scene touches even where targets were named. A scene saved
+  earlier that names a plug passes over it rather than switching it, so the
+  picker can never show something different from what runs.
+
+v2.23.0
+- A scene applied to "all" now means the lights, not every device in the
+  house. A scene that said nothing but "off" used to reach the plugs as well,
+  on the reasoning that off is something a plug can be. It made a scene quietly
+  act past what it describes: a scene says how the room looks, and switching a
+  plug is a sequence's job.
+- A plug is still a perfectly good scene target when named in the light list.
+  That is unchanged, and is how a plug joins a scene deliberately.
+- Infrared blasters no longer appear in the target list. An RM has no power,
+  no brightness and no colour, so a scene could never set anything on one --
+  ticking it did nothing at all.
+- If a scene step in one of your sequences was relying on "all off" to cut a
+  plug, add a power step for that plug: the scene no longer does it.
+
+v2.22.0
+- The pause between steps can now be up to an hour, was ten minutes.
+- A pause no longer freezes everything else. The service waits in half-second
+  slices and steps cycling scenes and handles playback changes between them,
+  so an hour-long pause looks the same from outside as no pause at all.
+- Anything that came due while a sequence was paused now still runs. The
+  service could not look at the clock while it was busy, so a phase falling in
+  that hour used to be more than the catch-up window late and was skipped
+  outright rather than run. The allowance is exactly the time spent paused,
+  which leaves the ordinary window doing its job of stopping a Kodi restart
+  replaying this morning's sequences.
+- A second sequence still cannot start inside the first one's pause; it runs
+  when the pause ends.
+
+v2.21.1
+- Any bulk change now stops a running colour cycle, not just applying a scene.
+  Switching the lights off, on, or setting a brightness or colour by hand all
+  replace a cycle, so leaving it running would step again within the interval
+  and undo what was just asked for.
+- This is what a shutdown sequence hit. A sequence step that cuts the power
+  went straight to the drivers, so the cycle kept ticking with the lights off:
+  traffic to every light all night, and the cycle back the moment anything
+  switched them on again. A step that applies a scene was never affected.
+
+v2.21.0
+- A scene can now carry a second brightness that applies only to lightbars.
+  A lightbar throws far more light than a bulb at the same percentage, so a
+  scene tuned for the bulbs tends to blow out the bars. Left unset, bars keep
+  using the scene's own brightness, so existing scenes are unchanged.
+- A device counts as a lightbar if its model is a known lightbar SKU (H610A
+  today) or its name contains "lightbar", which covers a model not yet listed
+  without needing a code change.
+
+v2.20.0
+- Phase times now match Paragon TV, which does not store them. It holds one
+  anchor per preset and a list of offsets in minutes, hardcoded in its own
+  source and deliberately not read from its settings so that a master and its
+  satellites cannot drift. Paragon Home was reading settings fields that are
+  disabled copies, so every phase came back with no time at all.
+- A master anchors at phase 1 with eight offsets filling 2 to 9; a satellite
+  anchors at phase 2 with seven filling 3 to 9. Checked against a line Paragon
+  TV printed on the real box: Delta computes to exactly the times it logged.
+- Zeta is the tenth preset. Paragon TV grew one, and a day set to it has to
+  find a rerack of the same name or the two stop lining up.
+- Satellite Mode is understood: Paragon TV asks a master box over SSH which
+  preset today is, and there is nothing on this machine to read, so a rerack
+  cannot follow the week -- only the phase times, which are the same
+  everywhere. It says so rather than reading a weekly table Paragon TV is
+  ignoring.
+- Since those tables are a copy, the report compares what it computes against
+  Paragon TV's own disabled copies and names any that disagree. That is the
+  signal Paragon TV has moved and this needs updating from it.
+
+v2.19.2
+- The Paragon TV report now names the settings the installed Paragon TV
+  actually declares, when it declares none of the ones Paragon Home looks for.
+  Paragon TV has been ahead of its published source more than once, and a
+  scheme that was renamed or replaced there is invisible from here -- Kodi
+  will hand one add-on another's setting by name but will not say what names
+  exist, so this reads the settings page itself.
+- Fixed that reading it with an empty add-on path fell through to a relative
+  path, which quietly read Paragon Home's own settings page instead and
+  reported names that had nothing to do with Paragon TV.
+
+v2.19.1
+- New "What Paragon TV says about <rerack>" in the rerack editor. A phase
+  reading "with Paragon TV, which has no time for it" is true and says nothing
+  about which of four quite different things is the case: Paragon TV not
+  installed, its Rerack system switched off, no times saved for that preset,
+  or some phases set and others not. The report names which.
+- When it holds no times at all it says what to do about it: open Paragon TV's
+  own settings page and press OK once. Kodi hands one add-on another's
+  settings out of the saved file, and a setting that has never been saved is
+  not in it -- a default shown on screen is not a value written down.
+
+v2.19.0
+- The add-on id is now script.paragon.home. It has been called Paragon Home
+  since v2.0 and was still installing itself as script.paragon.govee, which is
+  the one place the old name was still visible.
+- Everything saved under the old id is carried over on first run. Kodi files
+  saved data under the add-on id, so without this an update would have opened
+  to an empty house: no devices, no scenes, no sequences, and a Tuya key to go
+  and fetch again.
+- It is a copy and never a move. The old folder is left exactly as it was, so
+  an older installation still works and nothing is destroyed if it goes wrong,
+  and it only ever runs when there is nothing here yet.
+- The folder the add-on is installed into must be renamed to match the id, and
+  a keymap or favourite holding RunScript(script.paragon.govee,...) needs the
+  new id -- that one cannot be helped, since it is Kodi doing the looking up.
+
+v2.18.1
+- Sequences can be duplicated too. "Duplicate..." copies all ten slots under a
+  new name and opens the copy.
+- The copy is deliberately not scheduled, however the original was. Two
+  sequences firing at the same minute on the same days is not what anyone
+  means by a variant, and it is the sort of thing that would only be noticed
+  the following morning -- so it says so, and points at where to set one.
+
+v2.18.0
+- Scenes can be duplicated. "Duplicate..." in the scene editor copies one
+  under a new name and opens the copy, because a duplicate exists to be
+  changed rather than to sit there identical -- copy Dawn to Dusk, turn the
+  brightness down, done.
+- It copies what is on screen rather than what is saved, so a change made just
+  before pressing it is in the copy. The original is left exactly as it was
+  either way.
+- The copy is a deep one. A scene holds lists and a per-device map, and a
+  shallow copy would have left the copy quietly editing the original's.
+
+v2.17.0
+- The weekly table can be matched to Paragon TV's and kept matched. It is read
+  from Paragon TV every time rather than copied once, so changing a day there
+  changes it here with nothing to press and no way for the two to drift.
+- While matched the days are not editable here, because they are not ours.
+  Your own days are kept and come back when you switch it off.
+- "Copy Paragon TV's days once" is the other half: a snapshot you can then
+  edit, for starting from the television's week and diverging.
+- Fixed the three rerack settings -- the presets, the week, and whether the
+  week is matched -- discarding one another. They share a file and any of them
+  can be the first to be read, and reading one was refilling the others from
+  disk over whatever was already in hand.
+
+v2.16.0
+- Whether a phase takes its time from Paragon TV is now decided per phase, not
+  per rerack. One rerack can hold the lights back five minutes past the
+  television's wake and take its word for everything else, which turns out to
+  be the ordinary arrangement rather than an exotic one.
+- Each phase is either "Run with Paragon TV" or a time of its own. A phase
+  following the television shows the time it resolves to today, so "waiting"
+  and "waiting for nothing" are told apart at a glance.
+- A rerack that was set to follow Paragon TV keeps doing exactly that: the old
+  whole-rerack switch meant every phase followed the television, which is now
+  said by those phases having no time of their own.
+
+v2.15.0
+- Reracks are back, as the layer above sequences: a day laid out in nine
+  phases, each holding a sequence or left empty. Shaped after the Paragon TV
+  Rerack down to the preset names, so the two line up.
+- The nine presets -- Alpha, Omega, Delta, Epsilon, Gamma, Sigma, Omicron,
+  Theta, Lambda -- always exist. An empty one costs nothing and is simply
+  never given a day. A weekly table says which rerack a day gets.
+- The point of the layer is reuse: one sequence can sit in several phases of
+  the same day, written once. Its own editor shows where it is used, so
+  changing it is never a surprise somewhere else.
+- Where a phase's times come from is a switch per rerack. Its own, set on each
+  phase and needing no Paragon TV at all; or Paragon TV's, taken from the
+  preset of the same name -- which is why the names match.
+- Switching to Paragon TV keeps the local times rather than clearing them, so
+  switching back brings them with it. A phase Paragon TV has no time for does
+  not run at all, because falling back to a local time would fire it at an
+  hour nobody set.
+- A phase runs once a day, recorded on disk, and is marked as run before it
+  runs -- the same rules a scheduled sequence follows, for the same reasons.
+
+v2.14.0
+- Reracks are now called sequences. The name is wanted for the layer above:
+  a rerack becomes a named preset holding nine phases, each of which can point
+  at a sequence, so one sequence can be used at several points in a day.
+- Sequences you had already built are carried over automatically, along with
+  the record of when each last ran -- otherwise the rename would have re-run
+  everything that had already gone today.
+- RunScript(script.paragon.govee,action=rerack,...) still works. It is what
+  this was called until now, and a keymap holding one should not stop working
+  over a rename.
+
+v2.13.0
+- A rerack can now follow Paragon TV. Paragon TV has a Rerack of its own -- a
+  nine-phase preset macro system with one preset per day -- and a rerack here
+  can hang off one of those phases instead of keeping its own clock, so the
+  lights come up when the channel does and the room goes dark when the box
+  shuts down.
+- It runs whenever that phase falls for whichever preset today is. The same
+  rerack runs at 07:00 on an Alpha day and 08:00 on a Sigma day, because
+  Paragon TV's weekly table decides, not a fixed time here.
+- Following a phase replaces the rerack's own time and days rather than adding
+  to them. Two schedules on one rerack would be two answers to one question.
+- Nothing runs on a day Paragon TV has no preset for, on a phase a preset does
+  not carry -- the satellite presets have no maintenance phase -- or while
+  Paragon TV's own preset system is switched off. A phase whose time moves
+  re-arms the rerack, because the record holds the time as well as the date.
+- New "What Paragon TV says about today" lists today's preset and every phase
+  time it holds, so a phase can be checked before it is relied on.
+- Paragon TV's settings are only ever read, never written, and are read the
+  way Paragon TV reads them: the day settings hold an index rather than a
+  name, and reading one as a name would find nothing without saying so.
+  Paragon TV needs no change and does not need to know this exists.
+
+v2.12.0
+- A rerack can now run itself: "Runs:" in the rerack editor gives it a time
+  and the days it applies to, so "Ignition" can run on Saturdays at 6pm.
+- The time is read forgivingly. 18:00, 6pm, 6:30 PM and 1800 all mean the same
+  thing, which matters when it is being typed on a remote control.
+- Both a time and at least one day are needed. Either alone is a schedule that
+  can never come round, so it counts as unscheduled until it has both.
+- A scheduled rerack runs once per day, recorded on disk so restarting Kodi
+  does not re-run it. A few minutes late still counts, because Kodi is not
+  always awake at the exact minute; an hour late does not, because a rerack
+  that lifts the lights at six should not do it at seven.
+- It is marked as run before it runs, not after: a rerack that failed half way
+  would otherwise be due again on the next tick and every tick after that.
+- Moving a schedule later in the same day lets it run again. The record holds
+  the time as well as the date, on purpose.
+- Firing happens in the background service, which already stops cleanly on
+  shutdown -- so closing Kodi during a rerack full of pauses does not wait for
+  it to finish.
+- Deleting a rerack forgets when it last ran, so a new one given the same name
+  does not inherit a day it never had.
+
+v2.11.0
+- The commands a scene sends are now editable. They have worked in the engine
+  since v1.1 but there was no way to add one short of editing scenes.json by
+  hand: "Commands to send" in the scene editor picks a device that has learned
+  codes and one of its codes, so a single "Movie Night" can dim the lights and
+  switch the amplifier on.
+- Tuya plugs: "After a power cut" sets what the relay does when mains power
+  returns -- stay off, come back on, or remember how it was. It is a setting
+  on the plug, so it covers every outlet on it and holds whether or not Kodi
+  is running. The value is read from the plug rather than remembered here, and
+  a plug without one says so rather than showing a made-up setting.
+- "Switch on" and "Switch off" now appear for any device that switches. They
+  were written when Tuya was the only plug driver and were gated on needing a
+  local key, which quietly denied a Kasa plug the two rows it most wants.
+- The scene editor is built from rows with handlers rather than a list read
+  back by index. It had grown a row four times, and each time the numbering
+  under it had to be re-counted by hand.
+
+v2.10.1
+- Fixed a rerack whose steps included a scene switching every plug in the
+  house. The scene was doing it, not the plug step beside it.
+- A scene that names no targets now applies to what it can actually describe,
+  rather than to every enabled device. Scenes predate plugs: naming no targets
+  meant "all the lights" because lights were all there was, and when plugs
+  were added to the device list "all" silently widened to include them. A
+  colour scene then switched every plug as a side effect of the power setting
+  that came with the colour.
+- A scene that only says "off" still reaches everything, because off is
+  something a plug can be. A scene that names its targets is honoured exactly,
+  which is how a plug joins a colour scene deliberately.
+- The scene editor now says which "all" it means: "all colour devices" or
+  "all devices". It said "all lights", which stopped being true.
+
+v2.10.0
+- Reracks: ten ordered steps run as one, under "Reracks..." on the first
+  screen. Named after the Paragon TV preset macro system and shaped like it --
+  a fixed set of numbered slots rather than a list you grow, so a rerack has
+  the same shape every time you open it and slot 4 is always slot 4.
+- A step is three choices in the order you would say them: what kind of thing,
+  which one, and what to do to it. Scene, or a device of any driver with On,
+  Off, Toggle or one of its learned infrared commands.
+- Each step can hold a pause afterwards. A television told to switch on and
+  change channel in the same breath will miss the second command, and this is
+  the only way to say so.
+- A failing step does not stop the ones after it. Every failure is collected
+  and reported together at the end, because a rerack is a list of separate
+  intentions and an unplugged plug is no reason to leave the room dark.
+- Steps refer to devices by id, so renaming a device does not break a rerack
+  that used it. A rerack written by hand can name a device instead.
+- A long rerack runs behind a progress dialog that can be cancelled part way.
+- Every rerack is a RunScript() target:
+  RunScript(script.paragon.govee,action=rerack,name=Wind Down)
+
+v2.9.0
+- When some Kasa plugs accept the account and others refuse it, the add-on now
+  says which of two quite different things is happening. A plug never bound to
+  a TP-Link account answers with no credentials at all, so it works whether
+  the details in Settings are right or wrong -- which means a mix of working
+  and failing plugs can have a single cause, and it looks like nonsense until
+  you know which kind each plug is.
+- "Test connection" now reports whether your account was what got in, or
+  whether that plug needed no account and so proves nothing.
+- TP-Link's own published setup credentials are tried as well, which a device
+  in setup state answers to.
+- A failed handshake logs its seeds and the hash the device returned. Those
+  contain no password and cannot be used to derive one, but they are enough to
+  work out offline what the device actually wants.
+- New tools/kasa_klap_probe.py asks a plug directly which credentials and
+  which hash scheme it wants, trying more variants than the add-on
+  implements. The password is prompted for and never printed, stored or sent
+  anywhere but the plug.
+
+v2.8.2
+- Fixed "'ascii' codec can't decode byte 0xcc in position 0" when switching a
+  later Kasa plug. A Python 2 trap, and the ordinary case rather than an edge
+  one: a device address read back from devices.json is unicode, because that
+  is what json.load produces on Python 2. That made the request URL unicode,
+  which made the Host header unicode, and Python 2's httplib joins the headers
+  into one string before appending the body -- so the binary handshake payload
+  was implicitly decoded as ascii and failed on its first random byte.
+- Every URL and header value in an HTTP request is now the interpreter's own
+  str type. The same latent fault was in the Govee cloud client and is fixed
+  there too, before it had a chance to surface.
+- Two more implicit decodes removed from the KLAP path, both the same shape.
+
+v2.8.1
+- A device whose state could not be read was always blamed on Govee. The
+  dialog named UDP port 4002 -- the port Govee's status reply uses and which a
+  Kasa plug has never heard of -- so a Kasa or Tuya failure was reported as a
+  Govee one and the real reason was thrown away.
+- It now asks the driver again through its own connection test, which does
+  report a reason, and shows that instead. Govee keeps the port explanation,
+  because Govee is the one driver with no connection test and the one whose
+  status read contends for a well-known port.
+- A plug was being offered "Identify (flash this light)", which it cannot do,
+  and no connection test, which it can. Identify is now offered only to
+  something that can show a colour, and a connection test to any device whose
+  driver has one.
+- Fixed a KLAP error message printing a literal backslash-n instead of a line
+  break.
+- The KLAP handshake now also tries blank credentials, which is what a device
+  never bound to a TP-Link account uses. Nothing in the announcement
+  distinguishes one, and the device's own handshake hash says which is right.
+
+v2.8.0
+- Later Kasa hardware is now supported. An HS103 hardware v2 and an HS103
+  hardware v5 are the same model number in the same box, and speak entirely
+  different protocols: the v2 answers an open protocol on port 9999, and the
+  v5 does not answer port 9999 at all. That is why a search found one plug and
+  not the others, and no amount of sweeping was ever going to fix it.
+- Later hardware speaks KLAP over HTTP, and will not answer until both ends
+  have proved they know the password of the TP-Link account the plug is
+  registered to. Enter that account under Settings -> Kasa. It is used on your
+  own network only -- nothing is sent to TP-Link -- but it is stored in Kodi's
+  settings in plain text, which is worth knowing.
+- A search now sends both generations' queries together, since which one a
+  plug is cannot be known before asking. Later hardware announces on a
+  different UDP port and says which protocol it speaks, so it is listed and
+  named before an account is entered, and says what it needs rather than
+  looking broken.
+- Two credential hash schemes exist and the device does not say which it
+  wants. Both are derived and compared against the hash the device returns in
+  its handshake, which is a definite answer rather than a guess.
+- Nothing changes for older hardware: no account, no key, exactly as before.
+  A device cached before this release is treated as the older protocol.
+
+v2.7.2
+- The Kasa sweep was covering the wrong subnet, so a search still found only
+  the plugs broadcast could reach. It worked out which subnet to sweep from
+  this machine's own addresses, which on a box with a VPN, a container bridge
+  or an unhelpful hostname is a confident wrong answer -- and sweeping the
+  wrong /24 looks exactly like sweeping the right one and finding nothing.
+- The range now comes from every device already known to be on the network:
+  one the search has just found, and anything already in the device list,
+  whatever its brand. A Govee bulb's address states which subnet the house is
+  on better than this machine's own can.
+- The Kasa diagnostic now reports what the search did rather than only what it
+  found: how many each pass turned up, which subnet was swept and how many
+  hosts that covered, and which addresses it went out from. Reporting only the
+  devices could not tell "the sweep ran and they are not there" apart from
+  "the sweep never ran", which need opposite responses.
+
+v2.7.1
+- Fixed a Kasa search finding only some of the plugs. Two causes, one mine.
+- Mine: the search sent from a socket it closed immediately afterwards. A Kasa
+  device answers to the port the request came from, so every reply to those
+  sends was discarded, and only the devices that happened to answer the one
+  send from the socket that stayed open were ever found.
+- Not mine: broadcast traffic. Mesh access points and guest networks routinely
+  drop or fail to flood it, which reaches some devices and not others. After
+  broadcasting, the search now addresses every host on the subnet directly,
+  which does not depend on broadcast working at all. The Kasa app broadcasts
+  too, so it can show fewer devices than this does for the same reason.
+- When the sweep turns up devices the broadcast missed, the search says so.
+  Silently working around a network fault would hide it.
+- The broadcast now goes out three times rather than once. UDP has no
+  retransmission, and several devices answering at once is exactly when one
+  goes missing.
+- A search stops as soon as everything has gone quiet instead of sitting out
+  its whole window, so finding everything is usually about a second.
+
+v2.7.0
+- TP-Link Kasa plugs are now supported, as the fourth driver: HS100, HS103,
+  HS110 and the KP series.
+- Nothing to set up. No account, no local key, no protocol version to match --
+  a Kasa plug that answers a search can be switched with what the search
+  returned. Next to Tuya, which needs a cloud project and a 16-character key
+  first, that difference is the vendor's rather than the add-on's.
+- Devices arrive already named. Whatever a plug is called in the Kasa app comes
+  back in its system info, so there is nothing to identify one bulb at a time.
+- Multi-outlet models report their outlets in system info, so a KP303 or HS300
+  is listed one device per outlet under the names those outlets already have.
+  A single plug stays a single device.
+- Kasa obfuscates its JSON with a running XOR rather than encrypting it, which
+  is why no key is needed and why anything on your network can switch these
+  plugs. True before this add-on existed, and worth knowing on a shared
+  network.
+- New Kasa entry under "Diagnose device search": it reports which addresses the
+  broadcast went out from and names the causes in order. It also names the one
+  cause with no workaround -- newer TP-Link firmware on some models has closed
+  the local protocol and talks only to the cloud.
+
+v2.6.1
+- Renamed the last of "Paragon Govee" to "Paragon Home": every file header, the
+  settings page, the README, and the session module and class, which were still
+  paragon_govee.py and ParagonGovee.
+- The add-on id stays script.paragon.govee deliberately. Kodi names the settings
+  folder after the id, so changing it would strand every device name, scene,
+  colour, learned IR code and Tuya key in a directory the add-on no longer
+  reads, and break any keymap holding a RunScript(script.paragon.govee,...)
+  line.
+- govee_lan.py, govee_cloud.py and GoveeController keep their names for the same
+  kind of reason: those really are the Govee driver rather than the add-on.
+- Older changelog entries keep the old name. One of them records the rename
+  itself, and rewriting it would make it describe nothing.
+
+v2.6.0
+- The main menu is now one row per kind of device -- Govee, Broadlink, Tuya --
+  rather than one row per device. With three drivers and forty devices the
+  flat list ran off the screen, and a Broadlink blaster sat among the bulbs
+  offering a brightness it does not have.
+- Every menu below the first now offers only what that kind of device can
+  actually do. A plug gets Toggle, On, Off and a status read; a blaster opens
+  straight into its learned codes instead of a light menu; colour and
+  brightness appear only where there is colour and brightness.
+- Manage devices and the name-lights-one-by-one walkthrough are scoped to the
+  driver they were opened from.
+- Only Govee rows carry a [LAN] or [LAN+CLOUD] tag. Govee is the only driver
+  that can reach a device more than one way, so tagging a Tuya plug [LAN]
+  stated the only possibility it had.
+- A driver is listed once it has found something; a dead row is worse than no
+  row. "Diagnose device search" stays on the first screen, because the time
+  it is needed is when a driver found nothing and so has no menu.
+
+v2.5.0
+- Multi-outlet plugs get an "All outlets" entry that switches the whole box,
+  for a bedtime scene or a leaving-the-house button.
+- There is no master relay to switch: nothing in a Tuya socket's instruction
+  set turns the box off as a unit, and the phone app's "all off" is every
+  outlet set in one command. This does the same, so the outlets go together
+  rather than in sequence and it costs one round trip instead of one per
+  outlet.
+- The whole-plug entry reads as on when anything is drawing power, not only
+  when everything is. Requiring all of them would report a strip with one
+  outlet live as off, and the button that followed would turn it further on.
+- A bulk action such as "everything off" now uses the whole-plug entry and
+  skips its outlets, which is the same result in a quarter of the packets. A
+  scene is deliberately left alone, since a scene can tell outlets different
+  things and folding them would silently drop one.
+- Which outlets the entry covers is recorded when the plug is found, so it
+  keeps working after a restart without another round trip. One saved before
+  this release falls back to every socket datapoint Tuya defines, which a
+  plug ignores where it has none.
+
+v2.4.0
+- Tuya protocol 3.4 is now driven, which is what the GHome WP9 speaks. 3.4 is
+  a different protocol wearing the same version number: it negotiates a
+  session key on every connection, signs each packet with HMAC-SHA256 rather
+  than a CRC32, renumbers both verbs, and moves the version header inside the
+  encryption instead of in front of it.
+- A wrong key on 3.4 is caught at the handshake, where the HMAC gives a
+  definite answer, rather than several steps later as a reply that will not
+  decrypt.
+- Not every 3.4 reply carries a return code and nothing in the header says
+  which do. Every payload is AES-ECB ciphertext, so the reading that leaves a
+  whole number of blocks is the right one -- a check against the format
+  rather than a guess between two options.
+- 3.5 is still not driven: it encrypts with AES-GCM, which is a different
+  cipher rather than a bigger version number. A 3.5 plug is discovered,
+  listed, and says which version it speaks.
+
+v2.3.0
+- Tuya smart plugs can now be switched, not just found. Control is LAN only:
+  the cloud account is used once to fetch a local key and never again.
+- Multi-outlet plugs are listed one device per outlet. A three-outlet strip is
+  three independent switches in one box, and listing it as a single device
+  would mean a scene could only turn all of it on or all of it off.
+- Which outlets exist is read from the plug rather than guessed from a table
+  of product ids, so a plug nobody has heard of splits correctly too. Mains
+  outlets and USB banks are told apart from countdown timers, relay memory and
+  the child lock.
+- A single-outlet plug stays a single device rather than being called
+  "Outlet 1", and an entry cached before this release still switches.
+- Outlets of one plug share a single status round trip, which also keeps their
+  readings consistent with each other.
+- One key covers every outlet of a plug: it belongs to the hardware, so it is
+  not typed in three times.
+- New "Test connection" on a keyed device, and "Switch on"/"Switch off" in its
+  own menu. Sixteen characters typed on a remote is an easy thing to get one
+  keystroke wrong, and this says so immediately instead of leaving a plug that
+  silently will not switch.
+- A wrong key is now named as the likely cause. The device refuses the request
+  and its reason comes back encrypted under the key we do not have, so the
+  honest reading of an unreadable error on this protocol is a key mismatch --
+  better than showing the user a character decoding failure.
+- Protocol 3.1 through 3.3 are driven. 3.4 and 3.5 negotiate a session key
+  first; a plug on one of those is still discovered and says which version it
+  speaks rather than failing obscurely.
+- Scenes ask the driver what a device can do instead of what a Govee bulb
+  lists. A plug in a scene is switched and sent nothing else, so one scene can
+  drive bulbs and plugs together.
+- The device menu is built from what the device actually is, rather than a
+  list read back by position. Every new device type used to shift the
+  numbering under the rows below it.
+
+v2.2.2
+- Dialogs say "Paragon Home" rather than "Paragon Govee". The rename in
+  v2.0.0 changed the manifest but left the name hardcoded in every dialog, so
+  a Tuya plug was reporting itself under the old Govee name.
+- The name now comes from the add-on itself, so the next rename cannot miss a
+  dialog.
+- The first-run prompt asks about devices rather than lights, and the unkeyed
+  Tuya warning is short enough not to be cut off by a skin.
+
+v2.2.1
+- New Tuya search diagnostic, under "Diagnose device search..." on the main
+  menu, which now offers one per driver since each fails its own way.
+- It reports whether each Tuya port could be opened, counts every datagram
+  that arrived including ones it could not parse, and dumps the first few as
+  raw bytes to kodi.log. Silence, a port held by another program, and traffic
+  that is not Tuya are three different problems with three different answers,
+  and a search that finds nothing cannot tell them apart.
+- When nothing is heard it lists the causes in order of likelihood: inbound
+  UDP blocked for Kodi by the firewall, the plug on a different network or
+  SSID from Kodi, the plug not on WiFi at all, or the device not being Tuya.
+
+v2.2.0
+- Finds Tuya smart plugs, as the third driver. That covers GHome, Gosund,
+  Smart Life and most no-name plugs, which are all the same platform.
+- Discovery is passive: Tuya devices announce themselves by UDP broadcast
+  rather than answering a probe, so the search listens on ports 6666 and 6667
+  for at least one announce interval rather than doing a quick sweep.
+- Both broadcast forms are handled -- clear 3.1 and AES-encrypted 3.3+ -- and
+  both payload offsets are tried, since neither is announced and guessing
+  wrong would mean silently finding nothing.
+- Added AES-128-ECB, which Tuya uses where Broadlink uses CBC. Verified
+  against the NIST SP 800-38A ECB vector.
+- Switching a plug needs its local key, which exists only in Tuya's cloud and
+  is never offered by the device. A plug without one is still discovered,
+  listed and nameable, and says what it needs rather than looking broken.
+  "Set local key" in a plug's Manage devices menu takes it.
+- Device ids keep their original case alongside the upper-cased matching
+  form. Tuya ids are lower case and go on the wire verbatim, so upper-casing
+  one would produce an id the device disowns.
+
+v2.1.2
+- Supports the newer Broadlink data payload layout. RM4-family devices and
+  later "RM Mini 3" units prefix the payload with a two byte length; RM2 and
+  RM3-era hardware, including the RM Pro, does not. Only the older layout was
+  implemented, so a newer device authenticated perfectly and then refused
+  every command with error -5.
+- The layout is guessed from the device type code and then corrected by
+  experience: a command that fails is retried the other way, and whichever
+  works is remembered for the rest of the session. Hardware sold as "RM Mini
+  3" spans both generations, so the type code alone cannot be trusted.
+- A command that fails both ways reports the original error rather than
+  whatever the speculative retry produced, and does not flip the setting.
+
+v2.1.1
+- Broadlink device errors are decoded into words and reported as signed
+  values, which is how every reference writes them. 0xffff is error -1,
+  "Authentication failed".
+- An authentication error now carries what to do about it: the device is
+  almost certainly locked to the Broadlink app. Turn off "Lock device" in the
+  app, and close the app afterwards -- some firmware refuses LAN control while
+  the app is holding the device.
+- Authentication failures say which step failed. Authentication happens
+  lazily on the first command, so a locked device previously looked as though
+  learning had failed rather than the handshake.
+- New "Test connection" on an emitter's Commands menu. It authenticates and
+  reports the result, so a device can be checked without trying to learn a
+  code and reading the failure sideways.
+
+v2.1.0
+- Broadlink RM support, as the second driver. Discovery, authentication, IR
+  learning and sending, all over the LAN with no Broadlink account and no
+  cloud.
+- Ships a pure-Python AES-128-CBC, because the Broadlink protocol encrypts
+  every packet and Kodi 17.6's Python 2.7 has no crypto library. Verified
+  against the FIPS-197 AES-128 vector and the NIST SP 800-38A CBC vector.
+- An RM appears in Manage devices with a Commands entry rather than
+  Identify: it has no light to flash. From there you can learn a code, send
+  one, or delete one.
+- Learning puts the device into learning mode and polls for up to 30 seconds
+  while you press the button on your remote; it can be cancelled.
+- Learned codes are stored in broadlink_codes.json in the add-on profile,
+  alongside scenes, devices and colours.
+- Scene actions can now fire a learned code, so one scene dims the lights and
+  switches the amp on.
+- The device type code is persisted with the device. Broadlink puts it in
+  every packet header, so guessing it after a restart would build packets the
+  device silently ignores.
+
+v2.0.0
+- Restructured around a driver interface, so vendors other than Govee can be
+  added without touching the device registry, the scene engine or the menus.
+  Govee becomes the first driver. Nothing about your lights, scenes, colours
+  or names changes, and the add-on id is unchanged so your saved data carries
+  over untouched.
+- New Hub layer routes every device operation to the driver that owns it.
+  Devices record which driver found them; a devices.json written before this
+  records none and is read as Govee, which is what it is.
+- Devices now report capabilities (power, brightness, colour, colour
+  temperature, state, commands) rather than the scene engine assuming every
+  device is a colour bulb. Only what a device claims is ever asked of it.
+- Scenes gain actions: {'device': id, 'command': name}. That is how a scene
+  reaches a device with no state to set -- an IR blaster has no colour, it
+  has "AVR Power" -- so one scene can dim the lights and switch the amp on.
+- One driver failing a search no longer hides the others, and state reads are
+  grouped per driver so Govee keeps its single-socket bulk sweep.
+- The add-on is now called Paragon Home. The id stays script.paragon.govee so
+  no reinstall is needed and no saved data moves.
+
+v1.7.1
+- A cycle step now sends only the colour. Power and brightness are already
+  where the previous step left them, so re-sending them was two thirds of the
+  traffic for no visible effect -- with 25 lights and retries, roughly 150
+  datagrams a step rather than 50.
+- Scene application paces its sends a few milliseconds apart. A burst of
+  datagrams to every light at once is the shape of traffic consumer access
+  points drop, which was already measured to cost status replies on this
+  hardware. Over 25 lights the whole pause is about a tenth of a second, and
+  a dropped colour command during a cycle leaves a bulb visibly stuck until
+  the next tick.
+
+v1.7.0
+- Mix scenes can cycle. In the scene editor, "Cycle colours" sets how often
+  every light moves along to the next colour in the mix: 15 seconds up to 15
+  minutes, or off.
+- Stepping rotates the arrangement rather than re-dealing it. That keeps the
+  even spread exactly -- a 9/8/8 split becomes 8/8/9, never 12/7/6 -- and
+  guarantees every light actually changes colour, which a fresh random deal
+  would not.
+- The background service does the stepping, so cycling continues while you
+  browse Kodi, and carries on after a Kodi restart.
+- Applying any other scene stops a running cycle, so dimming for a film is
+  not overwritten a minute later by a party still stepping in the background.
+  The main menu grows a "Stop cycling" row while one is running.
+- Setting a cycle warns first if the lights are driven over the Govee cloud
+  and the interval would exceed the daily call quota. 25 cloud lights on a
+  one-minute cycle is about 36,000 calls a day against a limit near 10,000.
+  Cycling is really a LAN feature.
+- Lights added after a cycle starts are dealt in on the next step rather than
+  being left on whatever they were showing.
+
+v1.6.0
+- Scenes can now hold a mix of colours. In the scene editor choose
+  Appearance -> "Mix of colours (spread over the lights)..." and tick as many
+  saved colours as you like; applying the scene deals them across the lights.
+- The spread is even, not merely random: each colour is used floor(n/k) or
+  ceil(n/k) times, so 25 lights and 3 colours is 9/8/8 rather than whatever
+  chance produces. Which light gets which is shuffled, so the same scene
+  arranges differently every time it is applied.
+- Which colour gets the spare light is also randomised. Repeating and
+  truncating the colour list alone would hand it to the first colour every
+  single time, which shows up as a bias over repeated applications.
+- Mix colours are copied into the scene rather than referenced by name, so
+  editing or deleting a palette colour later cannot silently change or empty
+  a scene that was already built and tested.
+- A per-light entry from a capture still wins over the mix, so the two
+  features compose rather than fighting.
+
+v1.5.0
+- The colour list is now editable. "Manage colours..." at the bottom of any
+  colour menu lets you add a colour by hex code and name it, rename it,
+  change its hex, move it up or down the list, delete it, or reset the whole
+  list to the built-in set.
+- Colours are stored in palette.json in the add-on profile, alongside
+  scenes.json and devices.json, so they survive upgrades and can be
+  hand-edited or copied to another Kodi box.
+- Colour rows now show their hex, e.g. "Paragon Purple  #963CDC".
+- The saved colours are what the scene editor offers too, so a colour added
+  once is available everywhere.
+- RunScript(action=color) accepts a saved colour name as well as a hex code,
+  so a colour on the speed dial can be bound to a remote button by name.
+- The built-in colours were previously a hardcoded list in the code; they are
+  now just the seed for the editable one.
+
+v1.4.0
+- A light that does not answer a search is no longer dropped from the device
+  list. It used to be erased along with its name and its enabled flag, so one
+  sleeping WiFi bulb during a refresh could undo a trip around the house. Its
+  entry is now kept as it was, and the refresh summary says how many lights
+  did not answer.
+- New "Forget this light" in a light's Manage devices menu, for one that has
+  genuinely been removed rather than being temporarily quiet.
+- Names are unaffected by switching transports: a name that is not the
+  model-plus-id placeholder is carried across every refresh, so names picked
+  up from the Govee cloud stay after switching to LAN only. Now covered by a
+  test that walks that exact round trip.
+
+v1.3.1
+- Identify now flashes 10 times rather than 3 -- about eight seconds, long
+  enough to walk into the next room and still catch it.
+- Identify shows a progress dialog and can be cancelled, so it stops the
+  moment the light is spotted instead of having to be waited out.
+- Identify puts the light back to the state it was in. It used to leave the
+  bulb switched on regardless, so identifying a light that was off silently
+  turned it on for good.
+
+v1.3.0
+- New "Name lights one by one..." at the top of Manage devices. Each light
+  comes on bright magenta in turn and stays lit while the keyboard is up, so
+  the light you are naming is on the wall in front of you as you type. It is
+  put back to its previous state before the walk moves on, and cancelling the
+  keyboard stops the walk keeping every name entered so far.
+- When some lights are already named, the walk offers to cover only the ones
+  still on their placeholder name.
+- Manage devices rows are now (label, handler) pairs like the other menus.
+- Extracted scenes.apply_settings(), now shared by scene application, the
+  status round-trip's restore step and the naming walkthrough, so the
+  brightness-before-colour ordering lives in one place instead of three.
+
+v1.2.1
+- Confirmed the Govee colour format from real codes out of the app
+  (FF3C447F, FF7F3C3C): it is AARRGGBB with the alpha always FF. Read the
+  other way round those would mean alphas of 7F and 3C -- bulbs at 50% and 23%
+  transparency -- so AARRGGBB is the only sensible reading. No behaviour
+  change; the inference already produced this. Both codes are now test cases,
+  along with the case where a Govee colour ends in FF and the ambiguous
+  alpha-first default is what keeps it correct.
+
+v1.2.0
+- Colour entry now accepts the 8-digit hex codes the Govee app uses, not just
+  6-digit ones. Pasting a Govee code used to be rejected outright.
+- Which end the alpha byte sits on is inferred rather than assumed: Android
+  writes AARRGGBB, CSS writes RRGGBBAA, and Govee documents neither. An alpha
+  in a colour picker is almost always FF, so whichever end is FF is taken as
+  the alpha; when both ends are FF or neither is, the readings are genuinely
+  indistinguishable and alpha-first wins.
+- The confirmation says how a code was read ("read as AARRGGBB"), because
+  dropping the alpha off the wrong end silently produces a different colour
+  and that should be visible, not a surprise on the wall.
+- RunScript(action=color) shares the same parser, so keymaps and favourites
+  accept Govee codes too.
+
+v1.1.5
+- Documentation only. The status round-trip has now been run on real hardware:
+  an H6008 set to RGB 255,0,255 at 40% over the LAN reported back exactly that.
+  So devStatus on this model is honest -- it reports the last state set over
+  the LAN, and a cloud-applied Govee app scene layered on top is invisible to
+  it. The README said this was unknown; it now says what was measured, and
+  gives the steps for building a scene in Kodi rather than capturing one.
+
+v1.1.4
+- New "Check status reporting..." on a single light's menu, also reachable as
+  RunScript(script.paragon.govee,action=verifystatus). It sets the bulb to a
+  known colour, reads the status back, reports whether the two agree, and puts
+  the bulb back. Capture, Toggle and Show status all trust devStatus, so
+  whether a model keeps it up to date decides whether those features can work
+  at all -- and no single capture can tell a stale reading apart from a light
+  that something else had set.
+- The probe uses a second colour when the bulb already shows the first, since
+  probing with the colour already displayed could not distinguish a stale
+  reading from a correct one.
+
+v1.1.3
+- Fixed a coloured bulb being captured as white. Govee reports both a colour
+  and a colour temperature, and they can disagree; taking the temperature
+  first meant a bulb showing pink alongside a stale 3800K reading was captured
+  as 3800K white. A tinted colour now wins, and a grey or zero colour -- which
+  carries no colour information -- still defers to the temperature.
+- The capture dialog now says what capture cannot see: the Govee LAN protocol
+  has no scene concept, so a bulb driven into a scene by the Govee app keeps
+  reporting whatever was last set locally. Capture records what the bulb
+  reports, which for an app-set scene is not what you are looking at.
+
+v1.1.2
+- Fixed capture appearing to hang. Any bulb the bulk status sweep missed was
+  re-read individually, and each of those re-binds UDP 4002 and waits out its
+  own timeout -- with 25 bulbs that is well over half a minute of the progress
+  bar sitting there. Only non-LAN devices fall back individually now; the bulk
+  sweep does its own retry round.
+- Bulk status now staggers its requests by a few milliseconds and retries the
+  bulbs that stayed silent. A burst of 25 datagrams is exactly what a consumer
+  access point drops, and WiFi bulbs in power-save routinely miss the first
+  packet, which left them missing from a capture.
+- Capture now detects the brightness scale. Govee documents brightness as
+  0-100 but some models report the raw 0-254 register; that was being clamped
+  to 100, which flattened every bulb above about 39% to full. The scale is
+  detected across the whole capture, because a single reading of 51 could be
+  51% or 20% and cannot be told apart on its own.
+- Capture writes every bulb's raw reading to kodi.log, and the confirmation
+  dialog now summarises what it read -- how many colour, white and off, and
+  the brightness spread -- so a wrong-looking capture is visible immediately.
+
+v1.1.1
+- "Capture lights as a scene..." is now on the main menu as well as inside
+  Scenes, where it was easy to miss.
+- The main menu title shows the running version, so a `git pull` can be
+  confirmed at a glance.
+- Main menu rows are now (label, handler) pairs like the rest of the menus,
+  which removes the last place where inserting a row could rewire the ones
+  below it.
+
+v1.1.0
+- New "Capture lights as a new scene..." in the Scenes menu. It snapshots what
+  every light is doing right now and saves it as a scene. This is the way to
+  get a Govee Tap-to-Run into Kodi: run it in the Govee app, then capture the
+  result. The saved copy replays over the LAN, so it needs no Govee account
+  credentials and no cloud call.
+- Scenes can now carry a different setting per light, not just one uniform
+  setting for all of them. Scenes without per-light entries are unchanged, and
+  a light with no entry falls back to the scene's own values.
+- Added bulk status reads: the whole set of lights is queried in one pass
+  instead of one bind and one timeout each. Capturing 25 bulbs now costs about
+  one timeout rather than the better part of a minute.
+- Cloud and LAN state readings are now normalised onto the same keys. The
+  cloud reported powerState where the LAN reported onOff, which pushed the
+  difference onto every caller.
+
+v1.0.2
+- LAN search now sends the scan from every local interface rather than only
+  whichever one the routing table prefers, which is what broke discovery on
+  multi-homed boxes (VPN, Hyper-V or docker bridge, wired plus wireless).
+- Added a plain broadcast fallback alongside the multicast scan, for networks
+  that drop or fail to flood 239.255.255.250.
+- New "Diagnose LAN search..." tool in the control panel, also reachable as
+  RunScript(script.paragon.govee,action=diagnose). It distinguishes the reply
+  port being held by another program, the scan failing to send, replies that
+  are not Govee, and total silence, and writes the full detail to kodi.log.
+- A failed bind on UDP 4002 now names the likely culprit instead of reporting
+  a generic error.
+- Fixed the diagnostic device count including one entry per probe path, which
+  would have reported several times the real number of lights.
+
+v1.0.1
+- Fixed the background service crashing on startup with "TypeError: an
+  integer is required". Kodi parses xbmc.Player constructor arguments in the
+  base type, before a subclass __init__ runs, so the player subclass must
+  take no arguments; the service now attaches itself after construction.
+- Player callbacks are inert before the service attaches and after it
+  detaches, so a callback arriving during startup or shutdown is a no-op.
+- Test stubs now reproduce Kodi's constructor-argument parsing for both
+  xbmc.Player and xbmc.Monitor, so this class of failure is caught off-device.
+
+v1.0.0
+- First release.
+- Govee LAN transport: multicast discovery, power, brightness, colour, colour
+  temperature and status, with no API key and no rate limit.
+- Govee Cloud transport as a fallback for lights without LAN Control.
+- Automatic per-device transport selection; LAN preferred when available.
+- Devices found on both transports are merged into one entry.
+- Control panel: per-light and all-lights power, brightness, colour and colour
+  temperature, plus device rename, enable/disable and identify.
+- User-editable scenes, seeded with Movie Night, Paused, Lights Up,
+  Warm Evening, Paragon Purple and All Off.
+- Playback lighting service: applies scenes on play, pause and stop, with
+  content-type, fullscreen and delay filters. Only restores on stop if it was
+  the thing that dimmed the lights.
+- RunScript() actions for keymaps and favourites, with optional per-light
+  targeting by name or device id.

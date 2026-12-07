@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.0.43
+
+- **Paragon Home runs on PR7-TV** (the master box): the owner's add-on (ARYEZ/script.paragon.home 2.82.0, its own
+  code unchanged, pinned in pr7tv/paragonhome/PIN) in a process of its own, with stand-ins for Kodi's modules that
+  ask PR7-TV what only the television knows and have it do what only it can. Its **web remote** (PIN, port 8778 as
+  set) works as on Kodi; its **TV tab** drives PR7-TV: the arrow / select / back / info keys, channel up / down, a
+  channel by number, play / pause, stop, volume up / down, quiet / louder, mute, the OSD (Playback) and codec
+  (Video Info) buttons, and Reboot the box.
+- PR7-TV publishes what Paragon TV did for it: the channel (PTV.Remote.Channel), the now-playing art
+  (PTV.NowPlaying.Landscape), browsing (PTV.Browsing), and what's on every channel (webremote_now.json, every
+  10 s: Paragon TV's WebRemoteSnapshot). Playback events reach Paragon Home's player (for its playback
+  lighting).
+- **Volume is Kodi's**: a percentage over 60 dB as Kodi maps it, turned into mpv's terms, so a preset's volume and
+  Paragon Home's quiet / normal levels sound as they did on the boxes (mpv's percentage was taken as-is before).
+- It starts on a standalone box when Paragon Home's settings are there (carried over from the box it ran on: the
+  installer and the first setup now take .kodi/userdata/addon_data/script.paragon.home too), and is started
+  again if it stops.
+
 ## 0.0.42
 
 - The home screen shows no name under the PARAGON TV mark while Paragon TV is selected (the mark says it); every

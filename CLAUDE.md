@@ -253,6 +253,14 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   venv per requirements, marked .complete; tidy), `audio.py` (carried device, else the HDMI with a screen from
   /proc/asound ELDs), `dialog.py` (whiptail in Paragon colours; `report` = serial lines for the boot test),
   `shares.py` (also used by tools/try_setup.py).
+- **Paragon Home** (owner, 2026-12-07: all of it, web remote TV tab first, then devices, then playback lighting;
+  runs on the master; satellites are slaved to the master): `pr7tv/paragonhome/addon` = ARYEZ/script.paragon.home
+  unchanged at PIN (tools/vendor_paragon_home.sh), run by `paragonhome/runner.py` (own process; os._exit after its
+  service returns, as Kodi ends it) with `paragonhome/kodi.py` stand-ins (settings over the add-on's defaults,
+  special:// paths, Monitor/Player, dialogs -> notifications) talking to the app over `paragonhome/bridge.py`
+  (JSON lines, Unix socket; the app answers on the Qt thread from redraw). App side: `ui/paragon_home.py` Link
+  (spawn/restart, PTV.* properties, engine/snapshot.py webremote_now.json, JSON-RPC/builtins -> keys / player /
+  volume / systemctl). Kodi volume semantics in MpvPlayer.set_volume (kodi_volume_to_mpv).
 - **The home screen** (owner, 2026-12-07): `ui/home.py` + `qml/Home.qml` from ARYEZ/skin.paragon (720p Home.xml,
   IncludesHome.xml: HomeMenuWraplist label, HomeMenuExtraInfo time/date; background PTVL BG.png), up while the TV is
   off. Items: the skin's main menu as the owner chose (Paragon TV starts the TV; Paragon Home added; Settings /

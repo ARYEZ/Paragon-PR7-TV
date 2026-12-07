@@ -1,0 +1,181 @@
+"""The line between Paragon Home (its own process, pr7tv.paragonhome.runner) and the PR7-TV app: JSON lines over a
+Unix socket.
+
+Paragon Home asks ({"id": n, "op": ..., ...} -> {"id": n, "result": ...} or {"id": n, "error": "..."}):
+
+    rpc       {"method", "params"}   Kodi JSON-RPC, the methods Paragon Home calls (Input.*, Player.*, Application.*)
+    builtin   {"command"}            Kodi builtins: Action(...), SetVolume(...), Reboot, RunScript(...), ...
+    property  {"window", "name"}     a window property (Paragon TV's PTV.* on the home window)
+    cond      {"condition"}          getCondVisibility
+    infolabel {"label"}              getInfoLabel
+    player    {"what"}               isPlaying / getPlayingFile / getTime / getTotalTime / title
+    window    {"which": "window" | "dialog"}   Kodi's id of the window / dialog showing
+    notify    {"heading", "message", "seconds"}
+    events    {}                     this connection then receives the app's events, one line each:
+                                     {"event": "playback", "what": "started" | "paused" | "resumed" | "stopped" | "ended"}
+
+The app answers on its own (Qt) thread: Server queues each request and the app calls Server.serve_pending() from its
+timer, so nothing Paragon Home asks reaches the television from another thread.
+"""
+
+import itertools
+import json
+import logging
+import os
+import queue
+import socket
+import threading
+
+log = logging.getLogger("pr7tv.paragonhome")
+
+TIMEOUT = 10.0
+
+
+class Server:
+    """The app's end. handler(request) -> result (raise to answer with an error); called by serve_pending()."""
+
+    def __init__(self, path, handler):
+        self.path = path
+        self.handler = handler
+        self.pending = queue.Queue()
+        self.listeners = []
+        self.lock = threading.Lock()
+        if os.path.exists(path):
+            os.remove(path)
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.bind(path)
+        os.chmod(path, 0o600)
+        self.sock.listen(8)
+        self.closed = False
+        threading.Thread(target=self._accept, name="paragon home bridge", daemon=True).start()
+
+    def _accept(self):
+        while not self.closed:
+            try:
+                connection, _ = self.sock.accept()
+            except OSError:
+                return
+            threading.Thread(target=self._serve, args=(connection,), daemon=True).start()
+
+    def _serve(self, connection):
+        reader = connection.makefile("r", encoding="utf-8")
+        try:
+            for line in reader:
+                try:
+                    request = json.loads(line)
+                except ValueError:
+                    continue
+                if request.get("op") == "events":
+                    with self.lock:
+                        self.listeners.append(connection)
+                    continue
+                done = threading.Event()
+                slot = {}
+                self.pending.put((request, slot, done))
+                if not done.wait(TIMEOUT):
+                    slot = {"error": "the television didn't answer"}
+                answer = dict(slot, id=request.get("id"))
+                connection.sendall((json.dumps(answer) + "\n").encode("utf-8"))
+        except OSError:
+            pass
+        finally:
+            with self.lock:
+                if connection in self.listeners:
+                    self.listeners.remove(connection)
+            connection.close()
+
+    def serve_pending(self):
+        """On the app's thread: answer what's waiting."""
+        while True:
+            try:
+                request, slot, done = self.pending.get_nowait()
+            except queue.Empty:
+                return
+            try:
+                slot["result"] = self.handler(request)
+            except Exception as error:              # noqa: BLE001 - told to the asker, not raised here
+                slot["error"] = str(error) or error.__class__.__name__
+            done.set()
+
+    def send_event(self, event):
+        line = (json.dumps(event) + "\n").encode("utf-8")
+        with self.lock:
+            listeners = list(self.listeners)
+        for connection in listeners:
+            try:
+                connection.sendall(line)
+            except OSError:
+                pass
+
+    def close(self):
+        self.closed = True
+        try:
+            self.sock.close()
+        finally:
+            if os.path.exists(self.path):
+                os.remove(self.path)
+
+
+class Client:
+    """Paragon Home's end (in the runner): call(op, **fields) -> result; raises OSError when the app can't be
+    reached or answers with an error."""
+
+    def __init__(self, path):
+        self.path = path
+        self.lock = threading.Lock()
+        self.ids = itertools.count(1)
+        self.sock = None
+        self.reader = None
+
+    def _connect(self):
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(TIMEOUT + 5)
+        self.sock.connect(self.path)
+        self.reader = self.sock.makefile("r", encoding="utf-8")
+
+    def call(self, op, **fields):
+        with self.lock:
+            request = dict(fields, op=op, id=next(self.ids))
+            for attempt in (1, 2):                 # the app may have restarted: connect again once
+                try:
+                    if self.sock is None:
+                        self._connect()
+                    self.sock.sendall((json.dumps(request) + "\n").encode("utf-8"))
+                    line = self.reader.readline()
+                    if not line:
+                        raise OSError("the app closed the connection")
+                    answer = json.loads(line)
+                    break
+                except (OSError, ValueError) as error:
+                    self._drop()
+                    if attempt == 2:
+                        raise OSError("PR7-TV can't be reached: %s" % error) from error
+        if "error" in answer:
+            raise OSError(answer["error"])
+        return answer.get("result")
+
+    def events(self, on_event, stop):
+        """Until stop is set: on_event(event) for each of the app's events (reconnecting as needed)."""
+        while not stop.is_set():
+            try:
+                sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                sock.connect(self.path)
+                sock.sendall(b'{"op": "events"}\n')
+                for line in sock.makefile("r", encoding="utf-8"):
+                    if stop.is_set():
+                        break
+                    try:
+                        on_event(json.loads(line))
+                    except Exception as error:      # noqa: BLE001 - one bad event isn't the rest
+                        log.warning("event %r: %s", line, error)
+            except OSError:
+                pass
+            stop.wait(2)
+
+    def _drop(self):
+        try:
+            if self.sock is not None:
+                self.sock.close()
+        except OSError:
+            pass
+        self.sock = self.reader = None

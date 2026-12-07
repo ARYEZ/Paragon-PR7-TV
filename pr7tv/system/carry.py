@@ -7,7 +7,9 @@ Taken (paths in LibreELEC's /storage, put at the same places in the new /storage
   PR7-TV looks; never part of PR7-TV's code: the font's licence, the pictures' size);
 - root's SSH keys (.ssh: the master's push key, the keys the satellites let in);
 - the box's name, time zone and fixed network address (LibreELEC's .cache/hostname, .cache/timezone,
-  .cache/connman) and Kodi's sound output (guisettings.xml).
+  .cache/connman) and Kodi's sound output (guisettings.xml);
+- Paragon Home's data (the master's: devices, scenes, sequences, the web remote's settings and PIN), which PR7-TV
+  runs from its own copy of the add-on (pr7tv/paragonhome).
 
 From where: the box's own LibreELEC disk when PR7-TV is installed over it (the installer reads it before
 the disk is wiped; `find_storage`), or another box over SSH (the first setup; `fetch`).
@@ -38,6 +40,8 @@ CARRIED = [
     (".cache/timezone", ".cache/timezone"),
     (".cache/connman", ".cache/connman"),
     (".kodi/userdata/guisettings.xml", ".kodi/userdata/guisettings.xml"),
+    # Paragon Home (the master's): its settings, devices, scenes, sequences, the web remote's PIN
+    (".kodi/userdata/addon_data/script.paragon.home", ".kodi/userdata/addon_data/script.paragon.home"),
 ]
 
 FSTAB_MARK = "# Paragon PR7-TV: the shares the channels play from"
