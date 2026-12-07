@@ -191,6 +191,10 @@ class App:
             self.view.resize(1280, 720)
             self.view.show()
         else:
+            # with no window manager (the standalone box) "full screen" is only a wish: the size is set too
+            screen = QGuiApplication.primaryScreen()
+            if screen is not None:
+                self.view.setGeometry(screen.geometry())
             self.view.showFullScreen()
 
     # -- the station ------------------------------------------------------------------------

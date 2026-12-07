@@ -23,6 +23,9 @@
   root@SAT:<data>/`) copies the cache's contents into the satellite's data folder and deletes everything else
   there (settings.xml, settings2.xml, the cache folder). The LibreELEC masters have no rsync and always took
   the scp route, which works; a Debian master would have rsync. PR7-TV now always takes the scp route.
+- PR7-TV sizes its window to the screen itself: with no window manager (the standalone box) Qt's "full
+  screen" alone left a 160x160 window.
+- The stick's boot menu starts PR7-TV after 5 seconds and shows Paragon TV's logo, not Debian's picture.
 - CI installs the image over a stand-in LibreELEC box in QEMU, starts the installed box with BIOS and UEFI and
   checks PR7-TV plays its channel there (tools/boot_test.py; screenshots on the ci-boot-screens branch).
 

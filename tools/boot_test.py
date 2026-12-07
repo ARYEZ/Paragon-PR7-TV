@@ -203,7 +203,9 @@ def main():
     m.stop()
     log = m.log()
     result(carried, "the installer found Paragon TV on the LibreELEC disk and took it")
-    result(ok, "installed: " + next((line for line in log.splitlines() if "PR7TV-INSTALL" in line), "(no report)"))
+    report = next((line[line.index("PR7TV-INSTALL"):] for line in log.splitlines() if "PR7TV-INSTALLED" in line
+                   or "PR7TV-INSTALL-FAILED" in line), "(no report)")
+    result(ok, "installed: " + report)
     result("Name: Alpha" in log and "Time zone: America/New_York" in log, "the box's name and time zone carried over")
     if not ok:
         (out / "result.txt").write_text("\n".join(results) + "\n")
@@ -225,7 +227,7 @@ def main():
 
     # 4. the stick, as a person starts it (UEFI, its own boot menu): the installer's first screen
     m = Machine(["-cdrom", str(iso), "-boot", "d"], work, "stick", uefi=True)
-    time.sleep(120)
+    m.wait_for("never", 150, frames=out / "boot", every=10)       # the menu's 5 s, then the stick's system
     shot = m.screenshot(out / "stick.png")
     m.stop()
     result(lit(shot) > 0.02, "the stick starts to the installer (%.0f%% lit)" % (100 * lit(shot)))
