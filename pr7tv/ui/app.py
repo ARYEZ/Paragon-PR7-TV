@@ -25,6 +25,7 @@ from ..engine.station import Station, step_note
 from ..engine.tv import Player
 from .episodes import EpisodeBrowser
 from .guide import Guide, tune_in_note
+from .home import Home
 from .fonts import load_font, metrics
 from .sidebar import SLIDE_SECONDS, Sidebar
 from .confirm import Confirm
@@ -150,7 +151,10 @@ class App:
         self.dialog = None            # Kodi's select dialog (Select) while one is up
         self.flow = None              # the speed dial's flow waiting on it (a generator: speeddial.py)
         self.after_dialog = None      # (when, row): the dialog's answer, once it has faded out
-        self.off_dialog = False       # the dialog is Paragon TV's error, up with the television off
+        self.off_dialog = False       # the dialog is up with the television off (Paragon TV's error, the home screen's)
+        self.home = Home()            # skin.paragon's home screen, up while the television is off
+        self.home_was_open = False
+        self.notes_from_thread = collections.deque()   # toasts from background work, shown by redraw
         self.episodes = None          # a show's seasons and episodes (EpisodeBrowser) while they're up
         self.favorites = None         # favorite shows: the list, the scan, the pop-up (Favorites)
         self.browser = None           # On Demand's file browser (FileBrowser) while it's up
@@ -200,6 +204,58 @@ class App:
             self.view.showFullScreen()
 
     # -- the station ------------------------------------------------------------------------
+
+    def home_select(self):
+        """The home screen's Select: Paragon TV starts the television, Settings / LibreELEC open the box's settings,
+        the Kodi add-ons on the menu say they aren't here yet."""
+        chosen = self.home.selected
+        if chosen == "paragontv":
+            self.turn_on()
+        elif chosen in ("settings", "libreelec"):
+            self.off_dialog = True
+            self.start_flow(self._box_settings())
+        else:
+            self.notify("%s isn't in PR7-TV yet" % self.home.view(True)["label"], heading="PR7-TV")
+
+    def _standalone(self):
+        from ..system import DATA
+        return os.path.realpath(self.station.data_dir) == os.path.realpath(DATA)
+
+    def _box_settings(self):
+        """Settings / LibreELEC on the home screen: the box's own settings, in Kodi's select dialog."""
+        import socket
+        import subprocess
+        from .. import __version__
+        row = yield ("select", "Settings", ["Check for updates now", "Restart the box", "Shut down the box",
+                                            "About this box"])
+        if row == 3:
+            try:
+                addresses = subprocess.run(["hostname", "-I"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                           timeout=5).stdout.decode().split()
+            except (OSError, subprocess.TimeoutExpired):
+                addresses = []
+            yield ("ok", "About this box", "Paragon PR7-TV %s\n%s  %s" % (
+                __version__, socket.gethostname(), "  ".join(a for a in addresses if ":" not in a)))
+            return
+        if row not in (0, 1, 2):
+            return
+        if not self._standalone():
+            yield ("ok", "Settings", "That's for a PR7-TV box: this is a try-out on a computer.")
+            return
+        if row == 0:
+            def check():
+                result = subprocess.run(["systemctl", "start", "pr7tv-update"], stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.DEVNULL)
+                ready = os.path.lexists("/opt/pr7tv/next")
+                self.notes_from_thread.append(("A new version is ready: it starts with the TV" if ready else
+                                               "PR7-TV is up to date" if result.returncode == 0 else
+                                               "Couldn't check for updates (no internet?)"))
+            threading.Thread(target=check, name="update check", daemon=True).start()
+            yield ("note", "Checking for updates...", "PR7-TV", 3.0)
+            return
+        verb, command = ("Restart", "reboot") if row == 1 else ("Shut down", "poweroff")
+        if (yield ("yesno", "%s the box" % verb, "%s this box now?" % verb)):
+            subprocess.Popen(["systemctl", command])
 
     def plan_has_it_on(self):
         """Starting up: on, unless the day plan has the television off right now (a box started mid-way through
@@ -364,6 +420,13 @@ class App:
             if self.playback:
                 self.playback.close()
         root.setProperty("guide", guide.view() if guide and guide.open else {"open": False})
+        home_open = tv is None or tv.stopped
+        if home_open and not self.home_was_open:
+            self.home.reset()                  # Paragon TV selected each time the television goes off
+        self.home_was_open = home_open
+        root.setProperty("home", self.home.view(home_open, self.clock()))
+        while self.notes_from_thread:
+            self.notify(self.notes_from_thread.popleft(), heading="PR7-TV")
         sidebar = self.sidebar.view(self.clock(), self.time_left()) if self.sidebar else {"open": False}
         root.setProperty("sidebar", sidebar)
         root.setProperty("speedDial", self.speed_dial.view() if self.speed_dial and self.speed_dial.open
@@ -856,8 +919,15 @@ class App:
         if self.dialog and (tv is None or tv.stopped or self.state is None):
             return self.select_key(key)          # Paragon TV's error, with the television off
         if tv is None or tv.stopped or self.state is None:
+            # the home screen (skin.paragon's Home window), up while the television is off
+            if key in (Qt.Key.Key_Up, Qt.Key.Key_Left):
+                self.home.up()
+                return True
+            if key in (Qt.Key.Key_Down, Qt.Key.Key_Right):
+                self.home.down()
+                return True
             if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
-                self.turn_on()
+                self.home_select()
                 return True
             if key in (Qt.Key.Key_Escape, Qt.Key.Key_Q):
                 self.quit()

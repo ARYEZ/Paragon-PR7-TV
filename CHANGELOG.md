@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.41
+
+- **The home screen** (skin.paragon's Home window, from ARYEZ/skin.paragon), up whenever the television is off,
+  as Kodi's was when Paragon TV was closed: PTVL BG.png, the time and the date on the left, the selected menu
+  item's name under the PARAGON TV mark, sliding in as the skin's does. Up / Down go round the menu: Settings,
+  **Paragon TV** (starts the television, rejoining the programming), Paragon Home, Paragon Paradex, Paragon
+  Add-ons, LibreELEC. Settings and LibreELEC open the box's settings in Kodi's select dialog: check for updates
+  now, restart or shut down the box (asked first), about this box (version, name, address). Paragon Home,
+  Paradex and Add-ons say they aren't in PR7-TV yet. It opens on Paragon TV each time the television goes off.
+
 ## 0.0.40
 
 - **A box that starts up follows the day plan**: started while today's preset has the television off (the

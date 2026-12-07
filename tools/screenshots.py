@@ -269,6 +269,18 @@ def main():
         app.processEvents()
         time.sleep(0.05)
     shot("19-slider")
+    pb.popup = None
+    pb.close()
+    root.setProperty("playback", {"open": False, "page": {"open": False}, "popup": {"open": False}})
+    from pr7tv.ui.home import Home
+    root.setProperty("view", {"on": False})
+    root.setProperty("home", Home().view(True, clock[0]))
+    for _ in range(12):
+        app.processEvents()
+        time.sleep(0.05)
+    image = view.grabWindow()
+    image.save(os.path.join(args.out, "20-home.png"))
+    print(os.path.join(args.out, "20-home.png"))
 
 
 if __name__ == "__main__":

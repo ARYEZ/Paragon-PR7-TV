@@ -413,3 +413,56 @@ print("PLAN START OK")
 '''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert "PLAN START OK" in run.stdout, run.stdout + run.stderr
+
+
+def test_the_home_screen_while_the_television_is_off(tmp_path):
+    """skin.paragon's home screen: up while the television is off; Paragon TV starts it."""
+    pytest.importorskip("PySide6.QtQuick")
+    code = r'''
+import os, sys, json
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["QT_QUICK_BACKEND"] = "software"
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
+from pr7tv.engine.config import write_settings_file
+from test_nfo import _episode
+from pr7tv.ui.app import App
+media = os.path.join(TMP, "media")
+for n in range(1, 3):
+    _episode(media, "Show %d" % n, 1, n, "Ep %d" % n, seconds=600, genre="Comedy")
+data = os.path.join(TMP, "data"); os.makedirs(data)
+write_settings_file(os.path.join(data, "settings2.xml"), {"Channel_1_type": "3", "Channel_1_1": "Comedy"})
+write_settings_file(os.path.join(data, "settings.xml"), {}, sort=True)
+json.dump({"video": [{"local": media, "recorded": "nfs://10.0.0.39/mnt/user/TELEVISION"}]},
+          open(os.path.join(data, "pr7tv.json"), "w"))
+clock = [1_800_000_000.0]
+qt = QGuiApplication([])
+app = App(data, windowed=True, clock=lambda: clock[0], schedule=False)
+app.station.scan()
+app.redraw()
+home = lambda: app.view.rootObject().property("home")
+assert home()["open"] and home()["label"] == "Paragon TV"
+app.key(Qt.Key.Key_Down, ""); app.redraw()
+assert home()["label"] == "Paragon Home"
+app.key(Qt.Key.Key_Down, ""); app.key(Qt.Key.Key_Return, ""); app.redraw()
+assert app.view.rootObject().property("note")["message"] == "Paragon Paradex isn't in PR7-TV yet"
+app.key(Qt.Key.Key_Down, ""); app.key(Qt.Key.Key_Down, ""); app.key(Qt.Key.Key_Down, ""); app.redraw()
+assert home()["label"] == "Settings"                       # round the menu
+app.key(Qt.Key.Key_Return, ""); app.redraw()
+assert app.dialog is not None and app.dialog.view()["heading"] == "Settings"
+app.key(Qt.Key.Key_Escape, "")
+for _ in range(5):
+    clock[0] += 0.1
+    app.redraw()
+assert app.dialog is None and not app.off_dialog
+app.key(Qt.Key.Key_Down, ""); app.redraw()
+assert home()["label"] == "Paragon TV"
+app.key(Qt.Key.Key_Return, ""); app.redraw()
+assert app.station.on and not home()["open"]
+app.station.turn_off(); app.redraw()
+assert home()["open"] and home()["label"] == "Paragon TV"
+print("HOME OK")
+'''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    assert "HOME OK" in run.stdout, run.stdout + run.stderr

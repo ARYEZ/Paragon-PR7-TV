@@ -1,0 +1,65 @@
+"""The home screen: skin.paragon's Home window (720p/Home.xml, IncludesHome.xml HomeMenuWraplist), shown whenever the
+television is off, as Kodi's home screen was when Paragon TV was closed.
+
+As the owner's skin draws it: PTVL BG.png (BackgroundItems46), and the selected main-menu item's name in one big
+FontSize_90 label under the PARAGON TV mark (a black copy, then a white one 3 px right and 4 px up), static (the
+wraplist navigating it, id 20, draws nothing and doesn't scroll); on the left the time (FontSize_200) and the date
+(FontSize_50, black then white 5 px right and down), HomeMenuExtraInfo; the window slides 35 px up and fades in
+(HomeMenu_OpenCloseSlideAnimation: CommonVisibleEffect). Up / Down go round the menu (the wraplist's onleft /
+onright are itself and a vertical wraplist wraps).
+
+The menu: the skin's main menu (shortcuts/mainmenu.DATA.xml) as PR7-TV can have it (the owner's choices,
+2026-12-07): Paragon TV starts the television (in the skin it opened Paragon TV's settings); Paragon Home added;
+Settings and LibreELEC open the box's own settings; Paragon Paradex and Paragon Add-ons, Kodi add-ons, stay on the
+menu and say they aren't in PR7-TV yet. TV Shows, Movies and Music aren't on it.
+
+No Qt here: App draws `view()` with qml/Home.qml.
+"""
+
+import datetime
+
+from .sidebar import kodi_time
+
+ITEMS = (
+    ("settings", "Settings"),
+    ("paragontv", "Paragon TV"),
+    ("paragonhome", "Paragon Home"),
+    ("paradex", "Paragon Paradex"),
+    ("paragonaddons", "Paragon Add-ons"),
+    ("libreelec", "LibreELEC"),
+)
+START = "paragontv"
+
+
+class Home:
+    def __init__(self, items=ITEMS):
+        self.items = list(items)
+        self.index = [key for key, _ in self.items].index(START)
+
+    def up(self):
+        self.index = (self.index - 1) % len(self.items)
+
+    def down(self):
+        self.index = (self.index + 1) % len(self.items)
+
+    def reset(self):
+        """Paragon TV selected again (each time the television goes off)."""
+        self.index = [key for key, _ in self.items].index(START)
+
+    @property
+    def selected(self):
+        return self.items[self.index][0]
+
+    def view(self, open_, when=None):
+        """when: the time now (a timestamp), for the clock and date (HomeMenuExtraInfo)."""
+        view = {"open": bool(open_), "label": self.items[self.index][1], "key": self.selected}
+        if when is not None:
+            view["time"] = kodi_time(when)
+            view["date"] = kodi_date(when)
+        return view
+
+
+def kodi_date(when):
+    """Kodi's System.Date, the region's long date (the boxes': USA): "Monday, December 7, 2026"."""
+    day = datetime.datetime.fromtimestamp(when)
+    return "%s, %s %d, %d" % (day.strftime("%A"), day.strftime("%B"), day.day, day.year)

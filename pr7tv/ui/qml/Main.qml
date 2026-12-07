@@ -18,6 +18,7 @@ Rectangle {
     property alias favorite: overlay.favorite
     property alias episodes: episodes.view
     property alias videoInfo: videoInfo.view
+    property alias home: home.view
     property bool blackout: false
     property string media: ""
     property string fontFamily: "Bebas Neue"
@@ -36,6 +37,7 @@ Rectangle {
 
         Overlay { id: overlay; media: screen.media; fontFamily: screen.fontFamily }
         Rectangle { anchors.fill: parent; color: "black"; visible: screen.blackout }   // black.png, 1920x1080
+        Home { id: home; media: screen.media; fontFamily: screen.fontFamily }      // the television off
         Guide { id: guide; media: screen.media; fontFamily: screen.fontFamily }
         SpeedDial { id: speedDial; media: screen.media }
         VideoInfo { id: videoInfo; media: screen.media }

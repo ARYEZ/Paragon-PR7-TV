@@ -253,6 +253,11 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   venv per requirements, marked .complete; tidy), `audio.py` (carried device, else the HDMI with a screen from
   /proc/asound ELDs), `dialog.py` (whiptail in Paragon colours; `report` = serial lines for the boot test),
   `shares.py` (also used by tools/try_setup.py).
+- **The home screen** (owner, 2026-12-07): `ui/home.py` + `qml/Home.qml` from ARYEZ/skin.paragon (720p Home.xml,
+  IncludesHome.xml: HomeMenuWraplist label, HomeMenuExtraInfo time/date; background PTVL BG.png), up while the TV is
+  off. Items: the skin's main menu as the owner chose (Paragon TV starts the TV; Paragon Home added; Settings /
+  LibreELEC = App._box_settings flow; Paradex / Add-ons = not yet; no TV Shows / Movies / Music). Flows started
+  with the TV off set App.off_dialog (else the off cleanup closes them).
 - **Starting up follows the day plan** (owner, 2026-12-07): App.plan_has_it_on / Scheduler.television_should_be_on;
   a box started during an off phase starts off. Not in Paragon TV.
 - **H.265 is never decoded** (owner, 2026-12-07): video.NEVER_DECODED (mpv's current-tracks/video/codec checked per
