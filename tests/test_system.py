@@ -393,10 +393,25 @@ def test_the_sound_output(tmp_path):
     data = tmp_path / "data"
     data.mkdir()
     assert audio.hdmi_outputs(str(asound)) == [("PCH", 0, False), ("PCH", 1, True)]
-    assert audio.device(str(data), str(asound)) == "alsa/hdmi:CARD=PCH,DEV=1"
+    tried = []
+
+    def aplay(working):
+        def run(command, **kwargs):
+            tried.append(command[3])
+            return subprocess.CompletedProcess(command, 0 if command[3] in working else 1)
+        return run
+
+    assert audio.device(str(data), str(asound), run=aplay({"hdmi:CARD=PCH,DEV=1"})) == "alsa/hdmi:CARD=PCH,DEV=1"
     (data / "pr7tv.json").write_text(json.dumps({"audio_device": "alsa/hdmi:CARD=PCH,DEV=0"}))
-    assert audio.device(str(data), str(asound)) == "alsa/hdmi:CARD=PCH,DEV=0"      # Kodi's, carried over
-    assert audio.device(str(tmp_path / "none"), str(tmp_path / "none")) == ""
+    tried.clear()
+    assert audio.device(str(data), str(asound), run=aplay({"hdmi:CARD=PCH,DEV=0", "hdmi:CARD=PCH,DEV=1"})) == \
+        "alsa/hdmi:CARD=PCH,DEV=0"                                    # Kodi's, carried over, when it opens
+    # Kodi's name that this system's ALSA hasn't got (the owner's CN60): the HDMI with a screen on it instead
+    (data / "pr7tv.json").write_text(json.dumps({"audio_device": "alsa/hdmi:CARD=HDMI,DEV=0"}))
+    tried.clear()
+    assert audio.device(str(data), str(asound), run=aplay({"hdmi:CARD=PCH,DEV=1"})) == "alsa/hdmi:CARD=PCH,DEV=1"
+    assert tried == ["hdmi:CARD=HDMI,DEV=0", "hdmi:CARD=PCH,DEV=1"]
+    assert audio.device(str(tmp_path / "none"), str(tmp_path / "none"), run=aplay(set())) == ""
 
 
 # -- the screen ----------------------------------------------------------------------------------------------

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.38
+
+- **Sound on the standalone box**: the sound output carried over from Kodi is tried before it's used; when this
+  system's ALSA can't open it (the owner's first CN60: "Playback open error", no sound at all), the HDMI output a
+  screen is on is used instead, then any other HDMI output, then mpv's own choice.
+
 ## 0.0.37
 
 - A router saved in LibreELEC's settings that isn't on the box's own network (the owner's CN60: 10.0.0.95/24
