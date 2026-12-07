@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.35
+
+- **NVIDIA cards draw**: the image has firmware-nvidia-graphics, the firmware the open NVIDIA driver (nouveau)
+  needs on GTX 10xx and later (Debian 13 moved it out of firmware-misc-nonfree). The owner's spare box (GP104
+  card, Intel HD 630 beside it) hung on a black screen without it. Video is decoded by the processor on such a
+  card (nouveau has no hardware decoding for it).
+- The network of a box copied from one whose fixed address has no way out (no gateway saved): the setup asks
+  for the router's address (suggested: the network's .1), and without one keeps the router's automatic
+  address as well, for the updates.
+- lspci (pciutils) is in the image.
+
 ## 0.0.34
 
 - **No channel to show = Paragon TV's error, not a black screen**: Kodi's OK dialog, "Error" / "Unable to

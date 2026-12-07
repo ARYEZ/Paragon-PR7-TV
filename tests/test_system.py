@@ -97,6 +97,20 @@ def test_copying_from_a_box_that_stays_on(tmp_path):
     assert "DHCP=yes" in (root / "etc/systemd/network/10-pr7tv.network").read_text()
 
 
+def test_a_fixed_address_with_no_way_out_asks_for_the_router(tmp_path):
+    storage = libreelec(tmp_path / "s")
+    settings = storage / ".cache/connman/ethernet_001e06301234_cable/settings"
+    settings.write_text(CONNMAN.replace("IPv4.gateway=10.0.0.1\n", ""))
+    dialog = StandInDialog([False, "10.0.0.37", "10.0.0.1"])
+    assert setup.identity(dialog, "10.0.0.99", str(storage)) == (False, "10.0.0.37", "10.0.0.1")
+    root = new_root(tmp_path)
+    carry.copy(str(storage), str(root / "storage"))
+    carry.settle(root=str(root), storage=str(root / "storage"), takes_place=False, address="10.0.0.37", gateway="10.0.0.1")
+    network = (root / "etc/systemd/network/10-pr7tv.network").read_text()
+    assert "Address=10.0.0.37/24\nGateway=10.0.0.1\n" in network and "DHCP" not in network
+    assert setup.identity(StandInDialog([False, "10.0.0.37", ""]), "x", str(storage)) == (False, "10.0.0.37", None)
+
+
 def test_what_kodi_and_libreelec_wrote(tmp_path):
     storage = tmp_path / "s"
     (storage / ".kodi/userdata").mkdir(parents=True)
@@ -273,7 +287,7 @@ def test_the_first_setup(tmp_path):
     dialog = StandInDialog(["copy", "10.0.0.11", "wrong", "copy", "10.0.0.11", "libreelec", False, "10.0.0.11", "10.0.0.38"])
     settled = []
     assert setup.main(dialog, fetch=fetch,
-                      settle=lambda root, storage, takes_place, address: settled.append((takes_place, address)) or ["Name: Alpha"],
+                      settle=lambda root, storage, takes_place, address, gateway: settled.append((takes_place, address)) or ["Name: Alpha"],
                       apply=lambda: None, storage=str(storage)) == 0
     assert settled == [(False, "10.0.0.38")]
     assert ("This box's address", "10.0.0.11 isn't an address this box can have.") in dialog.messages

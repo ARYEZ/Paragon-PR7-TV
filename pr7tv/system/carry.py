@@ -197,7 +197,7 @@ def fstab_with(fstab, mounts):
     return (kept + "\n\n" if kept else "") + "\n".join(lines) + "\n"
 
 
-def settle(root="/", storage="/storage", takes_place=True, address=None):
+def settle(root="/", storage="/storage", takes_place=True, address=None, gateway=None):
     """The new system made to match what was carried into `storage` (root: the new system's /). What was
     done, as lines for the screen. takes_place: this box replaces the one the data came from, so it takes its
     name and fixed address too (always, installing over the same box); else it keeps its own name and gets
@@ -239,6 +239,8 @@ def settle(root="/", storage="/storage", takes_place=True, address=None):
             network = {"address": address if "/" in address else address + "/24", "gateway": None, "dns": []}
         else:
             network = None
+    if network and gateway:
+        network = dict(network, gateway=gateway)
     os.makedirs(os.path.join(etc, "systemd/network"), exist_ok=True)
     with open(os.path.join(etc, "systemd/network/10-pr7tv.network"), "w", encoding="utf-8") as handle:
         handle.write(network_file(network))

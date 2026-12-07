@@ -16,6 +16,7 @@ sshpass
 nfs-common
 iproute2
 iputils-ping
+pciutils
 less
 nano
 

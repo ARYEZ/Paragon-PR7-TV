@@ -23,7 +23,24 @@ def apply_now(run=subprocess.run):
 def identity(dialog, host, storage):
     """Does this box take the other one's place (its name and fixed address too)? Copying from a box that stays on,
     it mustn't: two boxes on one address (the owner's first standalone box took 10.0.0.37 from the box it copied
-    from). (takes_place, this box's own address or None for automatic)."""
+    from). (takes_place, this box's own address or None for automatic, the router's address if it had to be asked)."""
+    takes_place, address = _place(dialog, host, storage)
+    network = carry.read_network(storage)
+    if not network or network.get("gateway") or (not takes_place and not address):
+        return takes_place, address, None
+    # a fixed address with no way out saved (the owner's 10.0.0.x boxes): the router's, for the updates
+    mine = address or network["address"].split("/")[0]
+    suggested = ".".join(mine.split(".")[:3] + ["1"])
+    while True:
+        gateway = dialog.ask("Your router",
+                             "Your router's address, this box's way to the internet (for its updates); empty = "
+                             "none:", suggested)
+        if not gateway or re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", gateway.strip()):
+            return takes_place, address, (gateway or "").strip() or None
+        dialog.message("Your router", "%s isn't an address." % gateway)
+
+
+def _place(dialog, host, storage):
     name = carry.read_hostname(storage) or host
     network = carry.read_network(storage)
     if not network:
@@ -70,8 +87,8 @@ def main(dialog=None, fetch=carry.fetch, settle=carry.settle, apply=apply_now, s
         except OSError as error:
             dialog.message("Couldn't copy", str(error))
             continue
-        takes_place, address = identity(dialog, host, storage)
-        done = settle(root="/", storage=storage, takes_place=takes_place, address=address)
+        takes_place, address, gateway = identity(dialog, host, storage)
+        done = settle(root="/", storage=storage, takes_place=takes_place, address=address, gateway=gateway)
         apply()
         report("PR7TV-SETUP-COPIED %s %s" % (host, " ".join(copied)))
         dialog.message("Copied from %s" % host, "\n".join(done))
