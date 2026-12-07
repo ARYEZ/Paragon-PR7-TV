@@ -256,7 +256,8 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
 - App options for it: `--start-off`, `--audio-device`, `--restart-when FILE` (App.restart_when: ends with
   RESTART_CODE 75 when the television is off, nothing runs in the background and FILE exists).
 - CI: `release` (every new version on main: git archive tarball + pr7tv-update.json; "latest" only if newest),
-  `iso` (when live/, pr7tv/system/, tools/boot_test.py or the workflow change on main, or by hand): build,
+  `iso` (when live/, pr7tv/system/, the version (pr7tv/__init__.py), tools/boot_test.py or the workflow change
+  on main, or by hand): build,
   `tools/boot_test.py` in QEMU (installs over an ext4 "STORAGE" stand-in with one channel playing a test
   pattern, boots the result with SeaBIOS and OVMF, the stick through its own menu), screenshots force-pushed to
   the `ci-boot-screens` branch, ISO added to the version's release. tests/test_live.py checks the build files.

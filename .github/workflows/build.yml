@@ -95,7 +95,8 @@ jobs:
             "pr7tv-$PR7TV_VERSION.tar.gz" pr7tv-update.json
 
   iso:
-    # The standalone image: built when live/, the box's own parts or this workflow change on main, or by hand
+    # The standalone image: built when live/, the box's own parts, the version or this workflow change on main
+    # (so every released version has its ISO), or by hand
     # (workflow_dispatch with "iso"); then installed and started in QEMU (tools/boot_test.py), its screenshots
     # pushed to the ci-boot-screens branch and the ISO added to the version's release.
     needs: [tests, release]
@@ -114,7 +115,7 @@ jobs:
           if [ "${{ github.event_name }}" = workflow_dispatch ]; then
             [ "${{ inputs.iso }}" = true ] && echo "BUILD=1" >> "$GITHUB_ENV"
           elif git diff --name-only "${{ github.event.before }}" "$GITHUB_SHA" 2>/dev/null \
-               | grep -qE '^(live/|pr7tv/system/|tools/boot_test.py|.github/workflows/)'; then
+               | grep -qE '^(live/|pr7tv/system/|pr7tv/__init__.py|tools/boot_test.py|.github/workflows/)'; then
             echo "BUILD=1" >> "$GITHUB_ENV"
           fi
           grep -q BUILD=1 "$GITHUB_ENV" && echo "Building the image." || echo "Nothing for the image changed."
