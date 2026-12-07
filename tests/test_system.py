@@ -110,6 +110,8 @@ def test_what_kodi_and_libreelec_wrote(tmp_path):
     (storage / ".cache/connman/ethernet_x_cable/settings").write_text("[ethernet_x_cable]\nIPv4.method=dhcp\n")
     assert carry.read_network(str(storage)) is None
     assert carry.network_file(None).endswith("[Network]\nDHCP=yes\n")
+    no_way_out = carry.network_file({"address": "10.0.0.37/24", "gateway": None, "dns": []})
+    assert "Address=10.0.0.37/24\nDHCP=yes\n" in no_way_out and "Gateway" not in no_way_out
     (storage / ".cache/hostname").write_text("bad name!\n")
     assert carry.read_hostname(str(storage)) is None
     lsblk = json.dumps({"blockdevices": [{"path": "/dev/sda", "label": None, "fstype": None, "children": [

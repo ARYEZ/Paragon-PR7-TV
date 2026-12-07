@@ -179,6 +179,10 @@ def network_file(network):
         lines.append("Address=%s" % network["address"])
         if network.get("gateway"):
             lines.append("Gateway=%s" % network["gateway"])
+        else:
+            # a fixed address with no way out (the owner's 10.0.0.x boxes): the router's automatic address as well,
+            # for the internet (the updates); the boxes and the server stay on the fixed one
+            lines.append("DHCP=yes")
         servers = network.get("dns") or ([network["gateway"]] if network.get("gateway") else [])
         lines += ["DNS=%s" % server for server in servers]      # none listed: the router (resolved's fallbacks after)
     else:
