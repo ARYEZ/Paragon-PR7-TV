@@ -132,6 +132,7 @@ class App:
         ready); while it's there, PR7-TV ends with RESTART_CODE as soon as the television is off and nothing
         runs in the background, and the box's session starts the new version, still off."""
         self.clock = clock
+        self.schedule = schedule
         self.restart_when = restart_when
         if video:
             from .video import MpvPlayer
@@ -199,6 +200,17 @@ class App:
             self.view.showFullScreen()
 
     # -- the station ------------------------------------------------------------------------
+
+    def plan_has_it_on(self):
+        """Starting up: on, unless the day plan has the television off right now (a box started mid-way through
+        the working day stays off until the plan's next startup; scheduler.television_should_be_on)."""
+        if not self.schedule:
+            return True
+        wanted = self.station.scheduler.television_should_be_on(_now(self.clock()))
+        if wanted is False:
+            logging.getLogger("pr7tv").info("the day plan has the television off now: starting off")
+            return False
+        return True
 
     def turn_on(self):
         if not self.station.turn_on():
@@ -956,7 +968,7 @@ def main(argv=None):
     app = App(args.data, windowed=args.windowed, video=video, schedule=not args.no_schedule,
               audio_device=args.audio_device or None, restart_when=args.restart_when)
     qt.aboutToQuit.connect(app.shutdown)
-    if not args.start_off:
+    if not args.start_off and app.plan_has_it_on():
         app.turn_on()
     return qt.exec()
 

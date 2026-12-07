@@ -260,3 +260,22 @@ def test_an_unreachable_master_is_asked_again_after_ten_minutes():
     assert scheduler.preset_for(clock[0]) == "Sigma" and len(answers) == 2
     clock[0] += timedelta(hours=5)
     assert scheduler.preset_for(clock[0]) == "Sigma" and len(answers) == 2  # once a day
+
+
+def test_the_television_starts_the_way_the_plan_has_it_now():
+    """A box started mid-day (power cut, update, crash) comes up on or off as today's preset has it then."""
+    config = PtvConfig({}, {"EnablePresetSystem": "true", "MondayPreset": "1", "SundayPreset": "2"})
+    scheduler = Scheduler(config)
+    monday = datetime(2026, 12, 7)                       # a Monday: Alpha
+    at = lambda hhmm: monday.replace(hour=int(hhmm[:2]), minute=int(hhmm[3:]))
+    assert scheduler.television_should_be_on(at("12:00")) is False      # at work: First Wake 04:45, off 07:15
+    assert scheduler.television_should_be_on(at("05:00")) is True
+    assert scheduler.television_should_be_on(at("16:30")) is True       # Second Startup 16:15
+    assert scheduler.television_should_be_on(at("17:20")) is False      # Third Shutdown 17:15
+    assert scheduler.television_should_be_on(at("23:00")) is True       # Evening Startup 17:45
+    assert scheduler.television_should_be_on(at("00:45")) is False      # Alpha's Initial Shutdown 00:30
+    # before Monday's first phase: Sunday's (Omega) last, its Evening Startup 20:30
+    assert scheduler.television_should_be_on(at("00:10")) is True
+    assert Scheduler(PtvConfig({}, {"MondayPreset": "1"})).television_should_be_on(at("12:00")) is None
+    assert Scheduler(PtvConfig({}, {"EnablePresetSystem": "true", "MondayPreset": "0"})).television_should_be_on(
+        at("12:00")) is None

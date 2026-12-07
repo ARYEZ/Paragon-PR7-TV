@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.40
+
+- **A box that starts up follows the day plan**: started while today's preset has the television off (the
+  working day, overnight), PR7-TV starts with it off and comes on at the plan's next startup; started while the
+  plan has it on, it comes on as before. Paragon TV's timer only acted as each phase's time came, so a box that
+  started mid-day (a power cut, an update, a crash) came on and stayed on until the next phase
+  (Scheduler.television_should_be_on: the latest startup / shutdown gone by today, else yesterday's last).
+
 ## 0.0.39
 
 - **H.265 (HEVC) is never decoded** (the owner's rule: none of the boxes can): a file mpv finds is H.265 counts

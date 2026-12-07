@@ -274,6 +274,27 @@ class Scheduler:
                 break
         return steps
 
+    def television_should_be_on(self, now):
+        """By today's preset, whether the television is meant to be on at `now`: the latest startup or shutdown
+        phase gone by (before today's first, yesterday's last). None when no preset says (the preset system off,
+        no preset today, a satellite that can't reach its master).
+
+        Not in Paragon TV, whose timer only acted as each phase's time came: a box started in the middle of the
+        working day (a power cut, an update, a crash) came on and stayed on until the next phase. PR7-TV starts
+        the way the plan has it now (the owner, 2026-12-07: "it wouldn't run when I wasn't home")."""
+        if not self.enabled():
+            return None
+        for day in (now, now - timedelta(days=1)):
+            preset = self.preset_for(day)
+            if not preset:
+                return None
+            times = phase_times(preset)
+            gone = [(times[phase], phase) for phase in (0,) + STARTUPS + SHUTDOWNS
+                    if phase in times and (day is not now or _at(now, times[phase]) <= now)]
+            if gone:
+                return max(gone)[1] in STARTUPS
+        return None
+
     def maintenance_done(self, now):
         """Maintenance finished: First Startup straight away if its time went by meanwhile."""
         self.maintenance_running = False

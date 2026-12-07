@@ -387,3 +387,29 @@ print("ERROR OK")
 '''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert "ERROR OK" in run.stdout, run.stdout + run.stderr
+
+
+def test_starting_up_follows_the_day_plan(tmp_path):
+    """A box started while the day plan has the television off stays off (a power cut during the working day)."""
+    pytest.importorskip("PySide6.QtQuick")
+    code = r'''
+import os, sys, datetime
+sys.path[:0] = [ROOT]
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["QT_QUICK_BACKEND"] = "software"
+from PySide6.QtGui import QGuiApplication
+from pr7tv.engine.config import write_settings_file
+from pr7tv.ui.app import App
+data = os.path.join(TMP, "data"); os.makedirs(os.path.join(data, "cache"))
+write_settings_file(os.path.join(data, "settings2.xml"), {})
+write_settings_file(os.path.join(data, "settings.xml"), {"EnablePresetSystem": "true", "MondayPreset": "1"}, sort=True)
+noon = datetime.datetime(2026, 12, 7, 12, 0).timestamp()          # a Monday, Alpha: off 07:15-16:15
+evening = datetime.datetime(2026, 12, 7, 20, 0).timestamp()
+qt = QGuiApplication([])
+assert App(data, windowed=True, clock=lambda: noon).plan_has_it_on() is False
+assert App(data, windowed=True, clock=lambda: evening).plan_has_it_on() is True
+assert App(data, windowed=True, clock=lambda: noon, schedule=False).plan_has_it_on() is True
+print("PLAN START OK")
+'''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    assert "PLAN START OK" in run.stdout, run.stdout + run.stderr
