@@ -84,6 +84,19 @@ def test_carrying_libreelecs_paragon_tv_over(tmp_path):
     assert (root / "etc/fstab").read_text().count(carry.FSTAB_MARK) == 1
 
 
+def test_copying_from_a_box_that_stays_on(tmp_path):
+    old = libreelec(tmp_path / "old")
+    root = new_root(tmp_path)
+    storage = root / "storage"
+    carry.copy(str(old), str(storage))
+    done = carry.settle(root=str(root), storage=str(storage), takes_place=False, address="10.0.0.38")
+    assert not any(line.startswith("Name:") for line in done) and "Network: 10.0.0.38/24" in done
+    assert "127.0.1.1\tpr7tv" in (root / "etc/hosts").read_text()
+    assert "Address=10.0.0.38/24\nGateway=10.0.0.1\n" in (root / "etc/systemd/network/10-pr7tv.network").read_text()
+    carry.settle(root=str(root), storage=str(storage), takes_place=False)
+    assert "DHCP=yes" in (root / "etc/systemd/network/10-pr7tv.network").read_text()
+
+
 def test_what_kodi_and_libreelec_wrote(tmp_path):
     storage = tmp_path / "s"
     (storage / ".kodi/userdata").mkdir(parents=True)
@@ -236,6 +249,9 @@ class StandInDialog:
     def message(self, title, text):
         self.messages.append((title, text))
 
+    def yesno(self, title, text, yes="Yes", no="No"):
+        return self.answers.pop(0)
+
     def progress(self, title, work):
         return work(lambda percent, text: None)
 
@@ -251,10 +267,15 @@ def test_the_first_setup(tmp_path):
         libreelec(storage)
         return [DATA_REL]
 
-    dialog = StandInDialog(["copy", "10.0.0.11", "wrong", "copy", "10.0.0.11", "libreelec"])
+    # copying from a box that stays on: not replacing it, an address of its own
+    dialog = StandInDialog(["copy", "10.0.0.11", "wrong", "copy", "10.0.0.11", "libreelec", False, "10.0.0.11", "10.0.0.38"])
     settled = []
-    assert setup.main(dialog, fetch=fetch, settle=lambda root, storage: settled.append(storage) or ["Name: Alpha"],
+    assert setup.main(dialog, fetch=fetch,
+                      settle=lambda root, storage, takes_place, address: settled.append((takes_place, address)) or ["Name: Alpha"],
                       apply=lambda: None, storage=str(storage)) == 0
+    assert settled == [(False, "10.0.0.38")]
+    assert ("This box's address", "10.0.0.11 isn't an address this box can have.") in dialog.messages
+    dialog.messages = [m for m in dialog.messages if m[0] != "This box's address"]
     assert tried == [("10.0.0.11", "wrong"), ("10.0.0.11", "libreelec")]
     assert dialog.messages == [("Couldn't copy", "the password wasn't accepted"), ("Copied from 10.0.0.11", "Name: Alpha")]
     off = []

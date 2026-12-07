@@ -192,14 +192,16 @@ def fstab_with(fstab, mounts):
     return (kept + "\n\n" if kept else "") + "\n".join(lines) + "\n"
 
 
-def settle(root="/", storage="/storage"):
+def settle(root="/", storage="/storage", takes_place=True, address=None):
     """The new system made to match what was carried into `storage` (root: the new system's /). What was
-    done, as lines for the screen."""
+    done, as lines for the screen. takes_place: this box replaces the one the data came from, so it takes its
+    name and fixed address too (always, installing over the same box); else it keeps its own name and gets
+    `address` (e.g. "10.0.0.38", with the old box's mask, gateway and DNS) or an automatic one."""
     done = []
     etc = os.path.join(root, "etc")
     data = os.path.join(storage, DATA_REL)
 
-    name = read_hostname(storage)
+    name = read_hostname(storage) if takes_place else None
     if name:
         with open(os.path.join(etc, "hostname"), "w", encoding="utf-8") as handle:
             handle.write(name + "\n")
@@ -225,6 +227,13 @@ def settle(root="/", storage="/storage"):
         done.append("Time zone: %s" % zone)
 
     network = read_network(storage)
+    if not takes_place:
+        if network and address:
+            network = dict(network, address="%s/%s" % (address, network["address"].split("/")[1]))
+        elif address:
+            network = {"address": address if "/" in address else address + "/24", "gateway": None, "dns": []}
+        else:
+            network = None
     os.makedirs(os.path.join(etc, "systemd/network"), exist_ok=True)
     with open(os.path.join(etc, "systemd/network/10-pr7tv.network"), "w", encoding="utf-8") as handle:
         handle.write(network_file(network))

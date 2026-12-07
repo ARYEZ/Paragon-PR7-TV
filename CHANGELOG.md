@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.32
+
+- **Copying from another box no longer takes its network address.** The first real standalone box, set up by
+  copying from a box with a fixed address (10.0.0.37), took that address too: two boxes on one address. Now the
+  first setup asks whether this box is replacing the other one (then its name and address, as when installing
+  over the same box) or not: then it keeps its own name and asks for a free fixed address of its own (the old
+  box's mask, gateway and DNS), or none for an automatic one.
+
 ## 0.0.31
 
 - When the stick check fails, the installer reads the stick a second time, from the stick itself, and says

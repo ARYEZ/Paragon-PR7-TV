@@ -4,6 +4,7 @@ it, or PR7-TV run from the stick), copy it from another box over SSH (carry.fetc
     python -m pr7tv.system.setup        (the session runs it before PR7-TV; 0 = there's data now)
 """
 
+import re
 import subprocess
 import sys
 
@@ -17,6 +18,31 @@ def apply_now(run=subprocess.run):
     for command in (["hostname", "-F", "/etc/hostname"], ["systemctl", "restart", "systemd-networkd"],
                     ["systemctl", "daemon-reload"], ["systemctl", "restart", "remote-fs.target"]):
         run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def identity(dialog, host, storage):
+    """Does this box take the other one's place (its name and fixed address too)? Copying from a box that stays on,
+    it mustn't: two boxes on one address (the owner's first standalone box took 10.0.0.37 from the box it copied
+    from). (takes_place, this box's own address or None for automatic)."""
+    name = carry.read_hostname(storage) or host
+    network = carry.read_network(storage)
+    if not network:
+        return False, None
+    fixed = network["address"].split("/")[0]
+    if dialog.yesno("Copied from %s" % host,
+                    "%s has a fixed network address, %s.\n\nIs this box replacing %s? Then it takes its name and "
+                    "address (switch %s off for good first).\n\nNo: this box keeps its own name and gets an "
+                    "address of its own." % (name, fixed, name, name), yes="Replacing it", no="No"):
+        return True, None
+    while True:
+        address = dialog.ask("This box's address",
+                             "A free fixed address for this box, like %s's (%s); empty = automatic:" % (name, fixed),
+                             "")
+        if not address:
+            return False, None
+        if re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", address.strip()) and address.strip() != fixed:
+            return False, address.strip()
+        dialog.message("This box's address", "%s isn't an address this box can have." % address)
 
 
 def main(dialog=None, fetch=carry.fetch, settle=carry.settle, apply=apply_now, storage=STORAGE,
@@ -44,7 +70,8 @@ def main(dialog=None, fetch=carry.fetch, settle=carry.settle, apply=apply_now, s
         except OSError as error:
             dialog.message("Couldn't copy", str(error))
             continue
-        done = settle(root="/", storage=storage)
+        takes_place, address = identity(dialog, host, storage)
+        done = settle(root="/", storage=storage, takes_place=takes_place, address=address)
         apply()
         report("PR7TV-SETUP-COPIED %s %s" % (host, " ".join(copied)))
         dialog.message("Copied from %s" % host, "\n".join(done))
