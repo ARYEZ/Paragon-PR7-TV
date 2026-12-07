@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.44
+
+- Trying Paragon Home on a box beside the master: `python -m pr7tv.system.paragonhome_setup MASTER` copies the
+  master's Paragon Home (settings, devices, scenes, sequences, PIN; the master only read, its root password asked
+  once), makes this box Paragon Home's own kind of satellite (the schedules and reracks stay on the master, its
+  device lists followed), turns playback lighting off here, and restarts PR7-TV with Paragon Home.
+
 ## 0.0.43
 
 - **Paragon Home runs on PR7-TV** (the master box): the owner's add-on (ARYEZ/script.paragon.home 2.82.0, its own

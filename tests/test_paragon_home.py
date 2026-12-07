@@ -215,3 +215,28 @@ finally:
 '''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path))).replace("PORT", str(port))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180)
     assert "REMOTE OK" in run.stdout, run.stdout[-3000:] + run.stderr[-5000:]
+
+
+def test_a_box_set_up_as_paragon_homes_satellite(tmp_path):
+    """The spare box: the master's Paragon Home copied, as a satellite (no schedules here), playback lighting off."""
+    import subprocess as sp
+    from pr7tv.system import paragonhome_setup
+
+    def scp(command, **kwargs):
+        assert command[-2] == "root@10.0.0.50:/storage/.kodi/userdata/addon_data/script.paragon.home"
+        copied = os.path.join(command[-1], "script.paragon.home")
+        os.makedirs(copied)
+        open(os.path.join(copied, "settings.xml"), "w").write(
+            '<settings><setting id="remote_enabled" value="true" /><setting id="remote_pin" value="418302" />'
+            '<setting id="playback_sync" value="true" /></settings>')
+        open(os.path.join(copied, "scenes.json"), "w").write("[]")
+        return sp.CompletedProcess(command, 0)
+
+    done = paragonhome_setup.setup("10.0.0.50", storage=str(tmp_path), run=scp)
+    folder = tmp_path / ".kodi/userdata/addon_data/script.paragon.home"
+    settings = kodi.read_settings(str(folder / "settings.xml"))
+    assert settings["satellite_mode"] == "true" and settings["master_ip"] == "10.0.0.50"
+    assert settings["playback_sync"] == "false" and settings["remote_pin"] == "418302"
+    assert (folder / "scenes.json").exists() and "Web remote: on, port 8778, the master's PIN" in done
+    with pytest.raises(OSError):
+        paragonhome_setup.setup("10.0.0.51", storage=str(tmp_path), run=lambda c, **k: sp.CompletedProcess(c, 1))
