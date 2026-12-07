@@ -29,6 +29,7 @@ import time
 from PySide6.QtCore import Qt
 
 from ..engine import snapshot
+from ..engine.music import AUDIO_EXTS
 from ..paragonhome import ADDON, HOME_ID
 from ..paragonhome.bridge import Server
 
@@ -181,10 +182,13 @@ class Link:
     def player(self, what):
         player, tv = self.app.player, self.app.station.tv
         playing = player.path is not None
-        if what in ("isPlaying", "isPlayingVideo"):
+        song = playing and os.path.splitext(player.path)[1].lower() in AUDIO_EXTS
+        if what == "isPlaying":
             return playing
+        if what == "isPlayingVideo":
+            return playing and not song         # a music channel's song is audio, as Kodi tells them apart
         if what == "isPlayingAudio":
-            return False
+            return song
         if not playing:
             return None
         if what == "getPlayingFile":
@@ -304,6 +308,11 @@ class Link:
             return "OK"
         if name in ("updatelibrary", "cleanlibrary"):
             return self._job(lambda: self.app.station.scan(("video",)))
+        if name in ("runscript", "runaddon") and arguments.split(",")[0].strip() == "script.paragontv":
+            # Paragon Home's "Start Paragon TV": the television on, as from the home screen
+            if not self._on():
+                self.app.turn_on()
+            return "OK"
         if name == "runscript":
             script = os.path.basename(arguments.split(",")[0].strip())
             if script in RENAMERS:

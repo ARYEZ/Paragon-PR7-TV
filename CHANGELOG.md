@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.0.45
+
+- **Paragon Home's lights, scenes, sequences and playback lighting on PR7-TV**, tested outside Kodi with Paragon
+  Home's own code against a stand-in Govee light on its LAN port: on from the web remote, a scene (brightness),
+  a sequence (off), and playback lighting (the playing scene when the television's picture starts, the stopped
+  scene when it goes off). Every device driver uses only Python's standard library, so Kasa, Tuya, Broadlink,
+  SwitchBot and the beacons need nothing more on the box.
+- "Start Paragon TV" (the web remote's button, Paragon Home's RunScript(script.paragontv)) turns the television on.
+- A music channel's song counts as audio, not video (Paragon Home's "what to react to" setting tells them apart,
+  as Kodi did).
+- Paragon Home finds Paragon TV's channel logos where LibreELEC kept them (the standalone box keeps that place).
+- The spare-box setup takes `--with-lighting` to keep the master's playback lighting on, for trying it there.
+
 ## 0.0.44
 
 - Trying Paragon Home on a box beside the master: `python -m pr7tv.system.paragonhome_setup MASTER` copies the

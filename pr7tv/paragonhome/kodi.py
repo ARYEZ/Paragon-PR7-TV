@@ -74,10 +74,11 @@ def build(bridge, storage, addon_path, ptv_data, stop):
     threading.Event set when the runner is to stop."""
     userdata = os.path.join(storage, ".kodi", "userdata")
     profiles = {HOME_ID: os.path.join(userdata, "addon_data", HOME_ID), PARAGON_TV: ptv_data}
-    paths = {HOME_ID: addon_path, PARAGON_TV: ptv_data}
+    # Paragon TV's folder: where LibreELEC had it, which the standalone box keeps (its logos are there)
+    paths = {HOME_ID: addon_path, PARAGON_TV: os.path.join(storage, ".kodi", "addons", PARAGON_TV)}
     infos = {HOME_ID: {"id": HOME_ID, "name": "Paragon Home", "path": addon_path,
                        "profile": profiles[HOME_ID] + "/", "version": _version(addon_path)},
-             PARAGON_TV: {"id": PARAGON_TV, "name": "Paragon TV", "path": ptv_data, "profile": ptv_data + "/",
+             PARAGON_TV: {"id": PARAGON_TV, "name": "Paragon TV", "path": paths[PARAGON_TV], "profile": ptv_data + "/",
                           "version": "PR7-TV"}}
 
     def translate(path):

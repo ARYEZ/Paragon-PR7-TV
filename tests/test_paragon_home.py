@@ -233,10 +233,154 @@ def test_a_box_set_up_as_paragon_homes_satellite(tmp_path):
         return sp.CompletedProcess(command, 0)
 
     done = paragonhome_setup.setup("10.0.0.50", storage=str(tmp_path), run=scp)
+
+    def scp_again():
+        import shutil
+        def run(command, **kwargs):
+            shutil.rmtree(os.path.join(command[-1], "script.paragon.home"), ignore_errors=True)
+            return scp(command)
+        return run
     folder = tmp_path / ".kodi/userdata/addon_data/script.paragon.home"
     settings = kodi.read_settings(str(folder / "settings.xml"))
     assert settings["satellite_mode"] == "true" and settings["master_ip"] == "10.0.0.50"
     assert settings["playback_sync"] == "false" and settings["remote_pin"] == "418302"
     assert (folder / "scenes.json").exists() and "Web remote: on, port 8778, the master's PIN" in done
+    paragonhome_setup.setup("10.0.0.50", storage=str(tmp_path), run=scp_again(), lighting=True)
+    assert kodi.read_settings(str(folder / "settings.xml"))["playback_sync"] == "true"     # the master's
     with pytest.raises(OSError):
         paragonhome_setup.setup("10.0.0.51", storage=str(tmp_path), run=lambda c, **k: sp.CompletedProcess(c, 1))
+
+
+def test_lights_scenes_and_sequences_outside_kodi(tmp_path):
+    """Paragon Home's own device code, run by PR7-TV: a Govee light (a stand-in listening on its LAN port) switched
+    from the web remote, by a scene and by a sequence."""
+    received = []
+    light = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        light.bind(("127.0.0.1", 4003))
+    except OSError:
+        pytest.skip("Govee's LAN port is in use here")
+    light.settimeout(0.5)
+
+    def listen():
+        while not stop.is_set():
+            try:
+                data, _ = light.recvfrom(4096)
+                received.append(json.loads(data.decode()))
+            except (socket.timeout, ValueError):
+                pass
+            except OSError:
+                return                       # closed: the test is over
+
+    stop = threading.Event()
+    threading.Thread(target=listen, daemon=True).start()
+    port = _free_port()
+    storage, ptv = tmp_path / "storage", tmp_path / "ptv"
+    profile = storage / ".kodi/userdata/addon_data/script.paragon.home"
+    profile.mkdir(parents=True)
+    ptv.mkdir()
+    (profile / "settings.xml").write_text(
+        '<settings><setting id="remote_enabled" value="true" /><setting id="remote_port" value="%d" />'
+        '<setting id="remote_pin" value="418302" /><setting id="startup_delay" value="0" />'
+        '<setting id="transport_mode" value="0" /><setting id="playback_sync" value="true" />'
+        '<setting id="scene_playing" value="Movie Night" /><setting id="scene_stopped" value="Lights Up" />'
+        '</settings>' % port)
+    (profile / "devices.json").write_text(json.dumps([{
+        "driver": "govee", "device_id": "AA:BB:CC:DD:EE:FF:00:11", "name": "Test Light", "model": "H6159",
+        "ip": "127.0.0.1", "lan": True, "cloud": False, "enabled": True}]))
+    (profile / "scenes.json").write_text(json.dumps([
+        {"name": "Movie Night", "power": "on", "brightness": 40, "mode": "none", "targets": [], "devices": {}},
+        {"name": "Lights Up", "power": "on", "brightness": 90, "mode": "none", "targets": [], "devices": {}}]))
+    (profile / "sequences.json").write_text(json.dumps([{"name": "Lights Out", "steps": [
+        {"kind": "power", "target": "Test Light", "action": "off"}]}]))
+    socket_path = str(tmp_path / "ph.sock")
+    playing = {"isPlaying": False, "isPlayingVideo": False}
+
+    def answer_app(request):
+        if request["op"] == "player":
+            return playing.get(request["what"])
+        if request["op"] == "cond":
+            return request["condition"] == "VideoPlayer.IsFullscreen"
+        return "" if request["op"] in ("property", "infolabel") else None
+
+    server = Server(socket_path, answer_app)
+    runner = subprocess.Popen([sys.executable, "-m", "pr7tv.paragonhome.runner", "--socket", socket_path,
+                               "--storage", str(storage), "--ptv-data", str(ptv)],
+                              env=dict(os.environ, PYTHONPATH=ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    serving = threading.Event()
+
+    def serve():
+        while not serving.is_set():
+            server.serve_pending()
+            time.sleep(0.02)
+
+    threading.Thread(target=serve, daemon=True).start()
+
+    def post(path, body, cookie=None):
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+        headers = {"X-Paragon-Remote": "1", "Content-Type": "application/json"}
+        if cookie:
+            headers["Cookie"] = cookie
+        connection.request("POST", path, json.dumps(body), headers)
+        response = connection.getresponse()
+        return json.loads(response.read().decode()), response.getheader("Set-Cookie")
+
+    try:
+        for _ in range(200):
+            try:
+                http.client.HTTPConnection("127.0.0.1", port, timeout=1).request("GET", "/")
+                break
+            except OSError:
+                time.sleep(0.05)
+        answer, cookie = post("/api/login", {"pin": "418302"})
+        cookie = cookie.split(";")[0]
+        sent = lambda: [m["msg"]["cmd"] + ":" + json.dumps(m["msg"]["data"], sort_keys=True) for m in received]
+
+        def wait_for(text):
+            for _ in range(100):
+                if any(text in line for line in sent()):
+                    return True
+                time.sleep(0.05)
+            return False
+
+        answer, _ = post("/api/action", {"action": "on", "target": "Test Light"}, cookie)
+        assert answer["ok"] and wait_for('turn:{"value": 1}'), (answer, sent())
+        answer, _ = post("/api/action", {"action": "scene", "name": "Movie Night"}, cookie)
+        assert answer["ok"] and wait_for('brightness:{"value": 40}'), (answer, sent())
+        answer, _ = post("/api/action", {"action": "sequence", "name": "Lights Out"}, cookie)
+        assert answer["ok"] and wait_for('turn:{"value": 0}'), (answer, sent())
+        # playback lighting: the television's events, as Kodi's player sent them
+        del received[:]
+        playing.update(isPlaying=True, isPlayingVideo=True)
+        server.send_event({"event": "playback", "what": "started"})
+        assert wait_for('brightness:{"value": 40}'), sent()               # Movie Night while playing
+        playing.update(isPlaying=False, isPlayingVideo=False)
+        server.send_event({"event": "playback", "what": "stopped"})
+        assert wait_for('brightness:{"value": 90}'), sent()               # Lights Up once it stops
+    finally:
+        runner.terminate()
+        output = runner.communicate(timeout=20)[0].decode(errors="replace")
+        serving.set()
+        stop.set()
+        server.close()
+        light.close()
+    assert "Traceback" not in output, output[-3000:]
+
+
+def test_the_televisions_playback_events(tmp_path):
+    """What Paragon Home's player hears: started / paused / resumed as the picture does, started again for the next
+    file (a channel change, the next show), stopped when the television goes off."""
+    from types import SimpleNamespace
+    from pr7tv.ui.paragon_home import Link
+    player = SimpleNamespace(path=None, paused=False)
+    player.is_paused = lambda: player.paused
+    app = SimpleNamespace(player=player, station=SimpleNamespace(tv=None, data_dir=str(tmp_path)))
+    link = Link(app, storage=str(tmp_path), socket_path=str(tmp_path / "s.sock"), spawn=False)
+    sent = []
+    link.server.send_event = lambda event: sent.append(event["what"])
+    for path, paused in ((None, False), ("/a.mkv", False), ("/a.mkv", True), ("/a.mkv", False), ("/b.mkv", False),
+                         ("/b.mkv", False), (None, False)):
+        player.path, player.paused = path, paused
+        link.tick()
+    assert sent == ["started", "paused", "resumed", "started", "stopped"]
+    link.stop()
