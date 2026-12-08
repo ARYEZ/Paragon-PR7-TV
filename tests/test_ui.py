@@ -497,6 +497,11 @@ app.station.scan()
 bar = lambda: (app.redraw(), app.view.rootObject().property("volumeBar"))[1]
 player = app.player
 assert not bar()["open"]
+assert player.kodi_volume == 55.0                                  # it starts at -27 dB (the owner's choice)
+app.show_volume_bar()
+assert bar()["label"] == "-27.0 dB"
+clock[0] += 1.01
+app.set_volume(100)
 # on the home screen (the television off): the remote's volume down, twice
 assert app.key(Qt.Key.Key_VolumeDown, "") and app.key(Qt.Key.Key_Minus, "-")
 assert abs(player.kodi_volume - (100 - 200 / 90)) < 1e-9, player.kodi_volume

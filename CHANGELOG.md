@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.54
+
+- **PR7-TV starts at -27 dB**, every launch (a restart, an update, the box starting): it started at 0 dB, full
+  volume, where Kodi kept the last level. The day plan's volume steps still set it as before.
+
 ## 0.0.53
 
 - **Paragon Home on the home screen opens Paragon Home's control panel**, its own menus unchanged (its default.py,

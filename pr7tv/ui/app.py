@@ -54,6 +54,8 @@ VOLUME_DOWN_KEYS = (Qt.Key.Key_VolumeDown, Qt.Key.Key_Minus, Qt.Key.Key_F9)
 MUTE_KEYS = (Qt.Key.Key_VolumeMute, Qt.Key.Key_F8)
 VOLUME_STEP = 100.0 / 90   # Kodi 17: one press is 1/90 of the range (VOLUME_CONTROL_STEPS), 0.67 dB
 VOLUME_BAR_SECONDS = 1.0   # CGUIDialogVolumeBar's VOLUME_BAR_DISPLAY_TIME, again from each press
+START_DB = -27.0           # the volume PR7-TV starts at, every launch (the owner's choice, 2026-12-08); Kodi
+                           # kept the last one, PR7-TV started at 0 dB. The day plan's volume steps still apply.
 NOT_YET = { "homespeeddial": "Paragon Home",
 }
 
@@ -154,6 +156,7 @@ class App:
             self.player = MpvPlayer(locate=lambda path: self._local_path(path), audio_device=audio_device)
         else:
             self.player = StandInPlayer(clock)
+        self.player.set_volume(round(100.0 * (1 + START_DB / 60.0), 6))     # Kodi's percentage over 60 dB: 55%
         self.video = None
         self.shut_down = False
         self.station = Station(data_dir, self.player, clock=clock)
