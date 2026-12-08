@@ -262,6 +262,9 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   (JSON lines, Unix socket; the app answers on the Qt thread from redraw). App side: `ui/paragon_home.py` Link
   (spawn/restart, PTV.* properties, engine/snapshot.py webremote_now.json, JSON-RPC/builtins -> keys / player /
   volume / systemctl). Kodi volume semantics in MpvPlayer.set_volume (kodi_volume_to_mpv).
+  Proven on real hardware 2026-12-08 (owner: "it works"): the spare box (10.0.0.93) on 0.0.46, set up with
+  `pr7tv.system.paragonhome_setup 10.0.0.99 --with-lighting` as a satellite of the master (10.0.0.99, still
+  LibreELEC + Kodi): web remote, the TV, real lights. Next, the owner's call: PR7-TV on the master itself.
 - **The home screen** (owner, 2026-12-07): `ui/home.py` + `qml/Home.qml` from ARYEZ/skin.paragon (720p Home.xml,
   IncludesHome.xml: HomeMenuWraplist label, HomeMenuExtraInfo time/date; background PTVL BG.png), up while the TV is
   off. Items: the skin's main menu as the owner chose (Paragon TV starts the TV; Paragon Home added; Settings /
