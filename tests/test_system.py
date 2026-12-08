@@ -40,6 +40,10 @@ def libreelec(storage):
     (storage / ".cache/connman/ethernet_001e06301234_cable/settings").write_text(CONNMAN)
     (storage / ".cache/hostname").write_text("Alpha\n")
     (storage / ".cache/timezone").write_text("TIMEZONE=America/New_York\n")
+    (storage / ".cache/ssh").mkdir()
+    for kind in ("dsa", "rsa", "ed25519"):
+        (storage / ".cache/ssh" / ("ssh_host_%s_key" % kind)).write_text("old %s" % kind)
+        (storage / ".cache/ssh" / ("ssh_host_%s_key.pub" % kind)).write_text("old %s pub" % kind)
     (storage / ".kodi/userdata/guisettings.xml").write_text(GUISETTINGS)
     return storage
 
@@ -64,7 +68,12 @@ def test_carrying_libreelecs_paragon_tv_over(tmp_path):
     assert carry.has_paragon(str(storage))
     done = carry.settle(root=str(root), storage=str(storage))
     assert done == ["Name: Alpha", "Time zone: America/New_York", "Network: 10.0.0.11/24", "SSH keys kept",
-                    "Shares: AUDIO, TELEVISION", "Sound: alsa/hdmi:CARD=PCH,DEV=1"]
+                    "SSH identity kept", "Shares: AUDIO, TELEVISION", "Sound: alsa/hdmi:CARD=PCH,DEV=1"]
+    # the box's LibreELEC SSH identity, so the master and the PC still know it (not DSA: OpenSSH dropped it)
+    assert (root / "etc/ssh/ssh_host_ed25519_key").read_text() == "old ed25519"
+    assert oct((root / "etc/ssh/ssh_host_rsa_key").stat().st_mode & 0o777) == "0o600"
+    assert (root / "etc/ssh/ssh_host_rsa_key.pub").read_text() == "old rsa pub"
+    assert not (root / "etc/ssh/ssh_host_dsa_key").exists()
     assert (root / "etc/hostname").read_text() == "Alpha\n"
     assert (root / "etc/hosts").read_text() == "127.0.0.1\tlocalhost\n127.0.1.1\tAlpha\n"
     assert os.readlink(root / "etc/localtime") == "/usr/share/zoneinfo/America/New_York"
@@ -91,6 +100,7 @@ def test_copying_from_a_box_that_stays_on(tmp_path):
     carry.copy(str(old), str(storage))
     done = carry.settle(root=str(root), storage=str(storage), takes_place=False, address="10.0.0.38")
     assert not any(line.startswith("Name:") for line in done) and "Network: 10.0.0.38/24" in done
+    assert "SSH identity kept" not in done and not (root / "etc/ssh").exists()   # its own, not the other box's
     assert "127.0.1.1\tpr7tv" in (root / "etc/hosts").read_text()
     assert "Address=10.0.0.38/24\nGateway=10.0.0.1\n" in (root / "etc/systemd/network/10-pr7tv.network").read_text()
     carry.settle(root=str(root), storage=str(storage), takes_place=False)

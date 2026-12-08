@@ -39,6 +39,8 @@ CARRIED = [
     (".cache/hostname", ".cache/hostname"),
     (".cache/timezone", ".cache/timezone"),
     (".cache/connman", ".cache/connman"),
+    # the box's own SSH identity (LibreELEC's sshd keys): a box that takes its own place keeps it
+    (".cache/ssh", ".cache/ssh"),
     (".kodi/userdata/guisettings.xml", ".kodi/userdata/guisettings.xml"),
     # Paragon Home (the master's): its settings, devices, scenes, sequences, the web remote's PIN
     (".kodi/userdata/addon_data/script.paragon.home", ".kodi/userdata/addon_data/script.paragon.home"),
@@ -300,6 +302,25 @@ def settle(root="/", storage="/storage", takes_place=True, address=None, gateway
             if os.path.isfile(path) and not os.path.islink(path):
                 os.chmod(path, 0o644 if entry.endswith(".pub") or entry == "known_hosts" else 0o600)
         done.append("SSH keys kept")
+
+    # The box's SSH identity, when it takes the old one's place: the master and the PC know the box by it, and a
+    # new one stops the master's push ("REMOTE HOST IDENTIFICATION HAS CHANGED", the owner's satellites
+    # 2026-12-08). LibreELEC keeps it in /storage/.cache/ssh; DSA is gone from this OpenSSH.
+    identity = os.path.join(storage, ".cache/ssh")
+    if takes_place and os.path.isdir(identity):
+        kept = []
+        for kind in ("rsa", "ecdsa", "ed25519"):
+            private = os.path.join(identity, "ssh_host_%s_key" % kind)
+            if os.path.isfile(private) and os.path.isfile(private + ".pub"):
+                target = os.path.join(etc, "ssh", "ssh_host_%s_key" % kind)
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                shutil.copyfile(private, target)
+                os.chmod(target, 0o600)
+                shutil.copyfile(private + ".pub", target + ".pub")
+                os.chmod(target + ".pub", 0o644)
+                kept.append(kind)
+        if kept:
+            done.append("SSH identity kept")
 
     if os.path.isdir(os.path.join(data, "cache")):
         mounts = write_sources(data, MOUNT_ROOT)

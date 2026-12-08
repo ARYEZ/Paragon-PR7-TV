@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.52
+
+- **A box installed over its LibreELEC keeps its SSH identity** (LibreELEC's /storage/.cache/ssh host keys), so
+  the master and the PC still recognise it. A new one stopped the master's push to the two satellites
+  installed so far ("REMOTE HOST IDENTIFICATION HAS CHANGED"); the boxes still on LibreELEC won't have that.
+  A box copied from another that stays on keeps its own.
+
 ## 0.0.51
 
 - **The master pushes its library list too.** Channels were already the same in every room (the master's push of
