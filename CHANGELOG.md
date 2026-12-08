@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.51
+
+- **The master pushes its library list too.** Channels were already the same in every room (the master's push of
+  its channels and their places, as Paragon TV did); now the master's Phase 5 push also sends its library list
+  (library.json) and a PR7-TV satellite takes it within seconds, so Episodes, Add from library and the speed
+  dial's shows list the same things everywhere. LibreELEC satellites get the file and ignore it.
+
 ## 0.0.50
 
 - **Sound through the HDMI output the TV is on.** The master carried Kodi's "hdmi:CARD=PCH,DEV=1" from

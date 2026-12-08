@@ -80,6 +80,7 @@ class Station:
         self.sources = self._sources()
         self.remote_paths = self._remote_paths()
         self.library = load_library(self._library_path()) or Library([])
+        self._library_mtime = self._library_changed_at()
         self.builder = ChannelBuilder(self.config, self.library, data_dir, rng=self.rng)
         self.scheduler = Scheduler(self.config, master_preset=satellites.master_preset_reader(
             self.config, self.remote_paths.get("master")))
@@ -88,6 +89,26 @@ class Station:
 
     def _library_path(self):
         return os.path.join(self.data_dir, "library.json")
+
+    def _library_changed_at(self):
+        try:
+            return os.stat(self._library_path()).st_mtime_ns
+        except OSError:
+            return None
+
+    def reload_library(self):
+        """A satellite: the master's library list, pushed in its Phase 5, taken once it has come (the owner's
+        choice, 2026-12-08: the browse screens the same in every room). True if it was."""
+        changed_at = self._library_changed_at()
+        if changed_at is None or changed_at == self._library_mtime or self.busy.locked():
+            return False
+        loaded = load_library(self._library_path())
+        self._library_mtime = changed_at
+        if loaded is None:
+            return False
+        self.library.items[:] = loaded.items
+        log.info("library: %d items from library.json (the master's)", len(loaded.items))
+        return True
 
     def _sources(self):
         try:
@@ -138,6 +159,7 @@ class Station:
                     items.extend(item for item in previous if item.file.startswith(prefix))
         self.library.items[:] = items
         save_library(self._library_path(), self.library)
+        self._library_mtime = self._library_changed_at()
         log.info("library: %d items", len(items))
         return len(items)
 

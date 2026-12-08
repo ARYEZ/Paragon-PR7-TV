@@ -265,6 +265,12 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   Proven on real hardware 2026-12-08 (owner: "it works"): the spare box (10.0.0.93) on 0.0.46, set up with
   `pr7tv.system.paragonhome_setup 10.0.0.99 --with-lighting` as a satellite of the master (10.0.0.99, still
   LibreELEC + Kodi): web remote, the TV, real lights. Next, the owner's call: PR7-TV on the master itself.
+- **Same content in every room** (owner, 2026-12-08: "all boxes share the identical libraries ... like live tv"):
+  that's the master's push (cache = built channels, settings2.xml = their places), as in Paragon TV; satellites
+  have no maintenance phase, so they never scan or rebuild. PR7-TV's push also sends library.json (scp to
+  .new, ssh mv) and Station.reload_library (App.tv_tick, by mtime) takes it on a satellite, for the browse
+  screens. The master's network (2026-12-08): connman kept a service per wired card ever seen; read_network
+  takes this machine's card's (local_macs), else the copied-from address's, else the last Modified.
 - **A screen that comes later** (owner's master, 2026-12-08: X found no output connected, 1024x768, black):
   `xstart.Watch` every 3 s from app.main's timer (standalone only): xrandr --current, a --query every 10th tick
   while there's no picture, needed() = choose() unless the mode is already showing; App.fit_window puts the

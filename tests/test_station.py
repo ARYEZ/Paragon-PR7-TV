@@ -206,3 +206,24 @@ def test_settings_are_read_afresh_when_it_comes_on(tmp_path):
                                                               "Pushed": "yes"})
     assert station.turn_on()
     assert station.config.get("Pushed") == "yes" and station.builder.config is station.config
+
+
+def test_a_satellite_takes_the_masters_library_list(tmp_path):
+    """The master pushes library.json (the owner's choice, 2026-12-08: the browse screens the same in every
+    room): a running satellite takes it once it has come, and its own scan doesn't count as one."""
+    master, _, _, master_data = _station(tmp_path / "master")
+    assert master.scan() == 6
+    satellite, _, _, satellite_data = _station(tmp_path / "satellite", channels=("Comedy",))
+    library = satellite.library
+    assert library.items == [] and not satellite.reload_library()       # nothing pushed yet
+    satellite.scan()
+    assert not satellite.reload_library()                               # its own saving isn't the master's
+    with open(os.path.join(master_data, "library.json")) as handle:
+        pushed = json.load(handle)
+    pushed["items"] = pushed["items"][:2]                               # the master's list differs
+    with open(os.path.join(satellite_data, "library.json.new"), "w") as handle:
+        json.dump(pushed, handle)
+    os.replace(os.path.join(satellite_data, "library.json.new"), os.path.join(satellite_data, "library.json"))
+    assert satellite.reload_library() and len(satellite.library.items) == 2
+    assert satellite.library is library                                 # the same list everything holds
+    assert not satellite.reload_library()                               # once

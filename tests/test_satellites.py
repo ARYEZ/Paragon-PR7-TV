@@ -15,6 +15,7 @@ def _data(tmp_path, logos=True, genres=False):
         (tmp_path / "logos").mkdir(exist_ok=True)
     if genres:
         (tmp_path / "excluded_recommendation_genres.json").write_text("[]")
+    (tmp_path / "library.json").write_text('{"version": 3, "items": []}')
     return str(tmp_path)
 
 
@@ -49,6 +50,10 @@ def test_the_push_to_two_satellites(tmp_path):
     assert first[4] == ["scp", "-r", "-o", "ConnectTimeout=10", str(tmp_path / "cache") + "/", "root@10.0.0.11:" + data]
     assert first[6] == ["scp", "-r", "-o", "ConnectTimeout=10", str(tmp_path / "logos") + "/",
                         "root@10.0.0.11:/storage/.kodi/addons/script.paragontv/resources/logos/"]
+    # the library list, last, put in place in one step
+    assert first[7] == ["scp", "-o", "ConnectTimeout=10", str(tmp_path / "library.json"),
+                        "root@10.0.0.11:" + data + "library.json.new"]
+    assert first[8] == ["ssh", "root@10.0.0.11", "mv -f %slibrary.json.new %slibrary.json" % (data, data)]
     # never rsync, even where this machine has it: Paragon TV's rsync line empties a satellite's data folder
     assert not any(c[0] in ("rsync", "which") for c in calls)
 

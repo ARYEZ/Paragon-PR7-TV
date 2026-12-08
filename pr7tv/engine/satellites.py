@@ -5,6 +5,9 @@
   folder and then the logos folder (scp -r), in Paragon TV's order and with its checks (a satellite that doesn't answer a 5 s BatchMode ssh is skipped;
   one whose settings2.xml or cache didn't go isn't counted) and toasts ("PTV Push": "Pushing to 2
   satellite(s)", then "Push Complete: Updated 2 satellite(s)" or "Push Failed: Failed to update satellites").
+  PR7-TV adds the master's library list (library.json, the owner's choice 2026-12-08), last, put in place in one
+  step (library.json.new, then mv): a PR7-TV satellite's browse screens (Episodes, Add from library, the speed
+  dial's shows) then list what the master's do. A LibreELEC satellite has no use for it and isn't harmed.
 - **The look-up** (a satellite, SatelliteMode): the master's settings.xml read over SSH (cat, 5 s, BatchMode)
   and today's "<Weekday>Preset" taken from it, either way Kodi stores a setting; a master that can't be
   reached raises OSError (the scheduler retries in 10 minutes).
@@ -86,6 +89,12 @@ def push(config, data_dir, paths=None, notify=lambda message, heading="PTV Push"
                     log.warning("couldn't push the logos to %s", ip)
             else:
                 log.warning("no logos folder: %s", logos)
+            library = os.path.join(data_dir, "library.json")
+            if os.path.exists(library):
+                pushed = call(["scp", "-o", "ConnectTimeout=10", library, "%s:%slibrary.json.new" % (host, remote_data)])
+                if pushed != 0 or call(["ssh", host, "mv -f %slibrary.json.new %slibrary.json" % (remote_data,
+                                                                                               remote_data)]) != 0:
+                    log.warning("couldn't push the library list to %s", ip)
             done += 1
         except Exception as error:                      # noqa: BLE001 - as Paragon TV: on to the next
             log.error("pushing to %s: %s", ip, error)

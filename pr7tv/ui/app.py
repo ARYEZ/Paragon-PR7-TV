@@ -387,6 +387,7 @@ class App:
 
     def tv_tick(self):
         self.player.check_end()
+        self.station.reload_library()        # a satellite: the master's library list, when it has pushed one
         tv = self.station.tv
         if tv and not tv.stopped and not tv.tick():
             self.station.turn_off()
