@@ -265,6 +265,10 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   Proven on real hardware 2026-12-08 (owner: "it works"): the spare box (10.0.0.93) on 0.0.46, set up with
   `pr7tv.system.paragonhome_setup 10.0.0.99 --with-lighting` as a satellite of the master (10.0.0.99, still
   LibreELEC + Kodi): web remote, the TV, real lights. Next, the owner's call: PR7-TV on the master itself.
+- **A screen that comes later** (owner's master, 2026-12-08: X found no output connected, 1024x768, black):
+  `xstart.Watch` every 3 s from app.main's timer (standalone only): xrandr --current, a --query every 10th tick
+  while there's no picture, needed() = choose() unless the mode is already showing; App.fit_window puts the
+  window on the primary screen's geometry. A screen without 1920x1080 and no picture gets --auto.
 - **Volume keys** (owner, 2026-12-08: "I can't turn the volume up or down"): Kodi handled them (keyboard.xml
   global; Paragon TV's keymap only blocks F), so App.volume_key runs before every other key: VolumeUp / + / = /
   F10, VolumeDown / - / F9, VolumeMute / F8. Kodi 17's step (1/90, VOLUME_CONTROL_STEPS), unmute on a volume key,

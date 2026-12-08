@@ -220,6 +220,17 @@ class App:
                 self.view.setGeometry(screen.geometry())
             self.view.showFullScreen()
 
+    def fit_window(self):
+        """The window on the whole of the main screen, as it is now (a TV that came after the start, or a mode
+        changed: with no window manager, nothing else does it)."""
+        screen = QGuiApplication.primaryScreen()
+        if screen is None or self.view.geometry() == screen.geometry():
+            return
+        if self.view.screen() is not screen:
+            self.view.setScreen(screen)
+        self.view.setGeometry(screen.geometry())
+        self.view.showFullScreen()
+
     # -- the station ------------------------------------------------------------------------
 
     def home_select(self):
@@ -1114,6 +1125,13 @@ def main(argv=None):
               audio_device=args.audio_device or None, restart_when=args.restart_when,
               paragon_home=args.paragon_home or (standalone and configured(STORAGE)))
     qt.aboutToQuit.connect(app.shutdown)
+    if standalone and not args.windowed and os.environ.get("DISPLAY"):
+        # a TV switched on (or to this input) after the box started: its screen, the mode, the window on it
+        watch = xstart.Watch()
+        timer = QTimer()
+        timer.timeout.connect(lambda: (watch.tick(), app.fit_window()))
+        timer.start(3000)
+        app.timers.append(timer)
     if not args.start_off and app.plan_has_it_on():
         app.turn_on()
     return qt.exec()

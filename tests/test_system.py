@@ -443,3 +443,47 @@ def test_the_screen_is_locked_to_1080p60():
     assert xstart.choose(XRANDR_4K) == ["--output", "HDMI-1", "--mode", "1920x1080", "--rate", "60.00"]
     assert xstart.choose(XRANDR_4K.replace("60.00    50.00    59.94    30.00", "59.94    50.00"))[-1] == "59.94"
     assert xstart.choose(XRANDR_4K, (2560, 1440, 60.0)) is None             # not offered: left as X set it
+
+
+NOTHING_CONNECTED = """Screen 0: minimum 320 x 200, current 1024 x 768, maximum 16384 x 16384
+DP-1 disconnected primary (normal left inverted right x axis y axis)
+HDMI-1 disconnected (normal left inverted right x axis y axis)
+HDMI-2 disconnected (normal left inverted right x axis y axis)
+"""
+TV_CAME = """Screen 0: minimum 320 x 200, current 1024 x 768, maximum 16384 x 16384
+DP-1 disconnected primary (normal left inverted right x axis y axis)
+HDMI-1 connected (normal left inverted right x axis y axis)
+   3840x2160     30.00 +  25.00    24.00
+   1920x1080     60.00    50.00    59.94
+HDMI-2 disconnected (normal left inverted right x axis y axis)
+"""
+TV_SHOWING = """Screen 0: minimum 320 x 200, current 1920 x 1080, maximum 16384 x 16384
+HDMI-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 597mm x 336mm
+   3840x2160     30.00 +  25.00
+   1920x1080     60.00*   50.00    59.94
+"""
+
+
+def test_a_tv_that_comes_after_the_start_gets_its_picture():
+    """The owner's master (2026-12-08): the TV wasn't answering when PR7-TV started, X had no screen, a black
+    screen until a restart. Watch looks every 3 s and puts the locked mode on the screen that comes."""
+    from types import SimpleNamespace
+    from pr7tv.system import xstart
+    screens, calls = [NOTHING_CONNECTED], []
+
+    def run(command, **_):
+        calls.append(command[1:])
+        return SimpleNamespace(stdout=screens[0].encode(), returncode=0)
+
+    watch = xstart.Watch(run)
+    for _ in range(xstart.Watch.PROBE_EVERY):
+        assert watch.tick() is None
+    assert ["--query"] in calls and calls.count(["--query"]) == 1      # a real look now and then while dark
+    screens[0] = TV_CAME
+    assert watch.tick() == ["--output", "HDMI-1", "--mode", "1920x1080", "--rate", "60.00"]
+    assert calls[-1] == ["--output", "HDMI-1", "--mode", "1920x1080", "--rate", "60.00"]
+    screens[0] = TV_SHOWING
+    calls.clear()
+    assert watch.tick() is None and calls == [["--current"]]            # showing it: nothing more, no probing
+    # a screen without 1920x1080 and no picture at all is still turned on
+    assert xstart.choose(TV_CAME.replace("1920x1080", "1280x720")) == ["--output", "HDMI-1", "--auto"]

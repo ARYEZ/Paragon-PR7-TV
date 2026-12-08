@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.49
+
+- **A TV switched on after the box gets its picture.** A TV that was off, on another input or not answering
+  when PR7-TV started left X with no screen and a black picture until a restart (the owner's master). PR7-TV
+  now looks every 3 seconds, puts 1920x1080 at 60 Hz on the screen that has come, and fits its window to it,
+  as Kodi took a TV whenever it came.
+
 ## 0.0.48
 
 - **The installer keeps the box's own network address.** LibreELEC remembers every wired card it has seen; the
