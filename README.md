@@ -13,7 +13,7 @@ It installs two ways, from the same code with the same settings and channels:
 
 A box moves between the two without rebuilding anything, and master / satellite boxes work the same either way.
 
-**Status: 0.0.57: the television, its screens and the day plan; the first standalone image (being tested).**
+**Status: 0.0.58: the television, its screens and the day plan; the first standalone image (being tested).**
 
 | Done | |
 |---|---|
@@ -30,6 +30,7 @@ A box moves between the two without rebuilding anything, and master / satellite 
 | Television | Live channels, up / down, typed numbers, speed dial, next item, dead items, times saved |
 | Station | All of it together, carrying out the day plan's steps: shutdowns and startups, maintenance (NFO renamers, library, rebuild) with Paragon TV's notifications; the master's push to its satellites, a satellite following the master's preset |
 | TV overlay | Channel number, info bar, channel bug, coming up next, paused, the music screen |
+| Channel 99 | The info channel's seven pages over the music: calendar (Sonarr / Radarr), recently added, spotlight, the server, the library, the box, the Paragon Professor (Kiwix), with the weather (Open-Meteo) |
 | Video | mpv (chosen by the video test), drawn under the overlay and guide; channel changes, the next show, pause |
 | Guide (EPG) | Five channels by an hour and a half, moving about, the selected show's info and art, Select to tune or "Tune in at ..." |
 | Sidebar | Slides in with the menu keys (C, M, S, Menu) or Left while the info is up; EPG Guide, Speed Dial, Silence, Blackout, the time and time left |

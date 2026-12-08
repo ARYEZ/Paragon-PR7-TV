@@ -22,6 +22,18 @@ Item {
     property int align: Text.AlignLeft
     property int valign: Text.AlignTop     // Kodi's default aligny
     property bool wrap: false
+    // <scroll>true</scroll>: text wider than the label runs right to left (Kodi's CScrollInfo: 60 px a second,
+    // the text, the suffix and the text again, a pause of about a second each time round)
+    property bool scroll: false
+    property string scrollSuffix: " | "
+    // a textbox's <autoscroll time delay repeat>: after `delay` ms it moves up a line every `time` ms until the
+    // last line shows, waits `repeat` ms and starts again from the top
+    property bool autoscroll: false
+    property int scrollTime: 3000
+    property int scrollDelay: 4000
+    property int scrollRepeat: 5000
+    property real scrollOffset: 0
+    readonly property bool scrolling: scroll && !wrap && visible && main.implicitWidth > width + 0.5
 
     readonly property var metrics: (typeof kodiFont !== "undefined" && kodiFont) ? kodiFont
                                    : ({ upm: 1000, ascender: 912, descender: -300, height: 1200 })
@@ -36,8 +48,9 @@ Item {
 
     Text {
         x: 1; y: main.y + 1; width: main.width; height: main.height
-        visible: label.shadow.a > 0
+        visible: label.shadow.a > 0 && !label.scrolling
         text: main.text; color: label.shadow; font: main.font
+        topPadding: main.topPadding
         horizontalAlignment: main.horizontalAlignment; verticalAlignment: Text.AlignTop
         elide: main.elide; wrapMode: main.wrapMode; clip: main.clip
         lineHeightMode: main.lineHeightMode; lineHeight: main.lineHeight
@@ -63,6 +76,53 @@ Item {
         clip: label.wrap
         lineHeightMode: label.wrap ? Text.FixedHeight : Text.ProportionalHeight
         lineHeight: label.wrap ? label.lineStep : 1.0
-        maximumLineCount: label.wrap ? Math.max(1, Math.floor(label.height / label.lineStep)) : 1
+        maximumLineCount: label.wrap ? (label.autoscroll ? 100000 : Math.max(1, Math.floor(label.height / label.lineStep))) : 1
+        topPadding: label.autoscroll ? -label.scrollOffset : 0
+        visible: !label.scrolling
+    }
+
+    // the marquee
+    Item {
+        visible: label.scrolling
+        width: label.width; height: label.height
+        clip: true
+        Text {
+            id: marquee
+            property real offset: 0
+            x: -offset; y: main.y
+            text: label.text + label.scrollSuffix + label.text
+            color: label.color; font: main.font; renderType: main.renderType
+        }
+        SequentialAnimation {
+            running: label.scrolling
+            loops: Animation.Infinite
+            onRunningChanged: if (!running) marquee.offset = 0
+            PropertyAction { target: marquee; property: "offset"; value: 0 }
+            PauseAnimation { duration: 1000 }
+            NumberAnimation {
+                target: marquee; property: "offset"; from: 0; to: loop.advanceWidth
+                duration: loop.advanceWidth / 60 * 1000
+            }
+        }
+        TextMetrics { id: loop; font: main.font; text: label.text + label.scrollSuffix }
+    }
+
+    // the textbox's scrolling
+    readonly property int lineCount: main.lineCount
+    readonly property int shownLines: Math.max(1, Math.floor(label.height / label.lineStep))
+    readonly property real lastOffset: Math.max(0, (lineCount - shownLines) * lineStep)
+    onTextChanged: { scrollOffset = 0; if (autoscrolling.running) autoscrolling.restart() }
+    SequentialAnimation {
+        id: autoscrolling
+        running: label.autoscroll && label.wrap && label.visible && label.lastOffset > 0
+        loops: Animation.Infinite
+        onRunningChanged: if (!running) label.scrollOffset = 0
+        PropertyAction { target: label; property: "scrollOffset"; value: 0 }
+        PauseAnimation { duration: label.scrollDelay }
+        NumberAnimation {
+            target: label; property: "scrollOffset"; from: 0; to: label.lastOffset
+            duration: Math.max(1, label.lastOffset / label.lineStep * label.scrollTime)
+        }
+        PauseAnimation { duration: label.scrollRepeat }
     }
 }

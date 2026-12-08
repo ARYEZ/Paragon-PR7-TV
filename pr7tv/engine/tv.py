@@ -76,6 +76,7 @@ class Television:
         self.current = 0
         self.previous = 0
         self.playing_index = 0       # the item of the current channel that's playing
+        self.tunes = 0               # how many times set_channel has tuned (channel 99 starts over on each)
         self.input_channel = -1
         self.input_at = 0.0
         self.last_action = 0.0
@@ -180,6 +181,7 @@ class Television:
             self.player.play(item.filename, channel.showTimeOffset + behind + int(self.clock() - now))
         channel.setAccessTime(now)
         self.last_action = self.clock()
+        self.tunes += 1
         return True
 
     def fix_channel(self, number, increasing=True):

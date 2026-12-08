@@ -356,6 +356,87 @@ def main():
     image.save(os.path.join(args.out, "27-paradex-running.png"))
     print(os.path.join(args.out, "27-paradex-running.png"))
 
+    # channel 99's pages, over channel 99's music (made-up values; the home screen and progress bar put away)
+    root.setProperty("progressBar", {"open": False})
+    root.setProperty("home", {"open": False})
+    tv.set_channel(6)
+    poster = os.path.join(MEDIA, "Paragon Landscape v4.png")
+    weather = {"PTV.Weather.Temperature": "84\u00b0F", "PTV.Weather.Conditions": "Partly Cloudy",
+               "PTV.Weather.CurrentIcon": "30.png"}
+    for i, (hour, temp, icon) in enumerate([("2pm", 86, "30.png"), ("5pm", 84, "34-sunset.png"),
+                                            ("8pm", 77, "11.png"), ("11pm", 73, "29.png"), ("2am", 70, "")]):
+        weather.update({"PTV.Weather.Hour%d.Time" % i: hour, "PTV.Weather.Hour%d.Temp" % i: "%d\u00b0F" % temp,
+                        "PTV.Weather.Hour%d.Icon" % i: icon})
+    pages = [
+        ("28-c99-calendar", {"PTV.Calendar": "true", "PTV.Calendar.Today.Title": "The Night Shift",
+                             "PTV.Calendar.Today.Episode": "Second Wind (S03E07)",
+                             "PTV.Calendar.Today.Status": "Airing at 9:00 PM", "PTV.Calendar.Today.Poster": poster,
+                             **{"PTV.Calendar.Week.%d" % n: label for n, label in enumerate(
+                                 ["Harbor Lights S02E04 - Tomorrow", "Glass City (2026) - Thursday",
+                                  "The Night Shift S03E08 - Monday", "Far Fields S01E01 - Tuesday"], 1)},
+                             "PTV.Calendar.Week.1.InLibrary": "true", "PTV.Calendar.Week.3.InLibrary": "true"}),
+        ("29-c99-recently-added", {"PTV.RecentlyAdded": "true", "PTV.Recent.Featured.Title": "Harbor Lights",
+                                   "PTV.Recent.Featured.EpisodeTitle": "Low Tide (S02E03)",
+                                   "PTV.Recent.Featured.Poster": poster, "PTV.Recent.Featured.Watched": "False",
+                                   "PTV.Recent.Featured.Plot": "A storm cuts the island off from the mainland, and "
+                                   "the lighthouse keeper has to choose between the ferry and her brother. " * 3,
+                                   "PTV.Recent.List.1": "Glass City (2026)", "PTV.Recent.List.1.Watched": "True",
+                                   "PTV.Recent.List.2": "Far Fields - S01E01", "PTV.Recent.List.2.Watched": "False"}),
+        ("30-c99-spotlight", {"PTV.Recommendations": "true", "PTV.Recommendations.Featured.Title": "Glass City",
+                              "PTV.Recommendations.Featured.Type": "Movie", "PTV.Recommendations.Featured.MPAA": "PG-13",
+                              "PTV.Recommendations.Featured.Poster": poster,
+                              "PTV.Recommendations.Featured.Plot": "An architect finds her own plans in a stranger's "
+                              "pocket.",
+                              "PTV.Recommendations.GenreArtwork": os.path.join(MEDIA, "icon.png"),
+                              "PTV.Recommendations.AirtimeInfo": "FRIDAY - 7:30 PM - CHANNEL 12"}),
+        ("31-c99-server", {"PTV.ServerStats": "", "PTV.ServerStats.Name": "DIVINITY",
+                           "PTV.ServerStats.Uptime": "12 days, 3:04", "PTV.ServerStats.CPUTemp": "104\u00b0F",
+                           "PTV.ServerStats.CPUUsage": "12%", "PTV.ServerStats.RAMUsage": "43%",
+                           "PTV.ServerStats.Array.Used": "14T", "PTV.ServerStats.Array.Total": "22T",
+                           "PTV.ServerStats.Array.Percent": "61", "PTV.ServerStats.Disk.1.Name": "Disk 1",
+                           "PTV.ServerStats.Disk.1.Percent": "87", "PTV.ServerStats.Disk.1.Used": "9.5T",
+                           "PTV.ServerStats.Disk.1.Total": "11T", "PTV.ServerStats.Cache.Percent": "23",
+                           "PTV.ServerStats.Cache.Used": "210G", "PTV.ServerStats.Cache.Total": "932G",
+                           "PTV.ServerStats.Cache.Temp": "96\u00b0F"}),
+        ("32-c99-library", {"PTV.MySQLStats.Name": "PR7-TV", "PTV.MySQLStats.Uptime": "2 days, 4:05",
+                            "PTV.MySQLStats.CPUUsage": "3.10%", "PTV.MySQLStats.MemoryUsage": "245.3MiB / 7.6GiB",
+                            "PTV.MySQLStats.NetworkIO": "1.2GB / 345.0MB", "PTV.MySQLStats.ActiveConnections": "2",
+                            "PTV.MySQLStats.Movies": "1204", "PTV.MySQLStats.TVShows": "311",
+                            "PTV.MySQLStats.Episodes": "18833", "PTV.MySQLStats.Files": "26012",
+                            "PTV.MySQLStats.Client.1.Name": "BEDROOM", "PTV.MySQLStats.Client.1.Online": "true",
+                            "PTV.MySQLStats.Client.2.Name": "DEN", "PTV.MySQLStats.Client.2.Online": "true",
+                            "PTV.MySQLStats.Client.3.Name": "10.0.0.97", "PTV.MySQLStats.Client.3.Online": "false"}),
+        ("33-c99-box", {"PTV.KodiBoxStats.Name": "PR7TV", "PTV.KodiBoxStats.Uptime": "Uptime: 2 days, 4:05",
+                        "PTV.KodiBoxStats.CPUTemp": "CPU Temp: 52C", "PTV.KodiBoxStats.KodiStatus": "PR7-TV: Running (7% CPU)",
+                        "PTV.KodiBoxStats.MemoryUsage": "Memory: 31%",
+                        "PTV.KodiBoxStats.NetworkIO": "Network: RX 1234MB TX 56MB",
+                        "PTV.KodiBoxStats.LibreELECVersion": "Debian: 13.2", "PTV.KodiBoxStats.IPAddress": "IP: 10.0.0.2",
+                        "PTV.KodiBoxStats.RootUsage": "Root: 9.1G / 58G (16%)",
+                        **{"PTV.KodiBoxStats.Core%d" % n: "Core %d: %d%%" % (n, 4 * n + 3) for n in range(4)}}),
+        ("34-c99-knowledge", {"PTV.Wikipedia.Title": "Great Emu War",
+                              "PTV.Wikipedia.Text": "The Great Emu War was a nuisance wildlife management military "
+                              "operation undertaken in Australia over the later part of 1932. " * 4,
+                              "PTV.Wikipedia.Image": os.path.join(MEDIA, "fanart.jpg"),
+                              "PTV.Wikipedia.Date": "December 2026"}),
+    ]
+    gates = {"31-c99-server": "PTV.ServerStats", "32-c99-library": "PTV.MySQLStats", "33-c99-box": "PTV.KodiBoxStats",
+             "34-c99-knowledge": "PTV.ShowWikipedia"}
+    for name, values in pages:
+        props = dict(weather, **values)
+        props["PTV.Channel99"] = "true"
+        props["PTV.Weather"] = "true"
+        if name in gates:
+            props[gates[name]] = "true"
+        screen = state.view(clock[0])
+        screen.update(info=False, label="", coming_up=None)
+        screen["channel99"] = {"props": props, "time": "8:15 PM", "date": "Friday, January 15, 2027"}
+        root.setProperty("view", screen)
+        for _ in range(16):
+            app.processEvents()
+            time.sleep(0.05)
+        view.grabWindow().save(os.path.join(args.out, name + ".png"))
+        print(os.path.join(args.out, name + ".png"))
+
 
 if __name__ == "__main__":
     main()

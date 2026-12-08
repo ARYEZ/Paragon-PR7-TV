@@ -663,3 +663,59 @@ print("PARADEX OK")
 '''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert "PARADEX OK" in run.stdout, run.stdout + run.stderr[-4000:]
+
+
+def test_channel_99s_pages_over_the_channel(tmp_path):
+    """Channel 99 (pr7tv/channel99): its pages come up half a second after tuning, LOADING BG under them, and
+    leaving the channel takes them down; the overlay draws them (Channel99.qml)."""
+    pytest.importorskip("PySide6.QtQuick")
+    code = r'''
+import os, sys, json
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["QT_QUICK_BACKEND"] = "software"
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQuick import QQuickItem
+from pr7tv.engine.config import write_settings_file
+from test_nfo import _episode
+from test_channel99 import stand_in_pages, StandInWeather, at_once
+from pr7tv.channel99 import hub
+from pr7tv.ui.app import App
+media = os.path.join(TMP, "media")
+_episode(media, "Show 1", 1, 1, "Ep 1", seconds=600, genre="Comedy")
+_episode(media, "Show 2", 1, 1, "Ep 1", seconds=600, genre="Drama")
+data = os.path.join(TMP, "data"); os.makedirs(data)
+write_settings_file(os.path.join(data, "settings2.xml"), {"Channel_1_type": "3", "Channel_1_1": "Comedy",
+                                                          "Channel_2_type": "3", "Channel_2_1": "Drama"})
+write_settings_file(os.path.join(data, "settings.xml"), {"CurrentChannel": "1"}, sort=True)
+json.dump({"video": [{"local": media, "recorded": "nfs://10.0.0.39/mnt/user/TELEVISION"}]},
+          open(os.path.join(data, "pr7tv.json"), "w"))
+hub.CHANNEL = 1                    # a line-up of 99 channels is a lot to build: channel 1 plays the part
+clock = [1_800_000_000.0]
+qt = QGuiApplication([])
+app = App(data, windowed=True, clock=lambda: clock[0], schedule=False)
+app.station.scan()
+assert app.turn_on()
+assert app.channel99 is not None
+app.channel99.pages, app.channel99.weather, app.channel99.run = stand_in_pages(), StandInWeather(), at_once
+tv = app.station.tv
+view = lambda: (app.redraw(), app.view.rootObject().property("view"))[1]
+assert tv.current == 1
+first = view()
+assert first["channel99"]["props"]["PTV.Channel99"] == "true"
+assert first["channel99"]["props"].get("PTV.Calendar", "") != "true"       # half a second first
+clock[0] += 0.6
+shown = view()["channel99"]
+assert shown["props"]["PTV.Calendar"] == "true" and shown["props"]["PTV.Weather"] == "true"
+assert shown["props"]["PTV.Calendar.Today.Title"] == "item 0"
+assert shown["time"] and shown["date"].endswith(", 2027")
+pages = [item for item in app.view.rootObject().findChildren(QQuickItem) if item.metaObject().className().startswith("Channel99")]
+assert pages and pages[0].property("props")["PTV.Calendar"] == "true"
+tv.set_channel(2)
+gone = view()
+assert "channel99" not in gone, gone
+assert app.channel99.get("PTV.Weather") == "false"
+print("C99 OK")
+'''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    assert "C99 OK" in run.stdout, run.stdout + run.stderr

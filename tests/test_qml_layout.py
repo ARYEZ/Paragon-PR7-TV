@@ -18,7 +18,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 WINDOWS = os.path.join(HERE, "reference", "paragontv", "resources", "skins", "default", "1080i")
 
-COLOURS = {"white": "#ffffffff", "black": "#ff000000", "99white": "#99ffffff", "ffffffff": "#ffffffff"}
+COLOURS = {"white": "#ffffffff", "black": "#ff000000", "99white": "#99ffffff", "ffffffff": "#ffffffff",
+           "grey": "#ffb4b4b4"}       # skin.paragon's colours (colors/defaults.xml)
 
 
 def _colour(value, default):

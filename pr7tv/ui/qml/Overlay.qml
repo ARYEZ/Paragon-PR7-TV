@@ -13,6 +13,10 @@ Item {
     property string media: ""          // file URL of pr7tv/ui/media/, ending in /
     property string fontFamily: "Bebas Neue"
 
+    // channel 99's pages and properties ({props, time, date}: pr7tv/channel99/hub.py), or null off 99
+    readonly property var c99: root.view.on && root.view.channel99 ? root.view.channel99 : null
+    readonly property bool channel99: !!(root.c99 && root.c99.props && root.c99.props["PTV.Channel99"] === "true")
+
     function file(path) { return path ? "file://" + path : "" }
     function art(name) { return root.media ? root.media + name : "" }
 
@@ -33,20 +37,27 @@ Item {
             source: root.view.music ? (root.file(root.view.music.fanart) || root.art("fanart.jpg")) : ""
             opacity: 0.55
         }
-        Image { anchors.fill: parent; source: root.art("MUSIC VIZ BG.png") }
+        // Channel 99 (PTV.Channel99): LOADING BG in place of the music screen's, and no time, title or artist;
+        // its pages (Channel99.qml) come and go over it
+        Image { anchors.fill: parent; source: root.art("MUSIC VIZ BG.png"); visible: !root.channel99 }
+        Image { anchors.fill: parent; source: root.art("LOADING BG.png"); visible: root.channel99 }
         Label {   // time left: a black copy behind, as Paragon's
+            visible: !root.channel99
             x: -46; y: 660; width: 690; height: 180; font: 115; color: "black"; shadow: "#55000000"
             align: Text.AlignHCenter; valign: Text.AlignVCenter; text: root.view.music ? root.view.music.time_left : ""
         }
         Label {
+            visible: !root.channel99
             x: -40; y: 655; width: 690; height: 180; font: 115; shadow: "#55000000"
             align: Text.AlignHCenter; valign: Text.AlignVCenter; text: root.view.music ? root.view.music.time_left : ""
         }
         Label {
+            visible: !root.channel99
             x: 590; y: 728; width: 1290; height: 45; font: 90; shadow: "black"; valign: Text.AlignVCenter
             text: root.view.music ? root.view.music.title : ""
         }
         Label {
+            visible: !root.channel99
             x: 592; y: 818; width: 1290; height: 45; font: 60; color: "#99ffffff"; shadow: "#55000000"
             valign: Text.AlignVCenter; text: root.view.music ? root.view.music.artist : ""
         }
@@ -167,5 +178,14 @@ Item {
             x: 1633; y: 30; width: 230; height: 120; font: 120
             align: Text.AlignHCenter; valign: Text.AlignVCenter; text: root.favorite ? String(root.favorite.channel) : ""
         }
+    }
+
+    // ---- channel 99's pages: over everything above, as the window's channel-99 groups --------------------
+    Channel99 {
+        media: root.media
+        fontFamily: root.fontFamily
+        props: root.c99 ? root.c99.props : ({})
+        clock: root.c99 ? root.c99.time : ""
+        date: root.c99 ? root.c99.date : ""
     }
 }

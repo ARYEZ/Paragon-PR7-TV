@@ -588,6 +588,7 @@
         <setting type="text" label="History advances at your viewing pace, not at build time (TV Genre channels)" enable="false"/>
         <setting type="sep"/>
         <setting label="Weather (Channel 99)" type="lsep"/>
+        <setting id="WeatherZip" type="text" label="Weather location: ZIP code, or latitude,longitude (PR7-TV)" default=""/>
         <setting id="SunsetIcons" type="bool" label="Use sunset icons near sunset" default="true"/>
         <setting id="SunsetWindowMinutes" type="slider" label="Sunset window (+/- minutes around sunset)" range="15,15,180" option="int" default="90" visible="eq(-1,true)"/>
         <setting type="text" label="Swaps clear/fair day icons for a &lt;code&gt;-sunset.png variant within this many minutes of sunset" enable="false" visible="eq(-2,true)"/>

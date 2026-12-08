@@ -21,6 +21,7 @@ from PySide6.QtCore import QObject, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QGuiApplication, QKeyEvent
 from PySide6.QtQuick import QQuickView
 
+from ..channel99 import hub as channel99_hub
 from ..engine.station import Station, step_note
 from ..engine.tv import Player
 from .episodes import EpisodeBrowser
@@ -162,7 +163,9 @@ class App:
         self.video = None
         self.shut_down = False
         self.station = Station(data_dir, self.player, clock=clock)
+        self.started_at = clock()
         self.state = None
+        self.channel99 = None         # channel 99's pages (pr7tv/channel99), for the television that's on
         self.guide = None
         self.sidebar = None
         self.speed_dial = None
@@ -536,6 +539,9 @@ class App:
         self.state = ScreenState(tv, self.station.config, logos, os.path.join(MEDIA, "icon.png"),
                                  local_path=self._local_path, artist_of=self._artist_of)
         self.state.channel_changed(self.clock())
+        if self.channel99 is not None:
+            self.channel99.end()
+        self.channel99 = self.channel99_pages(tv)
         # Paragon TV's guide logo when a channel has none: resources/images/Default.png, which it
         # doesn't ship (so nothing is drawn); kept as a name that doesn't exist.
         self.guide = Guide(tv, self.station.config, logos, clock=self.clock, local_path=self._local_path,
@@ -561,6 +567,53 @@ class App:
         self.addons_window = None
         self._scan_if_empty()
         return True
+
+    def channel99_pages(self, tv):
+        """Channel 99's pages for this television (pr7tv/channel99)."""
+        from ..channel99 import boxstats, calendar, knowledge, library, recent, server, spotlight, weather
+        from ..engine import satellites
+        station, config = self.station, self.station.config
+        items = lambda: station.library.items              # noqa: E731
+        master_settings = station.remote_paths.get("master", {}).get("settings", satellites.LIBREELEC_SETTINGS)
+
+        def place():
+            return config.get("WeatherZip") or weather.master_setting(config, "WeatherZip", master_settings)
+
+        def master_ip():
+            return config.get("SatelliteMasterIP") if config.get("SatelliteMode") == "true" else ""
+
+        pages = {
+            "calendar": calendar.Calendar(config.get, items, self._local_path),
+            "recentlyadded": recent.RecentlyAdded(station.data_dir, items, self._local_path),
+            "recommendations": spotlight.Spotlight(lambda: tv.channels, station.data_dir, config.get, self._local_path,
+                                                   os.path.join(station.data_dir, "logos"),
+                                                   os.path.join(MEDIA, "icon.png"), clock=self.clock),
+            "serverstats": server.ServerStats(),
+            "mysqlstats": library.LibraryStats(items, config.get, self.started_at, clock=self.clock),
+            "kodiboxstats": boxstats.BoxStats(master_ip),
+            "knowledge": knowledge.Knowledge(),
+        }
+        forecast = weather.Weather(station.data_dir, place, os.path.join(MEDIA, "weather"),
+                                   sunset_icons=lambda: config.get("SunsetIcons") == "true",
+                                   sunset_minutes=lambda: config.get("SunsetWindowMinutes"))
+        return channel99_hub.Hub(pages, forecast, station.data_dir, clock=self.clock,
+                                 notify=lambda message, seconds=3.0: self.notify(message, seconds))
+
+    def channel99_view(self, tv):
+        """Channel 99's properties for the overlay, while it has anything up (else None)."""
+        hub = self.channel99
+        if hub is None:
+            return None
+        if tv is None or tv.stopped:
+            return None
+        hub.follow(tv.current, tv.tunes)
+        hub.tick()
+        if not hub.active and hub.showing() is None:
+            return None
+        import datetime
+        now = datetime.datetime.fromtimestamp(self.clock())
+        return {"props": hub.view(), "time": now.strftime("%I:%M %p").lstrip("0"),
+                "date": "%s, %s %d, %d" % (now.strftime("%A"), now.strftime("%B"), now.day, now.year)}
 
     def _scan_if_empty(self):
         """With no library saved yet (a new data folder, a try-out), read it from the shares in the
@@ -661,6 +714,11 @@ class App:
             view = {"on": False}
         else:
             view = self.state.view(self.clock())
+            channel99 = self.channel99_view(tv)
+            if channel99 is not None:
+                view["channel99"] = channel99
+        if (tv is None or tv.stopped) and self.channel99 is not None and self.channel99.active:
+            self.channel99.end()              # the television went off (Overlay.end)
         root = self.view.rootObject()
         root.setProperty("view", view)
         guide = self.guide

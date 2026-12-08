@@ -295,6 +295,20 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   Python 2 on Kodi's library: rewritten in Python 3 on library.json; ids from NFOs; ALWAYS poster + landscape),
   App.start_artwork (home's Paradex menu with the background bar; quiet after the master's maintenance). Its
   hosts (fanart.tv, TMDB) are blocked in this sandbox: tests stand in for them, the keys are proven on a box.
+- **Channel 99** (owner, 2026-12-08: "emulate channel 99 exactly"; weather by ZIP, the MySQL page as library
+  totals, three Paragon TV slips fixed, Kiwix fallback addresses): `pr7tv/channel99/` (no Qt). hub.Hub keeps Paragon
+  TV's home-window properties by name (PTV.Calendar..., cached in channel99_cache.json by Paragon TV's prefixes),
+  turns the pages (ORDER, durations on the page classes, 0.5 s settle, 0.3 s transitions, flags before / after the
+  fetch as PAGES says; fetches in a thread, results taken in redraw), follows tv.current / tv.tunes (Television
+  counts set_channel). Pages: calendar.py (Sonarr / Radarr), recent.py (dates in channel99_added.json: mtime/ctime
+  at first sight, Kodi's dateadded), spotlight.py (fetchRandomRecommendations + _arrangeSpotlight), server.py (one
+  SSH batch to 10.0.0.39), library.py (the MySQL page), boxstats.py (also `python -m pr7tv.channel99.boxstats` over
+  SSH from a satellite to the master), knowledge.py (+ articles.py, Paragon TV's lists). weather.py: Open-Meteo WMO
+  -> Kodi codes; WeatherZip setting (added to the shipped settings.xml), a satellite takes the master's. UI:
+  App.channel99_pages / channel99_view (view["channel99"] = {props, time, date}); `qml/Channel99.qml` (the seven
+  XML groups, labels checked by test_qml_layout; KodiLabel got scroll / autoscroll); Overlay.qml shows LOADING BG
+  and no music labels on 99. Weather pictures ship as JPEG (media/weather/*.jpg; the names stay "32.png" in the
+  properties). Open-Meteo is blocked in this sandbox: tests stand in.
 - **Volume keys** (owner, 2026-12-08: "I can't turn the volume up or down"): Kodi handled them (keyboard.xml
   global; Paragon TV's keymap only blocks F), so App.volume_key runs before every other key: VolumeUp / + / = /
   F10, VolumeDown / - / F9, VolumeMute / F8. Kodi 17's step (1/90, VOLUME_CONTROL_STEPS), unmute on a volume key,

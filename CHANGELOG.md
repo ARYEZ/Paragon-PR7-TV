@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.0.58
+
+- **Channel 99, Paragon TV's info channel**: while channel 99 plays, its seven pages take turns over the music,
+  as Paragon TV's window draws them (every label where TVOverlay.xml puts it), with the weather across the
+  bottom of each: the calendar from Sonarr and Radarr (25 s), recently added (25 s), the spotlight from the
+  channels' line-ups (5 minutes), the Unraid server (25 s), the library (25 s), the box (25 s) and the Paragon
+  Professor's article from the Kiwix server (2 minutes). LOADING BG between them; their last values are kept
+  (channel99_cache.json) and shown at once the next time.
+- The weather is Open-Meteo's for the new setting **Weather location** (Advanced Channel Behavior, Weather
+  (Channel 99)): a ZIP code or "latitude,longitude"; a satellite with none takes the master's. Paragon TV's own
+  weather pictures, sunset ones near sunset.
+- The MySQL page shows PR7-TV's library (movies, shows, episodes, files) and the other boxes, Connected or
+  Offline; the box page shows PR7-TV's own figures (the master's, as Paragon TV's script did).
+- Fixed from Paragon TV (the owner's choice): leaving 99 on the library, box or knowledge page left the weather
+  "up" unseen, and the next Back or Select only took it down; Radarr films out on disc long ago but in cinemas
+  this week were listed under a weekday; tuning 99 again started over with the old page left drawn. The Kiwix
+  article falls back to kiwix-serve's usual addresses.
+- Kodi's scrolling labels and auto-scrolling text boxes (plots, articles) on these pages.
+
 ## 0.0.57
 
 - The background progress bar's text (Paradex's "Paragon Paradex / the show / 2%") sat too high, over the
