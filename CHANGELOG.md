@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.59
+
+- Channel 99's pictures as sharp as Paragon TV's (the owner: "the resolution of the images looks low"): the
+  weather pictures are Paragon TV's own PNG files again (0.0.58 had made JPEG copies, smaller to download but
+  visibly softer), and the posters and the article's picture are drawn from a copy made to fit 1280x720, as Kodi
+  draws its texture cache's copy, rather than squeezed straight from a big file.
+
 ## 0.0.58
 
 - **Channel 99, Paragon TV's info channel**: while channel 99 plays, its seven pages take turns over the music,

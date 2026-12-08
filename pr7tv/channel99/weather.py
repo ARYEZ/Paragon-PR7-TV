@@ -158,7 +158,7 @@ class Weather:
     def __init__(self, data_dir, setting, icons_dir, sunset_icons=lambda: True, sunset_minutes=lambda: 90,
                  get=_get):
         """setting() -> the WeatherZip value; icons_dir: Paragon TV's resources/weather pictures (a sunset one is
-        only used when it's there; PR7-TV ships them as .jpg)."""
+        only used when it's there)."""
         self.data_dir = data_dir
         self.setting = setting
         self.icons_dir = icons_dir

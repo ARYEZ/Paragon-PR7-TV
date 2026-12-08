@@ -24,10 +24,17 @@ Item {
         if (value.indexOf("http") === 0 || value.indexOf("file:") === 0) return value
         return value.charAt(0) === "/" ? "file://" + value : ""
     }
-    // Paragon TV's weather pictures (resources/weather), shipped as JPEG
-    function weather(name) { return name ? root.art("weather/" + name.replace(/\.png$/, ".jpg")) : "" }
+    // Paragon TV's weather pictures (resources/weather, the same files)
+    function weather(name) { return name ? root.art("weather/" + name) : "" }
 
     component Label: KodiLabel { family: root.fontFamily }
+    // a library or internet picture (Kodi's image://): Kodi draws its texture cache's copy, made to fit
+    // 1280x720 (imageres 720), not the file itself; never made bigger
+    component Cached: Image {
+        fillMode: Image.PreserveAspectFit
+        sourceSize.width: 1280
+        sourceSize.height: 720
+    }
 
     // ---- the weather across the bottom (every page has its own copy) ------------------------------------
     component Weather: Item {
@@ -79,7 +86,7 @@ Item {
                     property string named: root.weather(root.p("PTV.Weather.Hour" + index + ".Icon"))
                     property bool missing: false
                     onNamedChanged: missing = false
-                    source: named && !missing ? named : root.art("Electronic.jpg")
+                    source: named && !missing ? named : root.art("Electronic.png")
                     onStatusChanged: if (status === Image.Error && named && !missing) missing = true
                 }
                 Image { x: modelData[0]; y: 710; width: 253; height: 160; source: root.art("WEATHER ICON TINT.png") }
@@ -105,9 +112,8 @@ Item {
         anchors.fill: parent
         visible: root.on("PTV.Calendar")
         Weather { header: "SonRad.png" }
-        Image {
+        Cached {
             x: 100; y: 200; width: 320; height: 400
-            fillMode: Image.PreserveAspectFit
             source: root.picture(root.p("PTV.Calendar.Today.Poster"))
         }
         Label {
@@ -147,9 +153,8 @@ Item {
             anchors.fill: parent
             opacity: recentPage.visible ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 500 } }
-            Image {
+            Cached {
                 x: 100; y: 200; width: 320; height: 400
-                fillMode: Image.PreserveAspectFit
                 source: root.picture(root.p("PTV.Recent.Featured.Poster"))
             }
             Label {
@@ -194,9 +199,8 @@ Item {
             anchors.fill: parent
             opacity: spotlightPage.visible ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 500 } }
-            Image {
+            Cached {
                 x: 100; y: 200; width: 320; height: 400
-                fillMode: Image.PreserveAspectFit
                 source: root.picture(root.p("PTV.Recommendations.Featured.Poster"))
             }
             Label {
@@ -285,9 +289,8 @@ Item {
             x: 463; y: 348; width: 780; height: 283; font: 18; wrap: true; autoscroll: true
             text: root.p("PTV.Wikipedia.Text")
         }
-        Image {
+        Cached {
             x: 1355; y: 265; width: 500; height: 280
-            fillMode: Image.PreserveAspectFit
             source: root.picture(root.p("PTV.Wikipedia.Image"))
             opacity: knowledgePage.visible ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 500 } }

@@ -755,3 +755,13 @@ def test_knowledge_takes_its_sources_in_turn_and_no_wikipedia_article_twice():
 def test_no_article_no_change():
     page = knowledge.Knowledge(get=lambda url: (_ for _ in ()).throw(OSError("down")))
     assert page.fetch() is None and page.props(None) == {} and page.viewed == []
+
+
+def test_the_weather_pictures_are_paragon_tvs_own_files():
+    """0.0.58's JPEG copies were visibly softer than Paragon TV's pictures (the owner): the PNGs ship unchanged."""
+    folder = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pr7tv", "ui", "media", "weather")
+    names = sorted(os.listdir(folder))
+    assert len(names) == 29 and all(name.endswith(".png") for name in names)
+    for name in ("32.png", "32-sunset.png", "11.png", "4.png"):
+        with open(os.path.join(folder, name), "rb") as handle:
+            assert handle.read(8) == b"\x89PNG\r\n\x1a\n"

@@ -307,8 +307,8 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   -> Kodi codes; WeatherZip setting (added to the shipped settings.xml), a satellite takes the master's. UI:
   App.channel99_pages / channel99_view (view["channel99"] = {props, time, date}); `qml/Channel99.qml` (the seven
   XML groups, labels checked by test_qml_layout; KodiLabel got scroll / autoscroll); Overlay.qml shows LOADING BG
-  and no music labels on 99. Weather pictures ship as JPEG (media/weather/*.jpg; the names stay "32.png" in the
-  properties). Open-Meteo is blocked in this sandbox: tests stand in.
+  and no music labels on 99. Weather pictures are Paragon TV's PNGs, unchanged (0.0.58's JPEG copies looked soft: owner,
+  2026-12-08); posters / article picture use Channel99.qml's Cached (sourceSize 1280x720 = Kodi's texture cache). Open-Meteo is blocked in this sandbox: tests stand in.
 - **Volume keys** (owner, 2026-12-08: "I can't turn the volume up or down"): Kodi handled them (keyboard.xml
   global; Paragon TV's keymap only blocks F), so App.volume_key runs before every other key: VolumeUp / + / = /
   F10, VolumeDown / - / F9, VolumeMute / F8. Kodi 17's step (1/90, VOLUME_CONTROL_STEPS), unmute on a volume key,
