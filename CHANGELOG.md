@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.60
+
+- Channel 99's five hourly weather pictures look as smooth as the big one (the owner, on the master): they are
+  1000x563 pictures in 253x160 boxes, and the graphics card shrinking them four times over as it drew them made
+  them grainy. They are now shrunk once, smoothly, as they load (the big picture too).
+
 ## 0.0.59
 
 - Channel 99's pictures as sharp as Paragon TV's (the owner: "the resolution of the images looks low"): the

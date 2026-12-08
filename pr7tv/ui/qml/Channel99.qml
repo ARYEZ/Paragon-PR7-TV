@@ -48,6 +48,7 @@ Item {
         Image {
             x: 55; y: 615; width: 475; height: 355
             fillMode: Image.PreserveAspectFit
+            sourceSize.width: 475; sourceSize.height: 355     // shrunk once on loading (see the hourly pictures)
             source: root.weather(root.p("PTV.Weather.CurrentIcon"))
         }
         Image { anchors.fill: parent; source: root.art("WEATHER BG TINT.png") }
@@ -83,6 +84,11 @@ Item {
                 anchors.fill: parent
                 Image {     // fallback="Electronic.png": when there's no picture, or no such file
                     x: modelData[0]; y: 710; width: 253; height: 160
+                    // The pictures are 1000x563, a quarter of this across: the graphics card shrinking them
+                    // that much as it draws reads one pixel in four and they came out grainy (the owner, on
+                    // the master). Shrunk once, smoothly, as they load (to 284x160, their own shape, then
+                    // squeezed to the box as Kodi's stretch does).
+                    sourceSize.width: 284; sourceSize.height: 160
                     property string named: root.weather(root.p("PTV.Weather.Hour" + index + ".Icon"))
                     property bool missing: false
                     onNamedChanged: missing = false
