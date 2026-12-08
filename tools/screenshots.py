@@ -283,6 +283,12 @@ def main():
     image = view.grabWindow()
     image.save(os.path.join(args.out, "20-home.png"))
     print(os.path.join(args.out, "20-home.png"))
+    root.setProperty("home", {"open": False})
+    root.setProperty("volumeBar", {"open": True, "label": "-12.0 dB"})   # Kodi's volume bar, a press down
+    for _ in range(12):
+        app.processEvents()
+        time.sleep(0.05)
+    shot("21-volume-bar")
 
 
 if __name__ == "__main__":

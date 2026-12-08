@@ -247,12 +247,11 @@ class Link:
         if method == "Application.GetProperties":
             return {"volume": int(round(getattr(player, "kodi_volume", 100))), "muted": bool(app.muted)}
         if method == "Application.SetVolume":
-            return self._set_volume(params.get("volume"))
+            volume = self._set_volume(params.get("volume"))
+            return int(round(volume))
         if method == "Application.SetMute":
             mute = params.get("mute")
-            app.muted = (not app.muted) if mute == "toggle" else bool(mute)
-            if hasattr(player, "set_mute"):
-                player.set_mute(app.muted)
+            app.set_muted((not app.muted) if mute == "toggle" else bool(mute))
             return app.muted
         raise ValueError("%s isn't available on PR7-TV" % method)
 
@@ -271,17 +270,16 @@ class Link:
                  "percentage": 100.0 * position / total if total else 0.0}
         return {name: found[name] for name in wanted if name in found}
 
-    def _set_volume(self, volume):
-        player = self.app.player
-        current = getattr(player, "kodi_volume", 100)
-        if volume == "increment":
-            volume = current + 2
-        elif volume == "decrement":
-            volume = current - 2
-        volume = max(0, min(100, int(float(volume))))
-        if hasattr(player, "set_volume"):
-            player.set_volume(volume)
-        return volume
+    def _set_volume(self, volume, bar=True):
+        """Application.SetVolume / the SetVolume builtin, as Kodi 17: increment / decrement are its volume
+        keys (one step, unmuted, the bar); a number is set as it is (the builtin keeps fractions: Paragon Home's
+        quiet level of -39.3 dB is 34.5%), with the bar if it changed (JSON-RPC always, the builtin when
+        asked with showvolumebar)."""
+        app = self.app
+        if volume in ("increment", "decrement"):
+            app.step_volume(1 if volume == "increment" else -1)
+            return int(round(getattr(app.player, "kodi_volume", 100)))
+        return app.set_volume(float(volume), bar=bar)
 
     def builtin(self, command):
         name, _, arguments = command.partition("(")
@@ -298,7 +296,9 @@ class Link:
                 raise ValueError("Action(%s) isn't available on PR7-TV" % action)
             return "OK"
         if name == "setvolume":
-            return self._set_volume(arguments.split(",")[0])
+            parts = [part.strip() for part in arguments.split(",")]
+            # Kodi compares the second word with "showVolumeBar", ignoring case
+            return self._set_volume(parts[0], bar=len(parts) > 1 and parts[1].lower() == "showvolumebar")
         if name in ("reboot", "restartapp", "powerdown", "shutdown"):
             if not self.app._standalone():
                 raise ValueError("only on a PR7-TV box")

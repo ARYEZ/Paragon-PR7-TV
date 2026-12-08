@@ -197,7 +197,7 @@ class MpvPlayer(Player):
         """Kodi's volume (a percentage over 60 dB, as Paragon TV's presets and Paragon Home set it), in mpv's terms
         (cubic): the same loudness as on the boxes' Kodi."""
         from .paragon_home import kodi_volume_to_mpv
-        self.kodi_volume = max(0, min(100, int(volume)))
+        self.kodi_volume = max(0.0, min(100.0, float(volume)))
         self.mpv.volume = kodi_volume_to_mpv(self.kodi_volume)
 
     def media_info(self):

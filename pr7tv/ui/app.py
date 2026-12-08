@@ -45,6 +45,13 @@ SIDEBAR_KEYS = (Qt.Key.Key_C, Qt.Key.Key_M, Qt.Key.Key_S, Qt.Key.Key_Menu)   # c
 RESTART_CODE = 75        # "start me again" (the standalone box's session: a new version is ready)
 BACK_KEYS = (Qt.Key.Key_Escape, Qt.Key.Key_Backspace)
 SELECT_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+# Kodi's volume keys (its keyboard.xml, global: everywhere, whatever is up): a remote's volume buttons, + / -,
+# F10 / F9, and Mute / F8. Paragon TV left them to Kodi.
+VOLUME_UP_KEYS = (Qt.Key.Key_VolumeUp, Qt.Key.Key_Plus, Qt.Key.Key_Equal, Qt.Key.Key_F10)
+VOLUME_DOWN_KEYS = (Qt.Key.Key_VolumeDown, Qt.Key.Key_Minus, Qt.Key.Key_F9)
+MUTE_KEYS = (Qt.Key.Key_VolumeMute, Qt.Key.Key_F8)
+VOLUME_STEP = 100.0 / 90   # Kodi 17: one press is 1/90 of the range (VOLUME_CONTROL_STEPS), 0.67 dB
+VOLUME_BAR_SECONDS = 1.0   # CGUIDialogVolumeBar's VOLUME_BAR_DISPLAY_TIME, again from each press
 NOT_YET = { "homespeeddial": "Paragon Home",
 }
 
@@ -78,7 +85,7 @@ class StandInPlayer(Player):
         self.muted = bool(muted)
 
     def set_volume(self, volume):
-        self.kodi_volume = max(0, min(100, int(volume)))
+        self.kodi_volume = max(0.0, min(100.0, float(volume)))
 
     def play(self, path, start=0.0):
         self.path, self.start, self.since, self.paused_at = path, float(start), self.clock(), None
@@ -170,6 +177,7 @@ class App:
         self.back_to_live_at = None   # when to tune back after Special Programming (1 s after its note)
         self.video_info = VideoInfo(os.path.join(MEDIA, "ptv_flags"))
         self.muted = False
+        self.volume_bar_until = 0.0   # Kodi's volume bar is up until then
         self.blackout = False
         self.note = None
         self.note_until = 0.0
@@ -467,6 +475,7 @@ class App:
             self.note, seconds = self.notes.popleft()
             self.note_until = self.clock() + seconds
         root.setProperty("note", self.note)
+        root.setProperty("volumeBar", self.volume_bar_view())
 
     # -- the guide ---------------------------------------------------------------------------
 
@@ -599,9 +608,7 @@ class App:
             self.speed_dial.show()
             self.station.tv.speed_dial = self.speed_dial.channels   # the overlay shares the window's from now on
         elif action == "mute":
-            self.muted = not self.muted
-            if hasattr(self.player, "set_mute"):
-                self.player.set_mute(self.muted)
+            self.set_muted(not self.muted)
             self.notify("Muted" if self.muted else "Unmuted")
         elif action == "browse":
             # Kodi's Dialog().browse(1, "Browse Videos", "video", ".avi|.flv|.mkv|.mp4|.strm|.ts")
@@ -926,7 +933,58 @@ class App:
 
     # -- keys --------------------------------------------------------------------------------
 
+    # -- the volume (Kodi's, not Paragon TV's) -----------------------------------------------
+    def step_volume(self, steps):
+        """Kodi's VolumeUp / VolumeDown (CApplication::OnAction): unmuted on the way, one step a press, nothing
+        while the sound is passed through; the volume bar either way."""
+        if not self.player.playing_passthrough():
+            if self.muted:
+                self.set_muted(False)
+            self.set_volume(getattr(self.player, "kodi_volume", 100.0) + steps * VOLUME_STEP)
+        self.show_volume_bar()
+
+    def set_volume(self, percent, bar=False):
+        """Kodi's volume, 0-100 (a percentage over 60 dB). bar: its volume bar, if the volume changed."""
+        before = getattr(self.player, "kodi_volume", 100.0)
+        percent = max(0.0, min(100.0, float(percent)))
+        self.player.set_volume(percent)
+        if bar and percent != before:
+            self.show_volume_bar()
+        return percent
+
+    def set_muted(self, muted):
+        self.muted = bool(muted)
+        if hasattr(self.player, "set_mute"):
+            self.player.set_mute(self.muted)
+
+    def show_volume_bar(self):
+        self.volume_bar_until = self.clock() + VOLUME_BAR_SECONDS
+
+    def volume_bar_view(self):
+        """DialogVolumeBar's label: Player.Volume ("%2.1f dB", Kodi's percentage over 60 dB), "Muted" at
+        -60.0 dB (the skin's), "passed" while the sound is passed through."""
+        if self.clock() >= self.volume_bar_until:
+            return {"open": False}
+        if self.player.playing_passthrough():
+            return {"open": True, "label": "passed"}
+        decibels = -60.0 * (1 - getattr(self.player, "kodi_volume", 100.0) / 100.0) + 0.0
+        label = "%2.1f dB" % decibels
+        return {"open": True, "label": "Muted" if "-60.0" in label else label.replace("-0.0", "0.0")}
+
+    def volume_key(self, key):
+        """Kodi's volume keys, before anything else sees them. True if it was one."""
+        if key in VOLUME_UP_KEYS or key in VOLUME_DOWN_KEYS:
+            self.step_volume(1 if key in VOLUME_UP_KEYS else -1)
+            return True
+        if key in MUTE_KEYS:
+            self.set_muted(not self.muted)      # Kodi's ACTION_MUTE: ToggleMute, then the volume bar
+            self.show_volume_bar()
+            return True
+        return False
+
     def key(self, key, text):
+        if self.volume_key(key):
+            return True
         tv = self.station.tv
         now = self.clock()
         if self.dialog and (tv is None or tv.stopped or self.state is None):

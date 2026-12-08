@@ -265,6 +265,11 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   Proven on real hardware 2026-12-08 (owner: "it works"): the spare box (10.0.0.93) on 0.0.46, set up with
   `pr7tv.system.paragonhome_setup 10.0.0.99 --with-lighting` as a satellite of the master (10.0.0.99, still
   LibreELEC + Kodi): web remote, the TV, real lights. Next, the owner's call: PR7-TV on the master itself.
+- **Volume keys** (owner, 2026-12-08: "I can't turn the volume up or down"): Kodi handled them (keyboard.xml
+  global; Paragon TV's keymap only blocks F), so App.volume_key runs before every other key: VolumeUp / + / = /
+  F10, VolumeDown / - / F9, VolumeMute / F8. Kodi 17's step (1/90, VOLUME_CONTROL_STEPS), unmute on a volume key,
+  no change while passed through, the volume bar (`qml/VolumeBar.qml`, DialogVolumeBar.xml, 1 s from the last
+  press). Paragon Home's increment / decrement go through the same App.step_volume; volumes are floats.
 - **The home screen** (owner, 2026-12-07): `ui/home.py` + `qml/Home.qml` from ARYEZ/skin.paragon (720p Home.xml,
   IncludesHome.xml: HomeMenuWraplist label, HomeMenuExtraInfo time/date; background PTVL BG.png), up while the TV is
   off. Items: the skin's main menu as the owner chose (Paragon TV starts the TV; Paragon Home added; Settings /

@@ -19,6 +19,7 @@ Rectangle {
     property alias episodes: episodes.view
     property alias videoInfo: videoInfo.view
     property alias home: home.view
+    property alias volumeBar: volumeBar.view
     property bool blackout: false
     property string media: ""
     property string fontFamily: "Bebas Neue"
@@ -48,5 +49,6 @@ Rectangle {
         FileBrowser { id: fileBrowser; media: screen.media; fontFamily: screen.fontFamily }
         ConfirmDialog { id: confirmDialog; media: screen.media; fontFamily: screen.fontFamily }
         Notification { id: note; media: screen.media; fontFamily: screen.fontFamily }
+        VolumeBar { id: volumeBar; media: screen.media; fontFamily: screen.fontFamily }
     }
 }

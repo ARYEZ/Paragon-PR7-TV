@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.47
+
+- **The volume keys**, which Paragon TV left to Kodi and PR7-TV hadn't taken over: a remote's volume up / down /
+  mute buttons, + and - (and =), F10 / F9 / F8, on the home screen and over the television, whatever is up.
+  As Kodi 17: 1/90 of the range a press (0.67 dB), unmuted by a volume key, nothing while the sound is passed
+  through, and skin.paragon's volume bar ("PARAGON MASTER VOLUME", the level in dB, "Muted" at the bottom,
+  "passed" when passed through) for a second after the last press.
+- Paragon Home's volume buttons now step as Kodi's did (they went 2% a press) and raise the volume bar, and its
+  Quiet / Louder levels keep their fractions (-39.3 dB is 34.5%, not 34%).
+
 ## 0.0.46
 
 - The picture on computers without a graphics chip PR7-TV can use (Mesa's software drawing, as in the boot

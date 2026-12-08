@@ -201,7 +201,8 @@ try:
     assert not app.player.is_paused()
     post("/api/action", {"action": "tv.press", "button": "volumedown"}, cookie)
     pump(0.3)
-    assert app.player.kodi_volume == 98, app.player.kodi_volume
+    assert abs(app.player.kodi_volume - (100 - 100 / 90)) < 1e-6, app.player.kodi_volume   # Kodi's one step
+    assert app.view.rootObject().property("volumeBar")["open"]      # and its volume bar
     pump(0.3)
     assert link.property("PTV.Remote.Channel") == str(tv.current)
     link.snapshot_at = 0                         # due again (every 10 s)

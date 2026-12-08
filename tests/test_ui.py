@@ -466,3 +466,57 @@ print("HOME OK")
 '''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert "HOME OK" in run.stdout, run.stdout + run.stderr
+
+
+def test_the_volume_keys(tmp_path):
+    """Kodi's volume keys, which Paragon TV left to Kodi: a remote's volume buttons, + / -, F10 / F9 / F8, on the
+    home screen and over the television, a 1/90 step a press, unmuted on the way, skin.paragon's volume bar
+    (Player.Volume in dB, "Muted" at -60.0 dB, "passed" while passed through) for 1 s."""
+    pytest.importorskip("PySide6.QtQuick")
+    code = r'''
+import os, sys, json
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["QT_QUICK_BACKEND"] = "software"
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
+from pr7tv.engine.config import write_settings_file
+from test_nfo import _episode
+from pr7tv.ui.app import App
+media = os.path.join(TMP, "media")
+_episode(media, "Show 1", 1, 1, "Ep 1", seconds=600, genre="Comedy")
+data = os.path.join(TMP, "data"); os.makedirs(data)
+write_settings_file(os.path.join(data, "settings2.xml"), {"Channel_1_type": "3", "Channel_1_1": "Comedy"})
+write_settings_file(os.path.join(data, "settings.xml"), {}, sort=True)
+json.dump({"video": [{"local": media, "recorded": "nfs://10.0.0.39/mnt/user/TELEVISION"}]},
+          open(os.path.join(data, "pr7tv.json"), "w"))
+clock = [1_800_000_000.0]
+qt = QGuiApplication([])
+app = App(data, windowed=True, clock=lambda: clock[0], schedule=False)
+app.station.scan()
+bar = lambda: (app.redraw(), app.view.rootObject().property("volumeBar"))[1]
+player = app.player
+assert not bar()["open"]
+# on the home screen (the television off): the remote's volume down, twice
+assert app.key(Qt.Key.Key_VolumeDown, "") and app.key(Qt.Key.Key_Minus, "-")
+assert abs(player.kodi_volume - (100 - 200 / 90)) < 1e-9, player.kodi_volume
+assert bar() == {"open": True, "label": "-1.3 dB"}, bar()
+clock[0] += 1.01
+assert not bar()["open"]                                          # 1 s after the last press
+assert app.turn_on()
+assert app.key(Qt.Key.Key_F10, "") and abs(player.kodi_volume - (100 - 100 / 90)) < 1e-9
+assert bar()["label"] == "-0.7 dB" and app.station.tv.current == 1   # the television didn't see the key
+for _ in range(3):
+    app.key(Qt.Key.Key_VolumeUp, "")
+assert player.kodi_volume == 100 and bar()["label"] == "0.0 dB"
+# Mute toggles (the bar shows the level, as Kodi's Player.Volume); a volume key unmutes
+assert app.key(Qt.Key.Key_VolumeMute, "") and app.muted and player.muted
+assert app.key(Qt.Key.Key_Plus, "+") and not app.muted and not player.muted
+app.set_volume(0)
+assert bar()["label"] == "Muted"                                   # the skin's -60.0 dB
+player.playing_passthrough = lambda: True
+assert app.key(Qt.Key.Key_VolumeUp, "") and player.kodi_volume == 0 and bar()["label"] == "passed"
+print("VOLUME OK")
+'''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    assert "VOLUME OK" in run.stdout, run.stdout + run.stderr
