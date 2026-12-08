@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.57
+
+- The background progress bar's text (Paradex's "Paragon Paradex / the show / 2%") sat too high, over the
+  background's bars (the owner's master): its labels have empty heights in the skin, which Kodi takes down to the
+  screen's bottom and centres the text in. Now drawn the same way, on the dark band below the bars.
+
 ## 0.0.56
 
 - **Paragon Paradex's artwork**: every movie and TV show gets a poster and a landscape (and fanart), as the

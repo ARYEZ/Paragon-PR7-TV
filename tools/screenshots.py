@@ -341,6 +341,20 @@ def main():
         app.processEvents()
         time.sleep(0.05)
     shot("26-paragon-addons", picture=False)
+    root.setProperty("paragonAddons", {"open": False})
+    paradex = Home()
+    paradex.down(); paradex.down()                               # Paragon Paradex
+    root.setProperty("home", paradex.view(True, clock[0]))
+    bar = Background(lambda: 0.0)
+    bar.create(1, "Paragon Paradex", "crazyeightyeight")
+    bar.update(1, 2)
+    root.setProperty("progressBar", bar.view())
+    for _ in range(12):
+        app.processEvents()
+        time.sleep(0.05)
+    image = view.grabWindow()
+    image.save(os.path.join(args.out, "27-paradex-running.png"))
+    print(os.path.join(args.out, "27-paradex-running.png"))
 
 
 if __name__ == "__main__":
