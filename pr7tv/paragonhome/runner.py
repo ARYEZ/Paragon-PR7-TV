@@ -1,6 +1,7 @@
 """Paragon Home's service, run outside Kodi:
 
     python -m pr7tv.paragonhome.runner --socket PATH --storage /storage --ptv-data DATA
+    python -m pr7tv.paragonhome.runner ... --script default.py [ARGUMENT...]    its control panel (Kodi's RunAddon)
 
 Kodi's modules are stood in for (kodi.py), the app reached over the bridge (bridge.Client), and the add-on's own
 service.py run as Kodi would run it (as __main__). SIGTERM stops it the way Kodi's shutdown does (abortRequested).
@@ -25,6 +26,8 @@ def main(argv=None):
     parser.add_argument("--storage", default="/storage")
     parser.add_argument("--ptv-data", required=True)
     parser.add_argument("--addon", default=ADDON)
+    parser.add_argument("--script", default="service.py", help="the add-on's script to run (default: its service)")
+    parser.add_argument("arguments", nargs="*", help="the script's arguments (RunScript's)")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 
@@ -32,12 +35,16 @@ def main(argv=None):
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     client = Client(args.socket)
-    modules, deliver = kodi.build(client, args.storage, args.addon, args.ptv_data, stop)
+    # the service's dialogs answer "cancelled" (nothing may hold it up); a script's are shown and waited for
+    dialogs = Client(args.socket, timeout=None) if args.script != "service.py" else None
+    modules, deliver = kodi.build(client, args.storage, args.addon, args.ptv_data, stop, dialogs=dialogs)
     kodi.install(modules)
     threading.Thread(target=client.events, args=(deliver, stop), name="app events", daemon=True).start()
     sys.path.insert(0, os.path.join(args.addon, "resources", "lib"))
     os.makedirs(os.path.join(args.storage, ".kodi", "userdata", "addon_data", kodi.HOME_ID), exist_ok=True)
-    runpy.run_path(os.path.join(args.addon, "service.py"), run_name="__main__")
+    script = os.path.join(args.addon, args.script)
+    sys.argv = [script] + list(args.arguments)
+    runpy.run_path(script, run_name="__main__")
     # The service has stopped; threads of its own may still be running (Kodi ends the interpreter at this
     # point, whatever is left): so does this.
     logging.shutdown()

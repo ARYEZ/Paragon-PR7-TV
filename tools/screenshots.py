@@ -289,6 +289,28 @@ def main():
         app.processEvents()
         time.sleep(0.05)
     shot("21-volume-bar")
+    root.setProperty("volumeBar", {"open": False})
+    from pr7tv.ui.keyboard import Keyboard
+    from pr7tv.ui.progress import Background, Progress
+    keyboard = Keyboard("Name for the new sequence", "Bedtime")
+    keyboard.down(); keyboard.right(); keyboard.down()          # Esc, then 1, then q
+    root.setProperty("keyboard", keyboard.view())
+    for _ in range(12):
+        app.processEvents()
+        time.sleep(0.05)
+    shot("22-keyboard")
+    root.setProperty("keyboard", {"open": False})
+    progress = Progress("Paragon Home", "Running Bedtime\nStep 2 of 5: Living Room off")
+    progress.update(40)
+    confirm[0] = progress                       # shot() draws confirm[0]'s view
+    bar = Background(lambda: 0.0)
+    bar.create(1, "Paragon Home", "Searching for lights...")
+    bar.update(1, 65)
+    root.setProperty("progressBar", bar.view())
+    for _ in range(12):
+        app.processEvents()
+        time.sleep(0.05)
+    shot("23-progress")
 
 
 if __name__ == "__main__":

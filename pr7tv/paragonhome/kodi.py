@@ -9,8 +9,12 @@ the home window's PTV.* properties, getCondVisibility / getInfoLabel, the player
 - special:// paths: special://profile -> <storage>/.kodi/userdata, special://home -> <storage>/.kodi, with
   special://home/addons/script.paragon.home -> the add-on PR7-TV carries (pr7tv/paragonhome/addon);
 - the Monitor: abortRequested when the runner is told to stop; onSettingsChanged when settings.xml changes;
-- dialogs: notifications go to the television; the rest (Paragon Home's menus inside Kodi) answer "cancelled".
+- dialogs: notifications go to the television. With `dialogs` (a bridge.Client that waits: the control panel's
+  runner), Kodi's dialogs are drawn by the app and answered there (select, yes/no, OK, Kodi's keyboard for typed
+  and numeric input, progress); without (the service), they answer "cancelled", as nothing is meant to stop it.
 """
+
+import itertools
 
 import logging
 import os
@@ -68,7 +72,7 @@ def write_settings(path, values):
     os.replace(temporary, path)
 
 
-def build(bridge, storage, addon_path, ptv_data, stop):
+def build(bridge, storage, addon_path, ptv_data, stop, dialogs=None):
     """The four modules, as {name: module}. bridge: a bridge.Client (or a stand-in with .call); storage: the box's
     /storage; addon_path: Paragon Home's folder; ptv_data: Paragon TV's data folder (PR7-TV's); stop: a
     threading.Event set when the runner is to stop."""
@@ -334,45 +338,105 @@ def build(bridge, storage, addon_path, ptv_data, stop):
         def clearProperty(self, name):
             Window.local.pop((self._id, name), None)
 
+    def ask(kind, cancelled, **fields):
+        """One of Kodi's dialogs on the television; its answer (cancelled if it can't be shown)."""
+        if dialogs is None:
+            return cancelled
+        try:
+            answer = dialogs.call("dialog", kind=kind, **fields)
+        except OSError as error:
+            log.warning("dialog %s: %s", kind, error)
+            return cancelled
+        return cancelled if answer is None and cancelled is not None else answer
+
+    def text(lines):
+        return "\n".join(str(line) for line in lines if line not in (None, ""))
+
+    def label(option):
+        return option.getLabel() if hasattr(option, "getLabel") else str(option)
+
     class Dialog:
         def notification(self, heading, message, icon="", time=5000, sound=True):  # noqa: A002
             quietly("notify", None, heading=heading, message=message, seconds=time / 1000.0)
 
-        def ok(self, heading, *lines):
-            quietly("notify", None, heading=heading, message=" ".join(lines), seconds=5)
-            return True
+        def ok(self, heading, line1="", line2="", line3=""):
+            if dialogs is None:
+                quietly("notify", None, heading=heading, message=text((line1, line2, line3)), seconds=5)
+                return True
+            return bool(ask("ok", True, heading=heading, text=text((line1, line2, line3))))
 
-        def select(self, heading, options, *args, **kwargs):
-            return -1
+        def select(self, heading, options, autoclose=0, preselect=-1, useDetails=False):  # noqa: N803
+            return int(ask("select", -1, heading=heading, labels=[label(o) for o in options], preselect=preselect))
 
-        def multiselect(self, heading, options, *args, **kwargs):
-            return None
+        def contextmenu(self, options):
+            return int(ask("select", -1, heading="", labels=[label(o) for o in options], preselect=-1))
 
-        def yesno(self, heading, *args, **kwargs):
-            return False
+        def multiselect(self, heading, options, autoclose=0, preselect=None, useDetails=False):  # noqa: N803
+            return ask("multiselect", None, heading=heading, labels=[label(o) for o in options],
+                       preselect=list(preselect or []))
 
-        def input(self, heading, default="", *args, **kwargs):
-            return ""
+        def yesno(self, heading, line1="", line2="", line3="", nolabel="", yeslabel="", autoclose=0):
+            return bool(ask("yesno", False, heading=heading, text=text((line1, line2, line3)),
+                            nolabel=nolabel, yeslabel=yeslabel))
 
-        def numeric(self, kind, heading, default=""):
-            return ""
+        def input(self, heading, defaultt="", type=0, option=0, autoclose=0):  # noqa: A002
+            hidden = type == xbmcgui.INPUT_PASSWORD or bool(option & 2)    # ALPHANUM_HIDE_INPUT
+            return str(ask("keyboard", "", heading=heading, text=str(defaultt or ""), hidden=hidden) or "")
+
+        def numeric(self, kind, heading, defaultt=""):
+            return str(ask("keyboard", "", heading=heading, text=str(defaultt or ""), hidden=False) or "")
+
+        def textviewer(self, heading, message):
+            ask("ok", True, heading=heading, text=str(message))
+
+    progress_ids = itertools.count(1)
 
     class DialogProgress:
-        def create(self, heading, *lines):
-            pass
+        """Kodi's progress dialog (modal: DialogConfirm.xml with the busy ring) on the television."""
+        kind = "modal"
 
-        def update(self, percent=0, *lines):
-            pass
+        def __init__(self):
+            self._id = next(progress_ids)
+            self._finished = False
+
+        def _send(self, action, **fields):
+            if dialogs is None:
+                return {}
+            return quietly("progress", {}, action=action, id=self._id, kind=self.kind, **fields) or {}
+
+        def create(self, heading, line1="", line2="", line3=""):
+            self._send("create", heading=heading, text=text((line1, line2, line3)))
+
+        def update(self, percent=0, line1="", line2="", line3=""):
+            fields = {"percent": int(percent or 0)}
+            if any((line1, line2, line3)):
+                fields["text"] = text((line1, line2, line3))
+            self._send("update", **fields)
 
         def iscanceled(self):
-            return stop.is_set()
+            return stop.is_set() or bool(self._send("state").get("canceled"))
 
         def close(self):
-            pass
+            self._finished = True
+            self._send("close")
 
     class DialogProgressBG(DialogProgress):
-        def isFinished(self):
-            return True
+        """Kodi's background progress bar (DialogExtendedProgressBar.xml): a heading, a message, the percentage."""
+        kind = "bg"
+
+        def create(self, heading, message=""):
+            self._send("create", heading=heading, text=str(message or ""))
+
+        def update(self, percent=0, heading="", message=""):
+            fields = {"percent": int(percent or 0)}
+            if heading:
+                fields["heading"] = heading
+            if message:
+                fields["text"] = str(message)
+            self._send("update", **fields)
+
+        def isFinished(self):  # noqa: N802
+            return self._finished or dialogs is None
 
     class ListItem:
         def __init__(self, label="", label2="", *args, **kwargs):

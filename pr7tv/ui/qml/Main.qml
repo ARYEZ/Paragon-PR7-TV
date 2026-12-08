@@ -13,6 +13,8 @@ Rectangle {
     property alias speedDial: speedDial.view
     property alias select: selectDialog.view
     property alias confirm: confirmDialog.view
+    property alias keyboard: keyboard.view
+    property alias progressBar: progressBar.view
     property alias browser: fileBrowser.view
     property alias playback: playbackScreens.view
     property alias favorite: overlay.favorite
@@ -48,6 +50,8 @@ Rectangle {
         SelectDialog { id: selectDialog; media: screen.media; fontFamily: screen.fontFamily }
         FileBrowser { id: fileBrowser; media: screen.media; fontFamily: screen.fontFamily }
         ConfirmDialog { id: confirmDialog; media: screen.media; fontFamily: screen.fontFamily }
+        Keyboard { id: keyboard; media: screen.media; fontFamily: screen.fontFamily }
+        ProgressBar { id: progressBar; fontFamily: screen.fontFamily }
         Notification { id: note; media: screen.media; fontFamily: screen.fontFamily }
         VolumeBar { id: volumeBar; media: screen.media; fontFamily: screen.fontFamily }
     }

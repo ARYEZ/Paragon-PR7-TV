@@ -275,6 +275,15 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   `xstart.Watch` every 3 s from app.main's timer (standalone only): xrandr --current, a --query every 10th tick
   while there's no picture, needed() = choose() unless the mode is already showing; App.fit_window puts the
   window on the primary screen's geometry. A screen without 1920x1080 and no picture gets --auto.
+- **Home screen items** (owner, 2026-12-08): Paragon Home = its full control panel; Paradex = artwork downloading
+  only; Paragon Add-ons = Paragon TV's settings dialog (Kodi's add-on settings) first; Sentry built separately.
+  The panel: `Link.open_panel` runs `paragonhome.runner --script default.py` (its own process; Kodi's RunAddOn);
+  kodi.py's Dialog / DialogProgress(BG) go over the bridge's deferred "dialog" op (Server dialog_handler + reply,
+  no timeout, a second Client(timeout=None) so the service isn't held) and "progress" op; the service keeps
+  "cancelled" dialogs. Link.dialog starts a one-dialog flow (off_dialog), replies cancelled if the flow is taken
+  down. `ui/keyboard.py` + Keyboard.qml (Kodi 17 GUIDialogKeyboardGeneric + english.xml, skin's DialogKeyboard.xml
+  nav); `ui/progress.py` (Progress in ConfirmDialog.qml with the busy ring; Background = ProgressBar.qml).
+  Roboto-Regular.ttf (Apache-2.0) ships for the keyboard's font14.
 - **Volume keys** (owner, 2026-12-08: "I can't turn the volume up or down"): Kodi handled them (keyboard.xml
   global; Paragon TV's keymap only blocks F), so App.volume_key runs before every other key: VolumeUp / + / = /
   F10, VolumeDown / - / F9, VolumeMute / F8. Kodi 17's step (1/90, VOLUME_CONTROL_STEPS), unmute on a volume key,

@@ -17,10 +17,11 @@ CLOSE_SECONDS = 0.3
 class Confirm:
     close_seconds = CLOSE_SECONDS
 
-    def __init__(self, heading, text, yes_no=True):
+    def __init__(self, heading, text, yes_no=True, yes_label="", no_label=""):
         self.heading = heading
         self.text = text
         self.yes_no = yes_no
+        self.yes_label, self.no_label = yes_label, no_label      # Dialog().yesno's yeslabel / nolabel
         self.open = True
         self.on_no = False
 
@@ -45,4 +46,4 @@ class Confirm:
 
     def view(self):
         return {"open": self.open, "heading": self.heading, "text": self.text,
-                "yes_no": self.yes_no, "on_no": self.on_no}
+                "yes_no": self.yes_no, "on_no": self.on_no, "yes_label": self.yes_label, "no_label": self.no_label}

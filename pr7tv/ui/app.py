@@ -29,6 +29,8 @@ from .home import Home
 from .fonts import load_font, metrics
 from .sidebar import SLIDE_SECONDS, Sidebar
 from .confirm import Confirm
+from .keyboard import Keyboard
+from .progress import Background, Progress
 from .favorites import Favorites
 from .filebrowser import FileBrowser
 from .playback import Playback, Store, stream_label
@@ -178,6 +180,8 @@ class App:
         self.video_info = VideoInfo(os.path.join(MEDIA, "ptv_flags"))
         self.muted = False
         self.volume_bar_until = 0.0   # Kodi's volume bar is up until then
+        self.progress = None          # Kodi's progress dialog (Progress), while a script has one up
+        self.progress_bar = Background(clock)   # Kodi's background progress bars
         self.blackout = False
         self.note = None
         self.note_until = 0.0
@@ -239,6 +243,12 @@ class App:
         chosen = self.home.selected
         if chosen == "paragontv":
             self.turn_on()
+        elif chosen == "paragonhome":
+            # Kodi's RunAddOn(script.paragon.home): its control panel (the box runs Paragon Home once it's set up)
+            if self.paragon_home is None:
+                self.notify("Paragon Home isn't set up on this box", heading="Paragon Home")
+            else:
+                self.paragon_home.open_panel()
         elif chosen in ("settings", "libreelec"):
             self.off_dialog = True
             self.start_flow(self._box_settings())
@@ -464,8 +474,12 @@ class App:
                          else {"open": False})
         select = self.dialog.view() if isinstance(self.dialog, Select) else {"open": False}
         confirm = self.dialog.view() if isinstance(self.dialog, Confirm) else {"open": False}
+        if not isinstance(self.dialog, Confirm) and self.progress is not None:
+            confirm = self.progress.view()
         root.setProperty("select", select)
         root.setProperty("confirm", confirm)
+        root.setProperty("progressBar", self.progress_bar.view())
+        root.setProperty("keyboard", self.dialog.view() if isinstance(self.dialog, Keyboard) else {"open": False})
         browser = dict(self.browser.view(), genre=self.genre_picture()) if self.browser else {"open": False}
         root.setProperty("browser", browser)
         root.setProperty("playback", self.playback_view() if self.playback and self.playback.open and not off
@@ -842,7 +856,12 @@ class App:
                 self.dialog = Select(request[1], request[2], multi=True, preselect=request[3])
                 return
             if kind in ("yesno", "ok"):
-                self.dialog = Confirm(request[1], request[2], yes_no=kind == "yesno")
+                self.dialog = Confirm(request[1], request[2], yes_no=kind == "yesno",
+                                      yes_label=request[3] if len(request) > 3 else "",
+                                      no_label=request[4] if len(request) > 4 else "")
+                return
+            if kind == "keyboard":              # ("keyboard", heading, text[, hidden]): the text, or None
+                self.dialog = Keyboard(request[1], request[2], hidden=len(request) > 3 and request[3])
                 return
             if kind == "tune":                  # a channel change, then the flow carries on
                 tv = self.station.tv
@@ -994,8 +1013,38 @@ class App:
             return True
         return False
 
+    def keyboard_key(self, key, text):
+        """A key while Kodi's on-screen keyboard is up: a real keyboard types into it (+ and - too: Kodi gives its
+        keyboard the characters, not the volume), Backspace deletes, Escape cancels; the remote's arrows and OK
+        work its keys (OK is Select: Return stays the remote's OK rather than Kodi's Enter)."""
+        dialog = self.dialog
+        if not dialog.open:
+            return True
+        if key == Qt.Key.Key_Backspace:
+            dialog.backspace()
+        elif key == Qt.Key.Key_Escape:
+            self.after_dialog = (self.clock() + dialog.close_seconds, dialog.cancel() and None)
+        elif key in (Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_Left, Qt.Key.Key_Right) + SELECT_KEYS:
+            if key in SELECT_KEYS:
+                if dialog.choose():
+                    self.after_dialog = (self.clock() + dialog.close_seconds, dialog.done)
+            else:
+                {Qt.Key.Key_Up: dialog.up, Qt.Key.Key_Down: dialog.down, Qt.Key.Key_Left: dialog.left,
+                 Qt.Key.Key_Right: dialog.right}[key]()
+        elif text and text.isprintable():
+            dialog.type(text)
+        return True
+
     def key(self, key, text):
+        if isinstance(self.dialog, Keyboard) and key not in (Qt.Key.Key_VolumeUp, Qt.Key.Key_VolumeDown,
+                                                              Qt.Key.Key_VolumeMute):
+            return self.keyboard_key(key, text)
         if self.volume_key(key):
+            return True
+        if self.progress is not None and self.dialog is None:
+            # Kodi's progress dialog: Cancel (focused) or Back cancels; nothing else gets through
+            if key in SELECT_KEYS or key in BACK_KEYS:
+                self.progress.cancel()
             return True
         tv = self.station.tv
         now = self.clock()

@@ -11,6 +11,9 @@ Paragon Home asks ({"id": n, "op": ..., ...} -> {"id": n, "result": ...} or {"id
     player    {"what"}               isPlaying / getPlayingFile / getTime / getTotalTime / title
     window    {"which": "window" | "dialog"}   Kodi's id of the window / dialog showing
     notify    {"heading", "message", "seconds"}
+    dialog    {"kind", ...}          one of Kodi's dialogs on the television (select, yesno, ok, keyboard...),
+                                     answered when it's answered: no time limit (its own connection, Client(timeout=None))
+    progress  {"action", "id", ...}  Kodi's progress dialogs (create / update / close / state)
     events    {}                     this connection then receives the app's events, one line each:
                                      {"event": "playback", "what": "started" | "paused" | "resumed" | "stopped" | "ended"}
 
@@ -29,14 +32,16 @@ import threading
 log = logging.getLogger("pr7tv.paragonhome")
 
 TIMEOUT = 10.0
+DEFERRED = ("dialog",)       # answered when the person has answered, by the app calling reply()
 
 
 class Server:
     """The app's end. handler(request) -> result (raise to answer with an error); called by serve_pending()."""
 
-    def __init__(self, path, handler):
+    def __init__(self, path, handler, dialog_handler=None):
         self.path = path
         self.handler = handler
+        self.dialog_handler = dialog_handler      # (request, reply) for DEFERRED ops: reply(result) or reply(error=)
         self.pending = queue.Queue()
         self.listeners = []
         self.lock = threading.Lock()
@@ -72,7 +77,7 @@ class Server:
                 done = threading.Event()
                 slot = {}
                 self.pending.put((request, slot, done))
-                if not done.wait(TIMEOUT):
+                if not done.wait(None if request.get("op") in DEFERRED else TIMEOUT):
                     slot = {"error": "the television didn't answer"}
                 answer = dict(slot, id=request.get("id"))
                 connection.sendall((json.dumps(answer) + "\n").encode("utf-8"))
@@ -91,11 +96,31 @@ class Server:
                 request, slot, done = self.pending.get_nowait()
             except queue.Empty:
                 return
+            if request.get("op") in DEFERRED:
+                self._defer(request, slot, done)
+                continue
             try:
                 slot["result"] = self.handler(request)
             except Exception as error:              # noqa: BLE001 - told to the asker, not raised here
                 slot["error"] = str(error) or error.__class__.__name__
             done.set()
+
+    def _defer(self, request, slot, done):
+        def reply(result=None, error=None):
+            if done.is_set():
+                return
+            if error is not None:
+                slot["error"] = str(error)
+            else:
+                slot["result"] = result
+            done.set()
+        if self.dialog_handler is None:
+            reply(error="no dialogs here")
+            return
+        try:
+            self.dialog_handler(request, reply)
+        except Exception as error:                  # noqa: BLE001 - told to the asker
+            reply(error=str(error) or error.__class__.__name__)
 
     def send_event(self, event):
         line = (json.dumps(event) + "\n").encode("utf-8")
@@ -120,8 +145,9 @@ class Client:
     """Paragon Home's end (in the runner): call(op, **fields) -> result; raises OSError when the app can't be
     reached or answers with an error."""
 
-    def __init__(self, path):
+    def __init__(self, path, timeout=TIMEOUT + 5):
         self.path = path
+        self.timeout = timeout                     # None: wait as long as it takes (the dialogs)
         self.lock = threading.Lock()
         self.ids = itertools.count(1)
         self.sock = None
@@ -129,7 +155,7 @@ class Client:
 
     def _connect(self):
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.sock.settimeout(TIMEOUT + 5)
+        self.sock.settimeout(self.timeout)
         self.sock.connect(self.path)
         self.reader = self.sock.makefile("r", encoding="utf-8")
 

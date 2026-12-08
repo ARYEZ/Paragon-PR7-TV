@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.0.53
+
+- **Paragon Home on the home screen opens Paragon Home's control panel**, its own menus unchanged (its default.py,
+  as Kodi's RunAddOn(script.paragon.home) ran it, in a process of its own): devices, scenes, sequences, speed dial,
+  phrases, reracks, device search. Its dialogs are drawn by PR7-TV and answered with the remote.
+- **Kodi's on-screen keyboard** (skin.paragon's DialogKeyboard.xml, Kodi 17's English QWERTY layout, Shift /
+  Caps Lock / Symbols, Backspace, Space, the cursor keys). A real keyboard types into it (+ and - too, rather than
+  the volume); its Backspace deletes and Escape cancels. Numeric input uses it as well, for now.
+- **Kodi's progress dialogs**: the modal one (skin.paragon's confirm window with its busy ring and percentage,
+  Cancel or Back to cancel) and the background bar at the bottom right.
+- Yes / no dialogs take a script's own Yes and No labels.
+- Not yet: Paragon Home's Settings entry (Kodi's add-on settings dialog, coming with Paragon TV's settings).
+
 ## 0.0.52
 
 - **A box installed over its LibreELEC keeps its SSH identity** (LibreELEC's /storage/.cache/ssh host keys), so

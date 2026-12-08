@@ -32,6 +32,7 @@ from ..engine import snapshot
 from ..engine.music import AUDIO_EXTS
 from ..paragonhome import ADDON, HOME_ID
 from ..paragonhome.bridge import Server
+from .progress import Progress
 
 log = logging.getLogger("pr7tv.paragonhome")
 
@@ -69,8 +70,11 @@ class Link:
         self.storage = storage
         directory = "/run" if os.access("/run", os.W_OK) else tempfile.gettempdir()
         self.socket_path = socket_path or os.path.join(directory, "pr7tv-paragonhome.sock")
-        self.server = Server(self.socket_path, self.handle)
+        self.server = Server(self.socket_path, self.handle, dialog_handler=self.dialog)
         self.process = None
+        self.panel = None             # Paragon Home's control panel (its default.py), while it's open
+        self.waiting = None           # (flow, reply, cancelled): a dialog of the panel's, up on the television
+        self.progress_ids = {}        # the panel's DialogProgress ids: "modal" / "bg"
         self.stopped_at = None
         self.spawn = spawn
         self.snapshot_at = 0.0
@@ -88,7 +92,100 @@ class Link:
         self.process = subprocess.Popen(command, env=env)
         log.info("Paragon Home started (%s)", ADDON)
 
+    def open_panel(self):
+        """The home screen's Paragon Home: its control panel, as Kodi's RunAddon(script.paragon.home) opened it (its
+        default.py, with no arguments), in a process of its own, its dialogs drawn by the app."""
+        if self.panel is not None and self.panel.poll() is None:
+            return False
+        command = [sys.executable, "-m", "pr7tv.paragonhome.runner", "--socket", self.socket_path,
+                   "--storage", self.storage, "--ptv-data", self.app.station.data_dir, "--script", "default.py"]
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        env = dict(os.environ, PYTHONPATH=root + os.pathsep + os.environ.get("PYTHONPATH", ""))
+        self.panel = subprocess.Popen(command, env=env)
+        log.info("Paragon Home's control panel opened")
+        return True
+
+    def dialog(self, request, reply):
+        """One of the panel's dialogs (bridge "dialog"), shown with the app's own; reply(answer) once answered."""
+        kind = request.get("kind")
+        heading = str(request.get("heading") or "")
+        if kind == "select":
+            preselect = int(request.get("preselect", -1))
+            asked, cancelled = ("select", heading, list(request.get("labels") or []),
+                                (preselect,) if preselect >= 0 else ()), -1
+        elif kind == "multiselect":
+            asked, cancelled = ("multiselect", heading, list(request.get("labels") or []),
+                                list(request.get("preselect") or [])), None
+        elif kind in ("yesno", "ok"):
+            asked, cancelled = (kind, heading, str(request.get("text") or ""),
+                                str(request.get("yeslabel") or ""), str(request.get("nolabel") or "")), \
+                kind == "ok"
+        elif kind == "keyboard":
+            asked, cancelled = ("keyboard", heading, str(request.get("text") or ""),
+                                bool(request.get("hidden"))), None
+        else:
+            reply(error="no %s dialog here" % kind)
+            return
+        if self.app.flow is not None or self.app.dialog is not None:
+            reply(cancelled)              # something else is asking: as if cancelled
+            return
+
+        def flow():
+            answer = yield asked
+            self.waiting = None
+            reply(answer)
+
+        running = flow()
+        self.waiting = (running, reply, cancelled)
+        self.app.off_dialog = True        # its end isn't the speed dial's
+        self.app.start_flow(running)
+
+    def progress(self, request):
+        """The panel's progress dialogs (bridge "progress"): create / update / close / state."""
+        key, action = request.get("id"), request.get("action")
+        kind = request.get("kind") or self.progress_ids.get(key, "modal")
+        app = self.app
+        text, heading = request.get("text"), request.get("heading")
+        percent = request.get("percent")
+        if action == "create":
+            self.progress_ids[key] = kind
+            if kind == "bg":
+                app.progress_bar.create(key, heading or "", text or "")
+            else:
+                app.progress = Progress(heading or "", text or "")
+                app.progress.key = key
+        elif action == "update":
+            if kind == "bg":
+                app.progress_bar.update(key, percent, text, heading)
+            elif app.progress is not None and getattr(app.progress, "key", None) == key:
+                app.progress.update(percent, text, heading)
+        elif action == "close":
+            self.progress_ids.pop(key, None)
+            if kind == "bg":
+                app.progress_bar.close(key)
+            elif app.progress is not None and getattr(app.progress, "key", None) == key:
+                app.progress = None
+        canceled = kind != "bg" and app.progress is not None and getattr(app.progress, "key", None) == key \
+            and app.progress.canceled
+        return {"canceled": bool(canceled)}
+
+    def _panel_closed(self):
+        """The panel has ended (or been ended): its dialogs and progress go with it."""
+        if self.waiting is not None:
+            _flow, reply, cancelled = self.waiting
+            self.waiting = None
+            reply(cancelled)
+        for key, kind in list(self.progress_ids.items()):
+            if kind == "bg":
+                self.app.progress_bar.close(key)
+        if getattr(self.app, "progress", None) is not None:
+            self.app.progress = None
+        self.progress_ids.clear()
+
     def stop(self):
+        if self.panel is not None and self.panel.poll() is None:
+            self.panel.terminate()
+        self._panel_closed()
         if self.process is not None and self.process.poll() is None:
             self.process.terminate()
             try:
@@ -101,6 +198,14 @@ class Link:
     def tick(self):
         """From the app's timer: answer Paragon Home, tell it about playback, keep it and the snapshot going."""
         self.server.serve_pending()
+        if self.waiting is not None and self.app.flow is not self.waiting[0]:
+            # the dialog was taken down without an answer (the television came on): as if cancelled
+            _flow, reply, cancelled = self.waiting
+            self.waiting = None
+            reply(cancelled)
+        if self.panel is not None and self.panel.poll() is not None:
+            self.panel = None
+            self._panel_closed()
         self._playback_events()
         now = time.time()
         tv = self.app.station.tv
@@ -150,6 +255,8 @@ class Link:
             return 12005 if self._on() else 10000      # fullscreenvideo / home
         if op == "player":
             return self.player(request.get("what"))
+        if op == "progress":
+            return self.progress(request)
         if op == "notify":
             self.app.notify(str(request.get("message") or ""), seconds=float(request.get("seconds") or 5),
                             heading=str(request.get("heading") or "Paragon Home"))

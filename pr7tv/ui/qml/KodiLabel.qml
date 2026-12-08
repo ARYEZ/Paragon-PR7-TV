@@ -14,6 +14,7 @@ import QtQuick
 Item {
     id: label
     property alias text: main.text
+    readonly property real textWidth: main.implicitWidth   // a width="auto" label's width
     property real font: 26                 // FontSize_N
     property string family: "Bebas Neue"
     property color color: "white"

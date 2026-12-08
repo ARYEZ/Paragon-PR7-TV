@@ -43,6 +43,32 @@ Item {
             x: 20; y: 205; width: 625; height: 30; font: 70 / 1.5; shadow: "black"
             align: Text.AlignHCenter; valign: Text.AlignVCenter; text: root.view.heading || ""
         }
+        // Kodi's progress dialog (the same window): the busy ring at (800, 208), 300 x 300, its two rings turning
+        // opposite ways in 2.5 s, and System.Progressbar's percentage (FontSize_200) once above 0, white over a
+        // black copy 3 px left and down
+        Item {
+            x: 800; y: 208; width: 300; height: 300
+            visible: !!root.view.progress
+            Image { anchors.fill: parent; fillMode: Image.PreserveAspectFit; source: root.art("dialogs/busy/static_busy.png") }
+            Image {
+                anchors.fill: parent; fillMode: Image.PreserveAspectFit; source: root.art("dialogs/busy/animation_1.png")
+                RotationAnimation on rotation { from: 0; to: 360; duration: 2500; loops: Animation.Infinite; running: !!root.view.progress }
+            }
+            Image {
+                anchors.fill: parent; fillMode: Image.PreserveAspectFit; source: root.art("dialogs/busy/animation_2.png")
+                RotationAnimation on rotation { from: 0; to: -360; duration: 2500; loops: Animation.Infinite; running: !!root.view.progress }
+            }
+            Label {
+                x: -53; y: 123; width: 400; height: 40; font: 200 / 1.5; color: "black"; shadow: "black"
+                align: Text.AlignHCenter; valign: Text.AlignVCenter
+                visible: (root.view.percent || 0) > 0; text: (root.view.percent || 0) + "%"
+            }
+            Label {
+                x: -50; y: 120; width: 400; height: 40; font: 200 / 1.5; shadow: "black"
+                align: Text.AlignHCenter; valign: Text.AlignVCenter
+                visible: (root.view.percent || 0) > 0; text: (root.view.percent || 0) + "%"
+            }
+        }
         Label {     // textbox 9: its group sits at (-5, 350), the box 20 right and 81 up from there
             x: 15; y: 269; width: 615; height: 200; font: 30 / 1.5; color: "#99ffffff"; wrap: true
             align: Text.AlignHCenter; text: root.view.text || ""
@@ -53,14 +79,14 @@ Item {
             width: 1280; height: 720
             opacity: 0
             // (a second label 1 at (420, 270) keeps its "-": Kodi gives the heading to the first one only)
-            Button {
-                x: root.view.yes_no === false ? 225 : 135
-                label: root.view.yes_no === false ? "OK" : "Yes"
+            Button {        // a progress dialog hides Yes
+                x: root.view.yes_no === false ? 225 : 135; visible: !root.view.progress
+                label: root.view.yes_label || (root.view.yes_no === false ? "OK" : "Yes")
                 focused: !root.view.on_no
             }
-            Button {
-                x: 315; visible: root.view.yes_no !== false
-                label: "No"; focused: !!root.view.on_no
+            Button {        // alone (progress: Cancel) it sits where OK does
+                x: root.view.progress ? 225 : 315; visible: root.view.yes_no !== false || !!root.view.progress
+                label: root.view.no_label || "No"; focused: !!root.view.on_no
             }
         }
     }
