@@ -131,6 +131,19 @@ def test_what_kodi_and_libreelec_wrote(tmp_path):
     assert carry.read_network(str(storage)) == {"address": "10.0.0.95/24", "gateway": None, "dns": []}
     no_way_out = carry.network_file({"address": "10.0.0.37/24", "gateway": None, "dns": []})
     assert "Address=10.0.0.37/24\nDHCP=yes\n" in no_way_out and "Gateway" not in no_way_out
+    # the owner's master (2026-12-08): an old card on 192.168.1.87 saved before its own on 10.0.0.99
+    connman = storage / ".cache/connman"
+    for card, address, gateway, modified in (("54ab3a0df26f", "192.168.1.87", "192.168.1.254", "2019-03-01T10:00:00Z"),
+                                             ("9c5c8e2076e0", "10.0.0.99", "10.0.0.1", "2018-01-01T10:00:00Z")):
+        (connman / ("ethernet_%s_cable" % card)).mkdir()
+        (connman / ("ethernet_%s_cable" % card) / "settings").write_text(
+            "[ethernet_%s_cable]\nModified=%s\nIPv4.method=manual\nIPv4.netmask_prefixlen=24\n"
+            "IPv4.local_address=%s\nIPv4.gateway=%s\n" % (card, modified, address, gateway))
+    (connman / "ethernet_x_cable").rename(connman / "wifi_x_managed_psk")
+    master = {"address": "10.0.0.99/24", "gateway": "10.0.0.1", "dns": []}
+    assert carry.read_network(str(storage), macs={"9c:5c:8e:20:76:e0"}) == master        # installing over it
+    assert carry.read_network(str(storage), "10.0.0.99", macs=set()) == master             # copied from it
+    assert carry.read_network(str(storage), macs=set())["address"] == "192.168.1.87/24"    # else the last changed
     (storage / ".cache/hostname").write_text("bad name!\n")
     assert carry.read_hostname(str(storage)) is None
     lsblk = json.dumps({"blockdevices": [{"path": "/dev/sda", "label": None, "fstype": None, "children": [
@@ -292,7 +305,7 @@ def test_the_first_setup(tmp_path):
     dialog = StandInDialog(["copy", "10.0.0.11", "wrong", "copy", "10.0.0.11", "libreelec", False, "10.0.0.11", "10.0.0.38"])
     settled = []
     assert setup.main(dialog, fetch=fetch,
-                      settle=lambda root, storage, takes_place, address, gateway: settled.append((takes_place, address)) or ["Name: Alpha"],
+                      settle=lambda root, storage, takes_place, address, gateway, host=None: settled.append((takes_place, address)) or ["Name: Alpha"],
                       apply=lambda: None, storage=str(storage)) == 0
     assert settled == [(False, "10.0.0.38")]
     assert ("This box's address", "10.0.0.11 isn't an address this box can have.") in dialog.messages

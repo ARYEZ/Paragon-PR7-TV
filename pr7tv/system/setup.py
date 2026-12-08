@@ -25,7 +25,7 @@ def identity(dialog, host, storage):
     it mustn't: two boxes on one address (the owner's first standalone box took 10.0.0.37 from the box it copied
     from). (takes_place, this box's own address or None for automatic, the router's address if it had to be asked)."""
     takes_place, address = _place(dialog, host, storage)
-    network = carry.read_network(storage)
+    network = carry.read_network(storage, host)
     if not network or network.get("gateway") or (not takes_place and not address):
         return takes_place, address, None
     # a fixed address with no way out saved (the owner's 10.0.0.x boxes): the router's, for the updates
@@ -42,7 +42,7 @@ def identity(dialog, host, storage):
 
 def _place(dialog, host, storage):
     name = carry.read_hostname(storage) or host
-    network = carry.read_network(storage)
+    network = carry.read_network(storage, host)
     if not network:
         return False, None
     fixed = network["address"].split("/")[0]
@@ -88,7 +88,7 @@ def main(dialog=None, fetch=carry.fetch, settle=carry.settle, apply=apply_now, s
             dialog.message("Couldn't copy", str(error))
             continue
         takes_place, address, gateway = identity(dialog, host, storage)
-        done = settle(root="/", storage=storage, takes_place=takes_place, address=address, gateway=gateway)
+        done = settle(root="/", storage=storage, takes_place=takes_place, address=address, gateway=gateway, host=host)
         apply()
         report("PR7TV-SETUP-COPIED %s %s" % (host, " ".join(copied)))
         dialog.message("Copied from %s" % host, "\n".join(done))

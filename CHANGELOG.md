@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.48
+
+- **The installer keeps the box's own network address.** LibreELEC remembers every wired card it has seen; the
+  owner's master had an old card's 192.168.1.87 saved ahead of its own card's 10.0.0.99, and the installer took
+  the first. Now it takes this machine's own card's, else (copying from another box) the one on the address
+  copied from, else the last one changed. That old entry is also where the spare's 192.168.1.87 and the CN60's
+  192.168.1.254 router came from.
+
 ## 0.0.47
 
 - **The volume keys**, which Paragon TV left to Kodi and PR7-TV hadn't taken over: a remote's volume up / down /

@@ -130,14 +130,37 @@ def read_timezone(storage):
     return match.group(1) if match else None
 
 
-def read_network(storage):
-    """LibreELEC's (connman's) fixed address for the wired network, if it had one:
-    {"address": "10.0.0.11/24", "gateway": ..., "dns": [...]}; None = automatic (DHCP)."""
+def local_macs():
+    """This machine's network cards' hardware addresses, as connman names its services: "9c5c8e2076e0"."""
+    found = set()
+    try:
+        names = os.listdir("/sys/class/net")
+    except OSError:
+        return found
+    for name in names:
+        try:
+            with open(os.path.join("/sys/class/net", name, "address"), encoding="ascii") as handle:
+                found.add(handle.read().strip().replace(":", "").lower())
+        except OSError:
+            pass
+    return found
+
+
+def read_network(storage, host=None, macs=None):
+    """LibreELEC's (connman's) wired network as this box had it:
+    {"address": "10.0.0.11/24", "gateway": ..., "dns": [...]}; None = automatic (DHCP).
+
+    connman keeps a service for every wired card it has seen ("ethernet_<card>_cable"): the owner's master had
+    its own card on 10.0.0.99 and an old one on 192.168.1.87, which came first and was taken (2026-12-08). The
+    one meant: this machine's own card (installing over the same box; macs: local_macs()), else the one on the
+    address the data was copied from (host), else the last one changed (connman's Modified), else the first."""
     root = os.path.join(storage, ".cache/connman")
     try:
         services = sorted(name for name in os.listdir(root) if name.startswith("ethernet_"))
     except OSError:
         return None
+    macs = local_macs() if macs is None else {mac.replace(":", "").lower() for mac in macs}
+    found = []
     for name in services:
         parser = configparser.ConfigParser(interpolation=None, strict=False)
         try:
@@ -146,18 +169,24 @@ def read_network(storage):
             continue
         if not parser.sections():
             continue
-        section = parser[parser.sections()[0]]
-        if section.get("IPv4.method") != "manual" or not section.get("IPv4.local_address"):
-            continue
-        dns = [server for server in section.get("Nameservers", "").split(";") if server.strip()]
-        address = "%s/%s" % (section["IPv4.local_address"], section.get("IPv4.netmask_prefixlen", "24"))
-        gateway = section.get("IPv4.gateway")
-        if gateway and not _reachable(address, gateway):
-            # a router outside the box's own network can't be used (the owner's CN60: 10.0.0.95/24 with
-            # 192.168.1.254 saved): as none, so the setup asks / the router's automatic address is kept
-            gateway, dns = None, [server for server in dns if _reachable(address, server)]
-        return {"address": address, "gateway": gateway, "dns": dns}
-    return None
+        found.append((name, parser[parser.sections()[0]]))
+    card = lambda name: name.split("_")[1].lower() if name.count("_") >= 2 else ""
+    chosen = (next((entry for entry in found if card(entry[0]) in macs), None)
+              or next((entry for entry in found if host and entry[1].get("IPv4.local_address") == host), None)
+              or max(found, key=lambda entry: entry[1].get("Modified", ""), default=None))
+    if chosen is None:
+        return None
+    section = chosen[1]
+    if section.get("IPv4.method") != "manual" or not section.get("IPv4.local_address"):
+        return None
+    dns = [server for server in section.get("Nameservers", "").split(";") if server.strip()]
+    address = "%s/%s" % (section["IPv4.local_address"], section.get("IPv4.netmask_prefixlen", "24"))
+    gateway = section.get("IPv4.gateway")
+    if gateway and not _reachable(address, gateway):
+        # a router outside the box's own network can't be used (the owner's CN60: 10.0.0.95/24 with
+        # 192.168.1.254 saved): as none, so the setup asks / the router's automatic address is kept
+        gateway, dns = None, [server for server in dns if _reachable(address, server)]
+    return {"address": address, "gateway": gateway, "dns": dns}
 
 
 def _reachable(address, other):
@@ -214,7 +243,7 @@ def fstab_with(fstab, mounts):
     return (kept + "\n\n" if kept else "") + "\n".join(lines) + "\n"
 
 
-def settle(root="/", storage="/storage", takes_place=True, address=None, gateway=None):
+def settle(root="/", storage="/storage", takes_place=True, address=None, gateway=None, host=None):
     """The new system made to match what was carried into `storage` (root: the new system's /). What was
     done, as lines for the screen. takes_place: this box replaces the one the data came from, so it takes its
     name and fixed address too (always, installing over the same box); else it keeps its own name and gets
@@ -248,7 +277,7 @@ def settle(root="/", storage="/storage", takes_place=True, address=None, gateway
             handle.write(zone + "\n")
         done.append("Time zone: %s" % zone)
 
-    network = read_network(storage)
+    network = read_network(storage, host)
     if not takes_place:
         if network and address:
             network = dict(network, address="%s/%s" % (address, network["address"].split("/")[1]))
