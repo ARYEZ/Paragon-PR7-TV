@@ -405,26 +405,61 @@ def test_the_sound_output(tmp_path):
             (asound / ("card%d" % card) / name).write_text(text)
     data = tmp_path / "data"
     data.mkdir()
-    assert audio.hdmi_outputs(str(asound)) == [("PCH", 0, False), ("PCH", 1, True)]
+    no_amixer = lambda command, **kwargs: (_ for _ in ()).throw(OSError("no amixer"))
+    assert audio.hdmi_outputs(str(asound), no_amixer) == [("PCH", 0, False), ("PCH", 1, True)]   # by the ELDs
     tried = []
 
     def aplay(working):
         def run(command, **kwargs):
+            if command[0] == "amixer":
+                raise OSError("no amixer")
             tried.append(command[3])
             return subprocess.CompletedProcess(command, 0 if command[3] in working else 1)
         return run
 
     assert audio.device(str(data), str(asound), run=aplay({"hdmi:CARD=PCH,DEV=1"})) == "alsa/hdmi:CARD=PCH,DEV=1"
-    (data / "pr7tv.json").write_text(json.dumps({"audio_device": "alsa/hdmi:CARD=PCH,DEV=0"}))
+    (data / "pr7tv.json").write_text(json.dumps({"audio_device": "alsa/hdmi:CARD=PCH,DEV=1"}))
     tried.clear()
     assert audio.device(str(data), str(asound), run=aplay({"hdmi:CARD=PCH,DEV=0", "hdmi:CARD=PCH,DEV=1"})) == \
-        "alsa/hdmi:CARD=PCH,DEV=0"                                    # Kodi's, carried over, when it opens
+        "alsa/hdmi:CARD=PCH,DEV=1"                                    # Kodi's, carried over, with the screen on it
+    # the owner's master: Kodi's DEV=0 opens, but the TV is on DEV=1 now: the TV's
+    (data / "pr7tv.json").write_text(json.dumps({"audio_device": "alsa/hdmi:CARD=PCH,DEV=0"}))
+    assert audio.device(str(data), str(asound), run=aplay({"hdmi:CARD=PCH,DEV=0", "hdmi:CARD=PCH,DEV=1"})) == \
+        "alsa/hdmi:CARD=PCH,DEV=1"
+    # no screen on any HDMI output (an ELD not filled in yet): Kodi's, as before
+    for name in ("eld#2.0", "eld#2.1"):
+        (asound / "card0" / name).write_text("monitor_present\t\t0\n")
+    assert audio.device(str(data), str(asound), run=aplay({"hdmi:CARD=PCH,DEV=0", "hdmi:CARD=PCH,DEV=1"})) == \
+        "alsa/hdmi:CARD=PCH,DEV=0"
+    (asound / "card0" / "eld#2.1").write_text("monitor_present\t\t1\n")
+    # an analog output carried from Kodi stays first
+    (data / "pr7tv.json").write_text(json.dumps({"audio_device": "alsa/front:CARD=PCH,DEV=0"}))
+    assert audio.device(str(data), str(asound), run=aplay({"front:CARD=PCH,DEV=0", "hdmi:CARD=PCH,DEV=1"})) == \
+        "alsa/front:CARD=PCH,DEV=0"
     # Kodi's name that this system's ALSA hasn't got (the owner's CN60): the HDMI with a screen on it instead
     (data / "pr7tv.json").write_text(json.dumps({"audio_device": "alsa/hdmi:CARD=HDMI,DEV=0"}))
     tried.clear()
     assert audio.device(str(data), str(asound), run=aplay({"hdmi:CARD=PCH,DEV=1"})) == "alsa/hdmi:CARD=PCH,DEV=1"
     assert tried == ["hdmi:CARD=HDMI,DEV=0", "hdmi:CARD=PCH,DEV=1"]
     assert audio.device(str(tmp_path / "none"), str(tmp_path / "none"), run=aplay(set())) == ""
+
+    # the owner's master (2026-12-08): 9 ELDs (eld#2.3 has the TV) for 5 HDMI devices; Kodi's DEV=1 opened and
+    # played to nothing. The jack controls say which: pcm=3, ALSA's DEV=0.
+    for n in range(9):
+        (asound / "card0" / ("eld#2.%d" % n)).write_text("monitor_present\t\t%d\n" % (n == 3))
+    amixer = "".join("numid=%d,iface=CARD,name='HDMI/DP,pcm=%d Jack'\n  ; type=BOOLEAN,access=r-------,values=1\n"
+                     "  : values=%s\n" % (10 + pcm, pcm, "on" if pcm == 3 else "off") for pcm in (3, 7, 8, 9, 10))
+    amixer += "numid=1,iface=MIXER,name='IEC958 Playback Switch'\n  ; type=BOOLEAN,access=rw------,values=1\n" \
+              "  : values=on\n"
+
+    def box(command, **kwargs):
+        if command[0] == "amixer":
+            return subprocess.CompletedProcess(command, 0, stdout=amixer.encode())
+        return subprocess.CompletedProcess(command, 0)               # every device opens
+
+    assert audio.hdmi_outputs(str(asound), box) == [("PCH", 0, True)] + [("PCH", n, False) for n in range(1, 5)]
+    (data / "pr7tv.json").write_text(json.dumps({"audio_device": "alsa/hdmi:CARD=PCH,DEV=1"}))
+    assert audio.device(str(data), str(asound), run=box) == "alsa/hdmi:CARD=PCH,DEV=0"
 
 
 # -- the screen ----------------------------------------------------------------------------------------------

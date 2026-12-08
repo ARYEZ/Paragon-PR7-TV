@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.50
+
+- **Sound through the HDMI output the TV is on.** The master carried Kodi's "hdmi:CARD=PCH,DEV=1" from
+  LibreELEC; on this system the TV's port has the card's first HDMI device, so DEV=1 opened and played to
+  nothing. PR7-TV now reads which HDMI device has a screen on it from the sound card's own jack switches (the
+  master has 9 ELD entries for its 5 HDMI devices, so those can't be counted) and uses it ahead of Kodi's when
+  Kodi's has no screen on it.
+
 ## 0.0.49
 
 - **A TV switched on after the box gets its picture.** A TV that was off, on another input or not answering
