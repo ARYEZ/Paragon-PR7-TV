@@ -290,6 +290,11 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   (paragontv -> config.settings + settings.xml + reload; paragon home -> its addon_data settings.xml, also via the
   bridge "dialog" kind "settings" from Addon.openSettings); App.settings_action maps builtins / RunScripts PR7-TV has.
   `ui/paragonaddons.py` + ParagonAddons.qml = Custom_ParagonAddons.xml (window 1115).
+  Paradex (owner, 2026-12-08: posters, fanart, landscapes; local first, then fanart.tv, then TMDB; "ALL MOVIES AND
+  TV SHOWS NEED TO LOAD POSTER AND LANDSCAPE BY DEFAULT"): `engine/artwork.py` (Paradex = Artwork Downloader,
+  Python 2 on Kodi's library: rewritten in Python 3 on library.json; ids from NFOs; ALWAYS poster + landscape),
+  App.start_artwork (home's Paradex menu with the background bar; quiet after the master's maintenance). Its
+  hosts (fanart.tv, TMDB) are blocked in this sandbox: tests stand in for them, the keys are proven on a box.
 - **Volume keys** (owner, 2026-12-08: "I can't turn the volume up or down"): Kodi handled them (keyboard.xml
   global; Paragon TV's keymap only blocks F), so App.volume_key runs before every other key: VolumeUp / + / = /
   F10, VolumeDown / - / F9, VolumeMute / F8. Kodi 17's step (1/90, VOLUME_CONTROL_STEPS), unmute on a volume key,

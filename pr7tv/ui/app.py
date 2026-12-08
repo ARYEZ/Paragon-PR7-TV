@@ -189,6 +189,7 @@ class App:
         self.settings_window = None   # Kodi's add-on settings dialog (AddonSettings), while it's up
         self.settings_done = None     # what to do with its answer (the saved values, or None)
         self.addons_window = None     # skin.paragon's Paragon Add-ons window (ParagonAddons), while it's up
+        self.artwork = None           # Paragon Paradex's artwork run while it goes: {"done", "total", "title", ...}
         self.progress_bar = Background(clock)   # Kodi's background progress bars
         self.blackout = False
         self.note = None
@@ -251,6 +252,9 @@ class App:
         chosen = self.home.selected
         if chosen == "paragontv":
             self.turn_on()
+        elif chosen == "paradex":
+            self.off_dialog = True
+            self.start_flow(self._paradex())                       # Kodi's RunAddOn(script.paragon.paradex)
         elif chosen == "paragonaddons":
             self.addons_window = ParagonAddons()                    # ActivateWindow(1115)
         elif chosen == "paragonhome":
@@ -264,6 +268,65 @@ class App:
             self.start_flow(self._box_settings())
         else:
             self.notify("%s isn't in PR7-TV yet" % self.home.name, heading="PR7-TV")
+
+    # -- Paragon Paradex: artwork ----------------------------------------------------------------------------------
+
+    PARADEX_CHOICES = [("Download missing artwork", ("tvshow", "movie")),
+                       ("Download missing artwork: TV shows", ("tvshow",)),
+                       ("Download missing artwork: movies", ("movie",))]
+
+    def _paradex(self):
+        row = yield ("select", "Paragon Paradex", [label for label, _kinds in self.PARADEX_CHOICES])
+        if 0 <= row < len(self.PARADEX_CHOICES):
+            self.start_artwork(self.PARADEX_CHOICES[row][1])
+
+    def start_artwork(self, kinds=("tvshow", "movie"), quiet=False):
+        """Paradex's artwork (engine/artwork.py) for the library's TV shows / movies, in a thread of its own: the
+        pictures that are missing (posters and landscapes always, fanart unless pr7tv.json's "artwork" turns it
+        off). quiet: no progress bar (after the master's maintenance, as Paradex's silent runs)."""
+        from ..engine import artwork
+        if self.artwork is not None:
+            if not quiet:
+                self.notify("Paradex is already downloading artwork", heading="Paragon Paradex")
+            return False
+        settings = self.station.artwork_settings()
+        wanted = ("poster", "landscape") + (("fanart",) if settings.get("fanart", True) else ())
+        targets = [t for t in artwork.targets(list(self.station.library.items), self._local_path) if t.kind in kinds]
+        sources = artwork.Sources(fanarttv_key=settings.get("fanarttv_key"), tmdb_key=settings.get("tmdb_key"))
+        job = {"done": 0, "total": len(targets), "title": "", "report": None, "quiet": quiet, "shown": False}
+
+        def work():
+            try:
+                job["report"] = artwork.download(targets, sources, wanted,
+                                                 progress=lambda done, total, title: job.update(done=done, title=title))
+            except Exception as error:                     # noqa: BLE001 - told on the screen
+                logging.getLogger("pr7tv").exception("artwork")
+                job["report"] = {"error": str(error)}
+        self.artwork = job
+        threading.Thread(target=work, name="artwork", daemon=True).start()
+        return True
+
+    def _artwork_tick(self):
+        """From redraw: the background bar while Paradex runs, its report once it's done."""
+        job = self.artwork
+        if job is None:
+            return
+        if job["report"] is None:
+            if not job["quiet"]:
+                percent = 100 * job["done"] // job["total"] if job["total"] else 0
+                if not job["shown"]:
+                    self.progress_bar.create("paradex", "Paragon Paradex", "Looking for artwork...")
+                    job["shown"] = True
+                self.progress_bar.update("paradex", percent, job["title"] or "Looking for artwork...")
+            return
+        self.artwork = None
+        self.progress_bar.close("paradex")
+        report = job["report"]
+        if "error" in report:
+            self.notify("Artwork failed: %s" % report["error"], heading="Paragon Paradex")
+        elif not job["quiet"] or report["downloaded"]:
+            self.notify("%d downloaded, %d already there, %d not found" % (
+                report["downloaded"], report["local"], report["missing"]), heading="Paragon Paradex", seconds=6.0)
 
     # -- Kodi's add-on settings dialog (Addon.OpenSettings) -------------------------------------------------------
 
@@ -652,8 +715,11 @@ class App:
         root.setProperty("favorite", self.favorites.popup if self.favorites and not off else None)
         root.setProperty("videoInfo", self.video_info.view(self.player.media_info() if self.video_info.open else {}))
         root.setProperty("blackout", self.blackout)
+        self._artwork_tick()
         if self.maintenance_done:
             self.maintenance_done, self.maintaining = False, None
+            if self.station.config.get("SatelliteMode") != "true":
+                self.start_artwork(quiet=True)       # the master: every new show and movie gets its pictures
             # what was due while maintenance ran (Paragon TV started a First Startup it had overrun)
             for late in self.station.scheduler.maintenance_done(_now(self.clock())):
                 self.do_step(late)

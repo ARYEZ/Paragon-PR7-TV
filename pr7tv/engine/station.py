@@ -127,6 +127,16 @@ class Station:
             return {}
         return {key: data[key] for key in ("satellites", "master") if isinstance(data.get(key), dict)}
 
+    def artwork_settings(self):
+        """pr7tv.json's "artwork" block: {"fanarttv_key", "tmdb_key", "fanart": true / false}, if it says."""
+        try:
+            with open(os.path.join(self.data_dir, "pr7tv.json"), encoding="utf-8") as handle:
+                data = json.load(handle)
+        except (OSError, ValueError):
+            return {}
+        block = data.get("artwork")
+        return block if isinstance(block, dict) else {}
+
     def push_to_satellites(self, notify=lambda message, heading="PTV Push": None):
         """The master's Phase 5 push (ptv_push_to_satellites.py)."""
         return satellites.push(self.config, self.data_dir, self.remote_paths.get("satellites"), notify=notify)

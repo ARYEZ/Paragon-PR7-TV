@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.0.56
+
+- **Paragon Paradex's artwork**: every movie and TV show gets a poster and a landscape (and fanart), as the
+  owner's Paradex (Kodi's Artwork Downloader) did: the pictures already in the folder are kept, the missing ones
+  come from fanart.tv, then TMDB, by the ids in the show's / movie's NFO, English first, then without text, the
+  most liked; saved as poster.jpg / landscape.jpg / fanart.jpg (Paradex's names) on the share, so every box
+  sees them.
+- Home -> Paragon Paradex: download missing artwork (all, TV shows or movies), in the background with Kodi's
+  background progress bar, then what it did. The master also runs it after its daily maintenance (quietly).
+- pr7tv.json can hold "artwork": {"fanarttv_key", "tmdb_key", "fanart": false}; the keys default to Artwork
+  Downloader's own.
+
 ## 0.0.55
 
 - **Paragon TV's settings on the TV**: Home -> Paragon Add-ons (skin.paragon's window 1115) -> Configure opens

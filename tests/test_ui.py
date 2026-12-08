@@ -446,7 +446,12 @@ assert home()["open"] and home()["key"] == "paragontv" and home()["label"] == ""
 app.key(Qt.Key.Key_Down, ""); app.redraw()
 assert home()["label"] == "Paragon Home"
 app.key(Qt.Key.Key_Down, ""); app.key(Qt.Key.Key_Return, ""); app.redraw()
-assert app.view.rootObject().property("note")["message"] == "Paragon Paradex isn't in PR7-TV yet"
+assert app.dialog is not None and app.dialog.heading == "Paragon Paradex"     # its menu
+app.key(Qt.Key.Key_Escape, "")
+for _ in range(5):
+    clock[0] += 0.1
+    app.redraw()
+assert app.dialog is None and app.artwork is None
 app.key(Qt.Key.Key_Down, ""); app.key(Qt.Key.Key_Down, ""); app.key(Qt.Key.Key_Down, ""); app.redraw()
 assert home()["label"] == "Settings"                       # round the menu
 app.key(Qt.Key.Key_Return, ""); app.redraw()
@@ -596,3 +601,65 @@ print("SETTINGS OK")
 '''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert "SETTINGS OK" in run.stdout, run.stdout + run.stderr[-4000:]
+
+
+def test_paragon_paradex_from_the_home_screen(tmp_path):
+    """Home -> Paragon Paradex: its artwork for the library, in the background with Kodi's background bar, then
+    the report (fanart.tv stood in for)."""
+    pytest.importorskip("PySide6.QtQuick")
+    code = r'''
+import os, sys, json, time
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["QT_QUICK_BACKEND"] = "software"
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
+from pr7tv.engine import artwork
+from pr7tv.engine.config import write_settings_file
+from test_nfo import _episode
+from pr7tv.ui.app import App
+media = os.path.join(TMP, "media")
+_episode(media, "Show 1", 1, 1, "Ep 1", seconds=600, genre="Comedy")
+open(os.path.join(media, "Show 1", "tvshow.nfo"), "w").write(
+    '<tvshow><title>Show 1</title><uniqueid type="tvdb">81189</uniqueid></tvshow>')
+data = os.path.join(TMP, "data"); os.makedirs(data)
+write_settings_file(os.path.join(data, "settings2.xml"), {"Channel_1_type": "3", "Channel_1_1": "Comedy"})
+write_settings_file(os.path.join(data, "settings.xml"), {}, sort=True)
+json.dump({"video": [{"local": media, "recorded": "nfs://10.0.0.39/mnt/user/TELEVISION"}]},
+          open(os.path.join(data, "pr7tv.json"), "w"))
+answers = {"tvposter": [{"url": "https://fan/p.jpg", "lang": "en"}], "tvthumb": [{"url": "https://fan/l.jpg", "lang": "en"}],
+           "showbackground": [{"url": "https://fan/f.jpg", "lang": ""}]}
+def get(url):
+    time.sleep(0.2)
+    if "fanart.tv" in url:
+        return json.dumps(answers).encode()
+    if url.startswith("https://fan/"):
+        return b"picture"
+    raise OSError("no")
+artwork._get = get
+qt = QGuiApplication([])
+app = App(data, windowed=True, schedule=False)
+app.station.scan()
+while app.home.selected != "paradex":
+    app.key(Qt.Key.Key_Down, "")
+app.key(Qt.Key.Key_Return, "")
+assert app.dialog.heading == "Paragon Paradex", app.dialog
+app.key(Qt.Key.Key_Return, "")                         # Download missing artwork
+end = time.time() + 2
+while time.time() < end and app.dialog is not None:
+    app.redraw(); qt.processEvents(); time.sleep(0.05)
+bar_seen = False
+end = time.time() + 20
+while time.time() < end and app.artwork is not None:
+    app.redraw(); qt.processEvents(); time.sleep(0.05)
+    bar_seen = bar_seen or app.view.rootObject().property("progressBar")["open"]
+assert bar_seen and app.artwork is None
+show = os.path.join(media, "Show 1")
+assert sorted(f for f in os.listdir(show) if f.endswith(".jpg")) == ["fanart.jpg", "landscape.jpg", "poster.jpg"]
+app.redraw()
+note = app.view.rootObject().property("note")
+assert note and note["message"] == "3 downloaded, 0 already there, 0 not found", note
+print("PARADEX OK")
+'''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    assert "PARADEX OK" in run.stdout, run.stdout + run.stderr[-4000:]
