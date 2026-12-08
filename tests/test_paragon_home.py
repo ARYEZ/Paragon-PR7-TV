@@ -448,6 +448,12 @@ try:
     pump(30, shown(Select, "Paragon Home"))
     assert shown(Select, "Paragon Home")(), app.dialog
     assert any(label.startswith("Sequences...") for label in app.dialog.labels), app.dialog.labels
+    choose("Settings")                                  # its own settings: Kodi's add-on settings dialog
+    pump(10, lambda: app.settings_window is not None)
+    assert app.settings_window.heading == "Settings - Paragon Home"
+    app.key(Qt.Key.Key_Escape, "")                      # closed unsaved: the panel carries on
+    pump(10, shown(Select, "Paragon Home"))
+    assert app.settings_window is None and shown(Select, "Paragon Home")()
     choose("Sequences...")
     pump(10, shown(Select, "Sequences"))
     choose("New sequence...")

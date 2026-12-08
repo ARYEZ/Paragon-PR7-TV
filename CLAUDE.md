@@ -284,6 +284,12 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   down. `ui/keyboard.py` + Keyboard.qml (Kodi 17 GUIDialogKeyboardGeneric + english.xml, skin's DialogKeyboard.xml
   nav); `ui/progress.py` (Progress in ConfirmDialog.qml with the busy ring; Background = ProgressBar.qml).
   Roboto-Regular.ttf (Apache-2.0) ships for the keyboard's font14.
+  Settings: `ui/addonsettings.py` (Kodi 17 CGUIDialogAddonSettings: categories focus-switch, conditions by control
+  offset re-checked after each change, OK saves all) + AddonSettings.qml (DialogAddonSettings.xml); Paragon TV's
+  definition + strings ship in `ui/addons/script.paragontv/resources` (same as tests/reference); App.open_addon_settings
+  (paragontv -> config.settings + settings.xml + reload; paragon home -> its addon_data settings.xml, also via the
+  bridge "dialog" kind "settings" from Addon.openSettings); App.settings_action maps builtins / RunScripts PR7-TV has.
+  `ui/paragonaddons.py` + ParagonAddons.qml = Custom_ParagonAddons.xml (window 1115).
 - **Volume keys** (owner, 2026-12-08: "I can't turn the volume up or down"): Kodi handled them (keyboard.xml
   global; Paragon TV's keymap only blocks F), so App.volume_key runs before every other key: VolumeUp / + / = /
   F10, VolumeDown / - / F9, VolumeMute / F8. Kodi 17's step (1/90, VOLUME_CONTROL_STEPS), unmute on a volume key,

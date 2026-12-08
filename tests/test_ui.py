@@ -525,3 +525,74 @@ print("VOLUME OK")
 '''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert "VOLUME OK" in run.stdout, run.stdout + run.stderr
+
+
+def test_paragon_tvs_settings_from_the_home_screen(tmp_path):
+    """Home -> Paragon Add-ons (window 1115) -> Configure: Kodi's add-on settings dialog on Paragon TV's settings.xml;
+    a change typed on the keyboard and one toggled, saved with OK into the data folder's settings.xml and taken up."""
+    pytest.importorskip("PySide6.QtQuick")
+    code = r'''
+import os, sys, json
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["QT_QUICK_BACKEND"] = "software"
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
+from pr7tv.engine.config import write_settings_file, read_settings_file
+from test_nfo import _episode
+from pr7tv.ui.app import App
+from pr7tv.ui.keyboard import Keyboard
+media = os.path.join(TMP, "media")
+_episode(media, "Show 1", 1, 1, "Ep 1", seconds=600, genre="Comedy")
+data = os.path.join(TMP, "data"); os.makedirs(data)
+write_settings_file(os.path.join(data, "settings2.xml"), {"Channel_1_type": "3", "Channel_1_1": "Comedy"})
+write_settings_file(os.path.join(data, "settings.xml"), {"SonarrAPIKey": "kept", "EnableMasterPush": "true"}, sort=True)
+json.dump({"video": [{"local": media, "recorded": "nfs://10.0.0.39/mnt/user/TELEVISION"}]},
+          open(os.path.join(data, "pr7tv.json"), "w"))
+clock = [1_800_000_000.0]
+qt = QGuiApplication([])
+app = App(data, windowed=True, clock=lambda: clock[0], schedule=False)
+key = lambda k, t="": app.key(getattr(Qt.Key, "Key_" + k), t)
+def settle():
+    for _ in range(5):
+        clock[0] += 0.1
+        app.redraw()
+app.redraw()
+while app.home.selected != "paragonaddons":
+    key("Down")
+key("Return")
+app.redraw()
+assert app.view.rootObject().property("paragonAddons")["open"]
+key("Down"); key("Return")                             # Configure (Paragon TV)
+app.redraw()
+settings = app.view.rootObject().property("addonSettings")
+assert settings["open"] and settings["heading"] == "Settings - Paragon TV", settings["heading"]
+assert not app.view.rootObject().property("paragonAddons")["open"] or app.view.rootObject().property("paragonAddons")["covered"]
+for _ in range(11):                                    # down the categories to Multi-Room Sync
+    key("Down")
+assert app.settings_window.definition.categories[app.settings_window.section][0] == "Multi-Room Sync"
+key("Right")                                           # Enable Push to Satellites (on)
+key("Down"); key("Return")                             # Satellite 1 IP Address: the keyboard
+settle()
+assert isinstance(app.dialog, Keyboard) and app.dialog.heading == "Satellite 1 IP Address"
+app.redraw()
+assert app.view.rootObject().property("addonSettings")["covered"]
+for c in "10.0.0.95":
+    app.key(0, c)
+key("Return")                                          # Done
+settle()
+assert app.dialog is None and app.settings_window.values["SlaveIP1"] == "10.0.0.95"
+key("Up"); key("Return")                               # push off
+assert app.settings_window.values["EnableMasterPush"] == "false"
+key("Left"); key("Left"); key("Return")                # the categories, then OK
+assert app.settings_window is None
+saved = read_settings_file(os.path.join(data, "settings.xml"))
+assert saved["SlaveIP1"] == "10.0.0.95" and saved["EnableMasterPush"] == "false" and saved["SonarrAPIKey"] == "kept"
+assert app.station.config.get("SlaveIP1") == "10.0.0.95"          # taken up at once
+assert app.view.rootObject().property("paragonAddons")["open"]    # back in Paragon Add-ons
+key("Escape")
+assert app.addons_window is None
+print("SETTINGS OK")
+'''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    assert "SETTINGS OK" in run.stdout, run.stdout + run.stderr[-4000:]

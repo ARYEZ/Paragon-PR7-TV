@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.0.55
+
+- **Paragon TV's settings on the TV**: Home -> Paragon Add-ons (skin.paragon's window 1115) -> Configure opens
+  Kodi's add-on settings dialog on Paragon TV's own settings.xml, all 12 categories, as Kodi 17 ran it: switches,
+  choice lists, sliders, typed values (Kodi's keyboard), action buttons, settings shown / greyed out by others,
+  OK / Cancel / Defaults. OK saves to the data folder's settings.xml and PR7-TV takes the changes at once.
+- The action buttons PR7-TV already does: update / clean the video and music library, the three NFO renamers,
+  push to satellites, test the master connection. The rest say they aren't in PR7-TV yet.
+- **Paragon Home's Settings** (in its control panel) opens the same dialog on its own settings.
+- Kodi's label markup ([COLOR], [B], [I], [CR]) is drawn in the settings.
+- Paragon Add-ons: Paragon TV is always on (it's PR7-TV); Paradex and Sentry aren't here yet.
+
 ## 0.0.54
 
 - **PR7-TV starts at -27 dB**, every launch (a restart, an update, the box starting): it started at 0 dB, full

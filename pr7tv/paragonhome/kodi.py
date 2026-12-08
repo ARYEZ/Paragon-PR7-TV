@@ -307,8 +307,11 @@ def build(bridge, storage, addon_path, ptv_data, stop, dialogs=None):
         def getLocalizedString(self, number):
             return ""
 
-        def openSettings(self):
-            log.info("%s's settings can't be opened here", self._id)
+        def openSettings(self):  # noqa: N802
+            """Kodi's add-on settings dialog, drawn by the app (the control panel's Settings); waits until it's
+            closed, as Kodi's did."""
+            if ask("settings", False, addon=self._id) is False and dialogs is None:
+                log.info("%s's settings can't be opened here", self._id)
 
     xbmcaddon.Addon = Addon
 

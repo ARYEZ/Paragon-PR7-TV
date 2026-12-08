@@ -15,6 +15,8 @@ Rectangle {
     property alias confirm: confirmDialog.view
     property alias keyboard: keyboard.view
     property alias progressBar: progressBar.view
+    property alias addonSettings: addonSettings.view
+    property alias paragonAddons: paragonAddons.view
     property alias browser: fileBrowser.view
     property alias playback: playbackScreens.view
     property alias favorite: overlay.favorite
@@ -41,6 +43,8 @@ Rectangle {
         Overlay { id: overlay; media: screen.media; fontFamily: screen.fontFamily }
         Rectangle { anchors.fill: parent; color: "black"; visible: screen.blackout }   // black.png, 1920x1080
         Home { id: home; media: screen.media; fontFamily: screen.fontFamily }      // the television off
+        ParagonAddons { id: paragonAddons; media: screen.media; fontFamily: screen.fontFamily }
+        AddonSettings { id: addonSettings; media: screen.media; fontFamily: screen.fontFamily }
         Guide { id: guide; media: screen.media; fontFamily: screen.fontFamily }
         SpeedDial { id: speedDial; media: screen.media }
         VideoInfo { id: videoInfo; media: screen.media }

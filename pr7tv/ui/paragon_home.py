@@ -123,6 +123,12 @@ class Link:
         elif kind == "keyboard":
             asked, cancelled = ("keyboard", heading, str(request.get("text") or ""),
                                 bool(request.get("hidden"))), None
+        elif kind == "settings":
+            # Addon.openSettings(): Kodi's add-on settings dialog; answered once it closes
+            if self.app.settings_window is not None or not self.app.open_addon_settings(
+                    str(request.get("addon") or ""), done=lambda saved: reply(saved is not None)):
+                reply(False)
+            return
         else:
             reply(error="no %s dialog here" % kind)
             return

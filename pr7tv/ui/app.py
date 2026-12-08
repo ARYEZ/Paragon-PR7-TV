@@ -29,7 +29,9 @@ from .home import Home
 from .fonts import load_font, metrics
 from .sidebar import SLIDE_SECONDS, Sidebar
 from .confirm import Confirm
+from .addonsettings import AddonSettings, Definition, read_strings
 from .keyboard import Keyboard
+from .paragonaddons import ParagonAddons
 from .progress import Background, Progress
 from .favorites import Favorites
 from .filebrowser import FileBrowser
@@ -184,6 +186,9 @@ class App:
         self.muted = False
         self.volume_bar_until = 0.0   # Kodi's volume bar is up until then
         self.progress = None          # Kodi's progress dialog (Progress), while a script has one up
+        self.settings_window = None   # Kodi's add-on settings dialog (AddonSettings), while it's up
+        self.settings_done = None     # what to do with its answer (the saved values, or None)
+        self.addons_window = None     # skin.paragon's Paragon Add-ons window (ParagonAddons), while it's up
         self.progress_bar = Background(clock)   # Kodi's background progress bars
         self.blackout = False
         self.note = None
@@ -246,6 +251,8 @@ class App:
         chosen = self.home.selected
         if chosen == "paragontv":
             self.turn_on()
+        elif chosen == "paragonaddons":
+            self.addons_window = ParagonAddons()                    # ActivateWindow(1115)
         elif chosen == "paragonhome":
             # Kodi's RunAddOn(script.paragon.home): its control panel (the box runs Paragon Home once it's set up)
             if self.paragon_home is None:
@@ -257,6 +264,148 @@ class App:
             self.start_flow(self._box_settings())
         else:
             self.notify("%s isn't in PR7-TV yet" % self.home.name, heading="PR7-TV")
+
+    # -- Kodi's add-on settings dialog (Addon.OpenSettings) -------------------------------------------------------
+
+    PARAGON_TV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "addons", "script.paragontv")
+
+    def open_addon_settings(self, addon, done=None):
+        """Addon.OpenSettings(addon): Paragon TV's (its settings.xml in the data folder) or Paragon Home's (its
+        addon_data settings.xml). done(saved values or None) when it closes."""
+        if addon == "script.paragontv":
+            definition = Definition(os.path.join(self.PARAGON_TV, "resources", "settings.xml"), read_strings(
+                os.path.join(self.PARAGON_TV, "resources", "language", "resource.language.en_gb", "strings.po")))
+            window = AddonSettings("Paragon TV", definition, dict(self.station.config.settings))
+        elif addon == "script.paragon.home" and self.paragon_home is not None:
+            from ..paragonhome import ADDON
+            from ..paragonhome.kodi import read_settings
+            definition = Definition(os.path.join(ADDON, "resources", "settings.xml"))
+            window = AddonSettings("Paragon Home", definition, read_settings(self._paragon_home_settings()))
+        else:
+            self.notify("Its settings aren't in PR7-TV yet", heading="PR7-TV")
+            if done:
+                done(None)
+            return False
+        window.addon = addon
+        self.settings_window, self.settings_done = window, done
+        return True
+
+    def _paragon_home_settings(self):
+        from ..paragonhome import HOME_ID
+        return os.path.join(self.paragon_home.storage, ".kodi", "userdata", "addon_data", HOME_ID, "settings.xml")
+
+    def _settings_closed(self):
+        window, done = self.settings_window, self.settings_done
+        self.settings_window = self.settings_done = None
+        if window.saved is not None:
+            if window.addon == "script.paragontv":
+                from ..engine.config import write_settings_file
+                config = self.station.config
+                config.settings.update(window.saved)
+                if config.folder:
+                    write_settings_file(os.path.join(config.folder, "settings.xml"), config.settings, sort=True)
+                    config.reload()
+            else:
+                from ..paragonhome.kodi import write_settings
+                write_settings(self._paragon_home_settings(), window.saved)   # its service sees it change
+        if done:
+            done(window.saved)
+
+    def settings_key(self, key):
+        window = self.settings_window
+        moves = {Qt.Key.Key_Up: window.up, Qt.Key.Key_Down: window.down, Qt.Key.Key_Left: window.left,
+                 Qt.Key.Key_Right: window.right}
+        if key in moves:
+            moves[key]()
+        elif key in BACK_KEYS:
+            window.cancel()
+            self._settings_closed()
+        elif key in SELECT_KEYS:
+            result = window.choose()
+            if result is None:
+                return True
+            if result[0] == "ask":
+                _ask, heading, value, hidden, setting = result
+                self.off_dialog = True
+                self.start_flow(self._ask_setting(heading, value, hidden, setting))
+            elif result[0] == "action":
+                self.settings_action(result[1])
+                if result[2]:
+                    self._settings_closed()
+            elif result[0] == "closed":
+                self._settings_closed()
+        return True
+
+    def _ask_setting(self, heading, value, hidden, setting):
+        answer = yield ("keyboard", heading, value, hidden)
+        if self.settings_window is not None:
+            self.settings_window.answer(setting, answer)
+
+    def settings_action(self, action):
+        """A settings action button (Kodi's builtin), where PR7-TV has the same thing; else a note."""
+        import threading
+        from ..engine import renamers
+        station = self.station
+        low = action.lower()
+
+        def background(name, work, done_text):
+            def run():
+                try:
+                    work()
+                    if done_text:
+                        self.notes_from_thread.append(done_text)
+                except Exception as error:                  # noqa: BLE001 - told on the screen
+                    logging.getLogger("pr7tv").exception("%s", name)
+                    self.notes_from_thread.append("%s failed: %s" % (name, error))
+            threading.Thread(target=run, name=name, daemon=True).start()
+            self.notify("%s..." % name, heading="Paragon TV")
+
+        for kind in ("video", "music"):
+            if low in ("updatelibrary(%s)" % kind, "cleanlibrary(%s)" % kind):
+                background("Updating the %s library" % kind, lambda k=kind: station.scan((k,)),
+                           "The %s library is up to date" % kind)
+                return
+        for script, task, label in (("nfo_renamer_bumpers.py", "NFOBumpers", "Renaming bumpers"),
+                                    ("nfo_renamer_movies.py", "NFOMovies", "Renaming movies"),
+                                    ("nfo_renamer_television.py", "NFOTelevision", "Renaming TV shows")):
+            if script in low:
+                background(label, lambda t=task: renamers.run(t, station.config, station.local_path),
+                           "%s: done" % label)
+                return
+        if "ptv_push_to_satellites.py" in low:
+            background("Pushing to the satellites",
+                       lambda: station.push_to_satellites(notify=lambda m, heading="PTV Push":
+                                                          self.notes_from_thread.append(m)), "Push: done")
+            return
+        if "ptv_test_master_connection.py" in low:
+            from ..engine import satellites
+
+            def test():
+                preset = satellites.master_preset_reader(station.config, station.remote_paths.get("master"))(
+                    "%sPreset" % time.strftime("%A"))
+                self.notes_from_thread.append("The master answered (today's preset: %s)" % preset if preset is not None
+                                              else "The master didn't answer, or this box isn't its satellite")
+            background("Testing the master connection", test, "")
+            return
+        self.notify("That isn't in PR7-TV yet", heading="Paragon TV")
+
+    def addons_key(self, key):
+        window = self.addons_window
+        if key == Qt.Key.Key_Up:
+            window.up()
+        elif key == Qt.Key.Key_Down:
+            window.down()
+        elif key in BACK_KEYS:
+            self.addons_window = None
+        elif key in SELECT_KEYS:
+            what, addon = window.choose()
+            if what == "configure":
+                self.open_addon_settings(addon)
+            elif addon == "script.paragontv":
+                self.notify("Paragon TV is PR7-TV: it's always on", heading="Paragon Add-ons")
+            else:
+                self.notify("That add-on isn't in PR7-TV yet", heading="Paragon Add-ons")
+        return True
 
     def _standalone(self):
         from ..system import DATA
@@ -343,6 +492,10 @@ class App:
         tv.on_demand_ended = self.return_from_on_demand
         self.back_to_live_at = None
         self.after_sidebar = self.dialog = self.flow = self.after_dialog = self.episodes = None
+        if self.settings_window is not None:
+            self.settings_window.cancel()
+            self._settings_closed()
+        self.addons_window = None
         self._scan_if_empty()
         return True
 
@@ -482,6 +635,12 @@ class App:
         root.setProperty("select", select)
         root.setProperty("confirm", confirm)
         root.setProperty("progressBar", self.progress_bar.view())
+        covered = self.dialog is not None
+        root.setProperty("addonSettings", dict(self.settings_window.view(), covered=covered)
+                         if self.settings_window is not None else {"open": False})
+        root.setProperty("paragonAddons", dict(self.addons_window.view(),
+                                               covered=covered or self.settings_window is not None)
+                         if self.addons_window is not None else {"open": False})
         root.setProperty("keyboard", self.dialog.view() if isinstance(self.dialog, Keyboard) else {"open": False})
         browser = dict(self.browser.view(), genre=self.genre_picture()) if self.browser else {"open": False}
         root.setProperty("browser", browser)
@@ -1053,6 +1212,10 @@ class App:
         now = self.clock()
         if self.dialog and (tv is None or tv.stopped or self.state is None):
             return self.select_key(key)          # Paragon TV's error, with the television off
+        if self.dialog is None and self.settings_window is not None:
+            return self.settings_key(key)
+        if self.dialog is None and self.addons_window is not None:
+            return self.addons_key(key)
         if tv is None or tv.stopped or self.state is None:
             # the home screen (skin.paragon's Home window), up while the television is off
             if key in (Qt.Key.Key_Up, Qt.Key.Key_Left):

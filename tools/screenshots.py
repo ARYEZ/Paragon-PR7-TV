@@ -13,6 +13,7 @@ as Paragon TV names them ("Animation Elite TV.png").
 
 import argparse
 import os
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import sys
 import tempfile
 import time
@@ -311,6 +312,35 @@ def main():
         app.processEvents()
         time.sleep(0.05)
     shot("23-progress")
+    confirm[0] = None
+    root.setProperty("progressBar", {"open": False})
+    from pr7tv.ui.addonsettings import AddonSettings, Definition, read_strings
+    from pr7tv.ui.paragonaddons import ParagonAddons
+    base = os.path.join(ROOT, "pr7tv", "ui", "addons", "script.paragontv", "resources")
+    definition = Definition(os.path.join(base, "settings.xml"),
+                            read_strings(os.path.join(base, "language", "resource.language.en_gb", "strings.po")))
+    window = AddonSettings("Paragon TV", definition, {"EnableMasterPush": "true", "SlaveIP1": "10.0.0.35",
+                                                      "SlaveIP2": "10.0.0.95", "SlaveIP3": "10.0.0.97",
+                                                      "SlaveIP4": "10.0.0.93", "AutoOff": "2"})
+    window.right(); window.down(); window.down()                 # General: Auto-off focused
+    root.setProperty("addonSettings", window.view())
+    for _ in range(12):
+        app.processEvents()
+        time.sleep(0.05)
+    shot("24-settings", picture=False)
+    window._switch(5)                                            # Paragon Rerack: radios, a heading, spins
+    window.right()
+    root.setProperty("addonSettings", window.view())
+    for _ in range(12):
+        app.processEvents()
+        time.sleep(0.05)
+    shot("25-settings-rerack", picture=False)
+    root.setProperty("addonSettings", {"open": False})
+    root.setProperty("paragonAddons", ParagonAddons().view())
+    for _ in range(12):
+        app.processEvents()
+        time.sleep(0.05)
+    shot("26-paragon-addons", picture=False)
 
 
 if __name__ == "__main__":
