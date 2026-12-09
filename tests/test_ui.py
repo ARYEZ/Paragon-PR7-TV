@@ -719,3 +719,49 @@ print("C99 OK")
 '''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert "C99 OK" in run.stdout, run.stdout + run.stderr
+
+
+def test_update_all_boxes_from_paragon_tvs_settings(tmp_path):
+    """Settings -> Timer Services -> Update All Boxes Now (PR7-TV's own): asks first, then each satellite and this box
+    in the background, a note for each."""
+    pytest.importorskip("PySide6.QtQuick")
+    code = r'''
+import os, sys, json, time
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["QT_QUICK_BACKEND"] = "software"
+from PySide6.QtGui import QGuiApplication
+from pr7tv.engine.config import write_settings_file
+from pr7tv.engine import satellites
+from pr7tv.ui.addonsettings import Definition, read_strings
+from pr7tv.ui.app import App
+from pr7tv.ui.confirm import Confirm
+base = os.path.join(ROOT, "pr7tv", "ui", "addons", "script.paragontv", "resources")
+text = open(os.path.join(base, "settings.xml"), encoding="utf-8").read()
+assert 'label="Update All Boxes Now (PR7-TV)" action="RunScript(pr7tv_update_all_boxes)"' in text
+assert text.index("Push to Satellites (Manual)") < text.index("Update All Boxes Now")
+data = os.path.join(TMP, "data"); os.makedirs(data)
+write_settings_file(os.path.join(data, "settings2.xml"), {})
+write_settings_file(os.path.join(data, "settings.xml"), {"SlaveIP1": "10.0.0.35"}, sort=True)
+asked = []
+satellites.update_all = lambda config, notify: (asked.append(config.get("SlaveIP1")), notify("10.0.0.35: up to date (0.0.61)"))
+qt = QGuiApplication([])
+app = App(data, windowed=True, schedule=False)
+app.settings_action("RunScript(pr7tv_update_all_boxes)")
+assert isinstance(app.dialog, Confirm) and app.dialog.view()["heading"] == "Update all boxes", app.dialog.view()
+app.dialog = None
+app.resume_flow(False)                      # No: nothing happens
+time.sleep(0.2)
+assert asked == []
+app.settings_action("RunScript(pr7tv_update_all_boxes)")
+app.dialog = None
+app.resume_flow(True)
+for _ in range(50):
+    if app.notes_from_thread:
+        break
+    time.sleep(0.05)
+assert asked == ["10.0.0.35"] and list(app.notes_from_thread) == ["10.0.0.35: up to date (0.0.61)"]
+print("UPDATE ALL OK")
+'''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    assert "UPDATE ALL OK" in run.stdout, run.stdout + run.stderr

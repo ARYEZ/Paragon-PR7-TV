@@ -544,6 +544,7 @@
         <setting type="action" label="Manual Rerack (Alpha Phases 2-6)" action="RunScript($CWD/resources/lib/ptv_manual_rerack.py)"/>
         <setting type="action" label="Start Preset Timer Service" action="RunScript($CWD/resources/lib/ptv_preset_timer.py)"/>
         <setting type="action" label="Push to Satellites (Manual)" action="RunScript($CWD/resources/lib/ptv_push_to_satellites.py)"/>
+        <setting type="action" label="Update All Boxes Now (PR7-TV)" action="RunScript(pr7tv_update_all_boxes)"/>
 		<setting id="EnableSatelliteAlignment" type="bool" label="Enable Satellite Alignment" default="false"/>
         <setting type="action" label="Satellite Alignment (Manual)" action="RunScript($CWD/resources/lib/ptv_satellite_alignment.py)"/>
         <setting type="sep"/>

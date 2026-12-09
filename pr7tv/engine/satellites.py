@@ -8,6 +8,8 @@
   PR7-TV adds the master's library list (library.json, the owner's choice 2026-12-08), last, put in place in one
   step (library.json.new, then mv): a PR7-TV satellite's browse screens (Episodes, Add from library, the speed
   dial's shows) then list what the master's do. A LibreELEC satellite has no use for it and isn't harmed.
+- **Update all boxes now** (the owner, 2026-12-09; PR7-TV's own): each satellite over SSH, then this box, gets
+  the newest release ready (pr7tv-update, the daily check) and restarts PR7-TV into it if there was one.
 - **The look-up** (a satellite, SatelliteMode): the master's settings.xml read over SSH (cat, 5 s, BatchMode)
   and today's "<Weekday>Preset" taken from it, either way Kodi stores a setting; a master that can't be
   reached raises OSError (the scheduler retries in 10 minutes).
@@ -27,6 +29,7 @@ import logging
 import os
 import re
 import subprocess
+import time
 
 log = logging.getLogger("pr7tv.satellites")
 
@@ -104,6 +107,60 @@ def push(config, data_dir, paths=None, notify=lambda message, heading="PTV Push"
     else:
         notify("Failed to update satellites", "Push Failed")
     return done > 0
+
+
+# On a PR7-TV box: get the newest release ready (the daily check, now) and, if one was, restart PR7-TV into it.
+# Prints one line: UPDATING <version>, CURRENT <version> or NOTPR7 (a box still on LibreELEC).
+UPDATE_NOW = ("[ -d /opt/pr7tv ] || { echo NOTPR7; exit 0; }; systemctl start pr7tv-update; "
+              "c=$(readlink /opt/pr7tv/current); n=$(readlink /opt/pr7tv/next); "
+              "if [ -n \"$n\" ] && [ \"$n\" != \"$c\" ]; then echo UPDATING ${n##*/}; %s"
+              "else echo CURRENT ${c##*/}; fi")
+
+
+def update_now(address, restart=True, run=subprocess.run):
+    """One box (None: this one) brought to the newest PR7-TV now: ("updating" / "current" / "not PR7-TV" /
+    "no answer", version)."""
+    script = UPDATE_NOW % ("systemctl restart pr7tv; " if restart else "")
+    command = ["sh", "-c", script] if address is None else [
+        "ssh", "-o", "ConnectTimeout=5", "-o", "BatchMode=yes", "root@%s" % address, script]
+    try:
+        done = run(command, capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.SubprocessError) as error:
+        log.warning("updating %s: %s", address or "this box", error)
+        return "no answer", ""
+    words = ((done.stdout or "").strip().splitlines() or [""])[-1].split()
+    if done.returncode != 0 and not words:
+        return "no answer", ""
+    if words[:1] == ["UPDATING"]:
+        return "updating", words[1] if len(words) > 1 else ""
+    if words[:1] == ["CURRENT"]:
+        return "current", words[1] if len(words) > 1 else ""
+    if words[:1] == ["NOTPR7"]:
+        return "not PR7-TV", ""
+    return "no answer", ""
+
+
+def update_all(config, notify=lambda message: None, run=subprocess.run, this_box=True, sleep=time.sleep):
+    """The owner's "update all boxes now" (2026-12-09; not in Paragon TV): every SlaveIP1..5, one after the other,
+    then this box, each restarting into the newest PR7-TV if it had a newer one. This box goes last, as restarting
+    it ends this. [(address or "this box", outcome, version)]."""
+    found = []
+    for ip in [ip for ip in (config.get("SlaveIP%d" % i) for i in range(1, 6)) if ip]:
+        outcome, version = update_now(ip, run=run)
+        found.append((ip, outcome, version))
+        notify({"updating": "%s: restarting into %s" % (ip, version), "current": "%s: up to date (%s)" % (ip, version),
+                "not PR7-TV": "%s: still LibreELEC, not updated" % ip,
+                "no answer": "%s: didn't answer" % ip}[outcome])
+    if this_box:
+        outcome, version = update_now(None, restart=False, run=run)
+        found.append(("this box", outcome, version))
+        if outcome == "updating":
+            notify("This box: restarting into %s" % version)
+            sleep(4)                         # the note shows first
+            run(["systemctl", "--no-block", "restart", "pr7tv"], capture_output=True, timeout=60)
+        elif outcome == "current":
+            notify("This box: up to date (%s)" % version)
+    return found
 
 
 def master_preset_reader(config, paths=None, check_output=subprocess.check_output):

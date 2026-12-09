@@ -1,5 +1,6 @@
 """Master and satellites (engine/satellites.py) as Paragon TV's push script and satellite look-up."""
 
+import os
 import subprocess
 
 import pytest
@@ -96,3 +97,66 @@ def test_the_masters_preset(tmp_path):
     with pytest.raises(OSError):
         read("MondayPreset")
     assert master_preset_reader(PtvConfig({}, {}), check_output=answer(b""))("MondayPreset") is None
+
+
+# -- update all boxes now (PR7-TV's own, the owner 2026-12-09) ----------------------------------------------
+
+def _boxes_config(**values):
+    from pr7tv.engine.config import PtvConfig
+    return PtvConfig({}, dict({"SlaveIP1": "10.0.0.35", "SlaveIP2": "10.0.0.97", "SlaveIP3": "10.0.0.95"}, **values))
+
+
+def test_update_all_boxes_does_each_satellite_then_this_box():
+    import subprocess as sp
+    from pr7tv.engine import satellites
+    answers = {"10.0.0.35": "UPDATING 0.0.61\n", "10.0.0.97": "NOTPR7\n", None: "UPDATING 0.0.61\n"}
+    ran, notes, slept = [], [], []
+
+    def run(command, **kw):
+        ran.append(command)
+        if command[0] == "systemctl":
+            return sp.CompletedProcess(command, 0, "", "")
+        host = command[-2][5:] if command[0] == "ssh" else None
+        if host == "10.0.0.95":
+            return sp.CompletedProcess(command, 255, "", "ssh: connect to host 10.0.0.95: No route to host")
+        return sp.CompletedProcess(command, 0, answers[host], "")
+
+    found = satellites.update_all(_boxes_config(), notify=notes.append, run=run, sleep=slept.append)
+    assert found == [("10.0.0.35", "updating", "0.0.61"), ("10.0.0.97", "not PR7-TV", ""),
+                     ("10.0.0.95", "no answer", ""), ("this box", "updating", "0.0.61")]
+    assert notes == ["10.0.0.35: restarting into 0.0.61", "10.0.0.97: still LibreELEC, not updated",
+                     "10.0.0.95: didn't answer", "This box: restarting into 0.0.61"]
+    assert ran[0][:5] == ["ssh", "-o", "ConnectTimeout=5", "-o", "BatchMode=yes"] and ran[0][5] == "root@10.0.0.35"
+    assert "systemctl restart pr7tv" in ran[0][6]
+    assert ran[3][:2] == ["sh", "-c"] and "systemctl restart pr7tv" not in ran[3][2]   # this box restarts last
+    assert ran[4] == ["systemctl", "--no-block", "restart", "pr7tv"] and slept == [4]
+
+
+def test_a_box_already_on_the_newest_isnt_restarted(tmp_path):
+    """The script itself, on a stand-in /opt/pr7tv with a stand-in systemctl."""
+    import subprocess as sp
+    from pr7tv.engine import satellites
+    root = tmp_path / "opt"
+    (root / "releases" / "0.0.60").mkdir(parents=True)
+    (root / "releases" / "0.0.61").mkdir()
+    os.symlink("releases/0.0.60", str(root / "current"))
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log = tmp_path / "systemctl.log"
+    (bin_dir / "systemctl").write_text("#!/bin/sh\necho \"$@\" >> %s\n" % log)
+    (bin_dir / "systemctl").chmod(0o755)
+    env = dict(os.environ, PATH="%s:%s" % (bin_dir, os.environ["PATH"]))
+
+    def run(command, **kw):
+        script = command[2].replace("/opt/pr7tv", str(root))
+        return sp.run(["sh", "-c", script], env=env, **kw)
+
+    assert satellites.update_now(None, run=run) == ("current", "0.0.60")
+    assert log.read_text().split("\n")[0] == "start pr7tv-update"
+    os.symlink("releases/0.0.61", str(root / "next"))
+    assert satellites.update_now(None, run=run) == ("updating", "0.0.61")
+    assert log.read_text().strip().split("\n")[-1] == "restart pr7tv"
+    assert satellites.update_now(None, restart=False, run=run) == ("updating", "0.0.61")
+    assert log.read_text().strip().split("\n")[-1] == "start pr7tv-update"
+    os.rename(str(root), str(tmp_path / "gone"))
+    assert satellites.update_now(None, run=run) == ("not PR7-TV", "")

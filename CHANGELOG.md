@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.61
+
+- **Update All Boxes Now** (Paragon TV's settings -> Advanced, Timer Services, under Push to Satellites; PR7-TV's
+  own): after a yes / no, each satellite (Satellite 1-5 IP Address) gets the newest PR7-TV ready and restarts into
+  it if it had a newer one, then the master does the same. A note for each box: restarting into the new version,
+  up to date, still LibreELEC (left alone) or didn't answer. Boxes already on the newest aren't restarted.
+
 ## 0.0.60
 
 - Channel 99's five hourly weather pictures look as smooth as the big one (the owner, on the master): they are

@@ -402,6 +402,24 @@ class App:
                 self._settings_closed()
         return True
 
+    def _update_all_boxes(self):
+        """Settings -> Update All Boxes Now: every satellite, then this box, into the newest PR7-TV (if newer)."""
+        if not (yield ("yesno", "Update all boxes", "Check every box for a new PR7-TV and restart the ones that have "
+                                                    "one? What's playing on them stops for a moment.")):
+            return
+        import threading
+        from ..engine import satellites
+        notes = self.notes_from_thread
+
+        def work():
+            try:
+                satellites.update_all(self.station.config, notify=notes.append)
+            except Exception as error:                     # noqa: BLE001 - told on the screen
+                logging.getLogger("pr7tv").exception("update all boxes")
+                notes.append("Updating the boxes failed: %s" % error)
+        threading.Thread(target=work, name="update all boxes", daemon=True).start()
+        self.notify("Updating all boxes...", heading="PR7-TV")
+
     def _ask_setting(self, heading, value, hidden, setting):
         answer = yield ("keyboard", heading, value, hidden)
         if self.settings_window is not None:
@@ -442,6 +460,9 @@ class App:
             background("Pushing to the satellites",
                        lambda: station.push_to_satellites(notify=lambda m, heading="PTV Push":
                                                           self.notes_from_thread.append(m)), "Push: done")
+            return
+        if "pr7tv_update_all_boxes" in low:
+            self.start_flow(self._update_all_boxes())
             return
         if "ptv_test_master_connection.py" in low:
             from ..engine import satellites

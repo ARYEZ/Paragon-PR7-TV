@@ -295,6 +295,10 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   Python 2 on Kodi's library: rewritten in Python 3 on library.json; ids from NFOs; ALWAYS poster + landscape),
   App.start_artwork (home's Paradex menu with the background bar; quiet after the master's maintenance). Its
   hosts (fanart.tv, TMDB) are blocked in this sandbox: tests stand in for them, the keys are proven on a box.
+- **Update All Boxes Now** (owner, 2026-12-09): a settings action added after "Push to Satellites (Manual)"
+  (RunScript(pr7tv_update_all_boxes)) -> App._update_all_boxes (yes / no, then a thread) -> satellites.update_all:
+  SlaveIP1-5 over SSH (BatchMode, 5 s) then this box, satellites.UPDATE_NOW (systemctl start pr7tv-update, restart
+  pr7tv only when `next` differs from `current`); this box restarts last with systemctl --no-block.
 - **Channel 99** (owner, 2026-12-08: "emulate channel 99 exactly"; weather by ZIP, the MySQL page as library
   totals, three Paragon TV slips fixed, Kiwix fallback addresses): `pr7tv/channel99/` (no Qt). hub.Hub keeps Paragon
   TV's home-window properties by name (PTV.Calendar..., cached in channel99_cache.json by Paragon TV's prefixes),
