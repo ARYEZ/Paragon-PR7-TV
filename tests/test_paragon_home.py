@@ -110,6 +110,53 @@ def test_the_bridge_answers_on_the_apps_thread(tmp_path):
     server.close()
 
 
+def test_questions_are_answered_at_once_not_on_the_apps_timer(tmp_path):
+    """The web remote's ~17 questions per update each waited for the app's 200 ms timer, and a channel change took
+    10-30 s to reach the phone (the owner, 2026-12-09). Now the bridge wakes the app's thread as one arrives: answered
+    with only the event loop running (no tick), still on the app's thread, a run of them in well under a second."""
+    pytest.importorskip("PySide6.QtCore")
+    code = r'''
+import os, sys, time, threading
+sys.path.insert(0, ROOT)
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+from PySide6.QtCore import QCoreApplication
+from pr7tv.paragonhome.bridge import Client
+from pr7tv.ui import paragon_home
+qt = QCoreApplication([])
+
+class App:
+    class station:
+        tv = None
+        data_dir = TMP
+    episodes = browser = None
+
+threads = []
+link = paragon_home.Link(App(), storage=TMP, socket_path=os.path.join(TMP, "b.sock"), spawn=False)
+original = link.handle
+link.handle = lambda request: (threads.append(threading.current_thread() is threading.main_thread()), original(request))[1]
+link.server.handler = link.handle
+answers = []
+def ask():
+    client = Client(link.socket_path)
+    started = time.monotonic()
+    for _ in range(20):
+        answers.append(client.call("property", window=10000, name="PTV.Remote.Channel"))
+    answers.append(time.monotonic() - started)
+worker = threading.Thread(target=ask); worker.start()
+end = time.monotonic() + 10
+while worker.is_alive() and time.monotonic() < end:
+    qt.processEvents(); time.sleep(0.001)              # the event loop only: link.tick() is never called
+worker.join(1)
+link.server.close()
+assert answers[:20] == [""] * 20, answers
+assert all(threads) and len(threads) == 20
+assert answers[20] < 1.0, answers[20]                  # 20 questions; on the timer it was 20 x up to 0.2 s
+print("AT ONCE OK %.3f" % answers[20])
+'''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    assert "AT ONCE OK" in run.stdout, run.stdout + run.stderr
+
+
 def test_kodis_volume_in_mpvs_terms():
     assert kodi_volume_to_mpv(100) == 100 and kodi_volume_to_mpv(0) == 0
     assert abs(kodi_volume_to_mpv(50) - 31.62) < 0.1                       # -30 dB

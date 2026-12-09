@@ -17,8 +17,10 @@ Paragon Home asks ({"id": n, "op": ..., ...} -> {"id": n, "result": ...} or {"id
     events    {}                     this connection then receives the app's events, one line each:
                                      {"event": "playback", "what": "started" | "paused" | "resumed" | "stopped" | "ended"}
 
-The app answers on its own (Qt) thread: Server queues each request and the app calls Server.serve_pending() from its
-timer, so nothing Paragon Home asks reaches the television from another thread.
+The app answers on its own (Qt) thread: Server queues each request and the app calls Server.serve_pending(), so nothing
+Paragon Home asks reaches the television from another thread. `wake` (from the bridge's thread) has the app do that at
+once: waiting for its 200 ms timer made each of the ~17 questions behind one web remote update wait its turn, and a
+channel change took 10-30 s to reach the phone (the owner, 2026-12-09; instant in Kodi).
 """
 
 import itertools
@@ -38,9 +40,10 @@ DEFERRED = ("dialog",)       # answered when the person has answered, by the app
 class Server:
     """The app's end. handler(request) -> result (raise to answer with an error); called by serve_pending()."""
 
-    def __init__(self, path, handler, dialog_handler=None):
+    def __init__(self, path, handler, dialog_handler=None, wake=None):
         self.path = path
         self.handler = handler
+        self.wake = wake                          # called (on the bridge's thread) when a request is waiting
         self.dialog_handler = dialog_handler      # (request, reply) for DEFERRED ops: reply(result) or reply(error=)
         self.pending = queue.Queue()
         self.listeners = []
@@ -77,6 +80,11 @@ class Server:
                 done = threading.Event()
                 slot = {}
                 self.pending.put((request, slot, done))
+                if self.wake is not None:
+                    try:
+                        self.wake()
+                    except Exception:               # noqa: BLE001 - the app's timer still serves it
+                        log.exception("waking the app")
                 if not done.wait(None if request.get("op") in DEFERRED else TIMEOUT):
                     slot = {"error": "the television didn't answer"}
                 answer = dict(slot, id=request.get("id"))

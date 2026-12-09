@@ -26,7 +26,7 @@ import tempfile
 import threading
 import time
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QObject, Qt, Signal
 
 from ..engine import snapshot
 from ..engine.music import AUDIO_EXTS
@@ -64,13 +64,21 @@ def configured(storage):
     return os.path.isfile(os.path.join(storage, ".kodi", "userdata", "addon_data", HOME_ID, "settings.xml"))
 
 
+class _Waker(QObject):
+    """Emitted from the bridge's thread; its slot runs on the app's (a queued connection): Paragon Home's questions
+    are answered as they come, not on the next turn of the app's 200 ms timer."""
+    wake = Signal()
+
+
 class Link:
     def __init__(self, app, storage="/storage", socket_path=None, spawn=True):
         self.app = app
         self.storage = storage
         directory = "/run" if os.access("/run", os.W_OK) else tempfile.gettempdir()
         self.socket_path = socket_path or os.path.join(directory, "pr7tv-paragonhome.sock")
-        self.server = Server(self.socket_path, self.handle, dialog_handler=self.dialog)
+        self.waker = _Waker()
+        self.waker.wake.connect(self._serve_now, Qt.ConnectionType.QueuedConnection)
+        self.server = Server(self.socket_path, self.handle, dialog_handler=self.dialog, wake=self.waker.wake.emit)
         self.process = None
         self.panel = None             # Paragon Home's control panel (its default.py), while it's open
         self.waiting = None           # (flow, reply, cancelled): a dialog of the panel's, up on the television
@@ -200,6 +208,9 @@ class Link:
                 self.process.kill()
         self.process = None
         self.server.close()
+
+    def _serve_now(self):
+        self.server.serve_pending()
 
     def tick(self):
         """From the app's timer: answer Paragon Home, tell it about playback, keep it and the snapshot going."""

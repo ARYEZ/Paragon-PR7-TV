@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.62
+
+- The web remote keeps up with the television again (the owner: a channel change took about 30 s to show on the
+  phone; instant with Paragon TV). Paragon Home asks PR7-TV about 17 small questions for each update of the
+  remote (the channel, what's playing, the volume, the picture...), and PR7-TV answered them only on its screen
+  timer, one at a time, five times a second at best and slower while it was busy drawing. Now each is answered
+  as it arrives (still on PR7-TV's own thread), so the remote refreshes every 2 s as Paragon Home means it to.
+
 ## 0.0.61
 
 - **Update All Boxes Now** (Paragon TV's settings -> Advanced, Timer Services, under Push to Satellites; PR7-TV's
