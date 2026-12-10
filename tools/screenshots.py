@@ -128,11 +128,13 @@ def main():
         root.setProperty("sidebar", sidebar.view(clock[0], 1309 - (player.position() or 0)))
         root.setProperty("speedDial", dial.view() if dial.open else {"open": False})
         root.setProperty("select", select[0].view() if select[0] else {"open": False})
+        root.setProperty("selectRows", select[0].view()["labels"] if select[0] else [])
         root.setProperty("episodes", browser[0].view() if browser[0] else {"open": False})
         root.setProperty("videoInfo", info.view(media) if info.open else {"open": False})
         root.setProperty("favorite", favorite[0])
         root.setProperty("confirm", confirm[0].view() if confirm[0] else {"open": False})
         root.setProperty("browser", browse[0].view() if browse[0] else {"open": False})
+        root.setProperty("browserRows", browse[0].view()["labels"] if browse[0] else [])
         pbv = {"open": pb.open, "focus": pb.focus, "page": pb.page.view() if pb.page else {"open": False},
                "popup": pb.popup.view() if pb.popup else {"open": False}}
         root.setProperty("playback", pbv)

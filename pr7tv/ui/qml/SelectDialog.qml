@@ -11,6 +11,7 @@ Item {
     visible: !!view.open || background.opacity > 0
 
     property var view: ({ open: false })
+    property var rows: []              // the list's labels: set only when they change (app.py)
     property string media: ""
     property string fontFamily: "Bebas Neue"
 
@@ -60,7 +61,7 @@ Item {
             KodiList {
                 id: rows
                 x: 100; y: 270; width: 553; height: 185
-                source: root.view.labels || []
+                source: root.rows || []
                 offset: root.view.offset || 0
                 rowHeight: 51; duration: 250; easing: Easing.OutQuad
                 delegate: Item {

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.64
+
+- Scrolling no longer freezes every 15 seconds or so (the owner, after 0.0.63). Since every key is drawn at once,
+  each press handed the screen the whole folder again (all 1,200 names of a movie folder, eight times a second with
+  a held key), and the screen's script engine had to stop now and then to clear up after it. Now the folder's names
+  go to the screen only when the folder changes, and nothing is sent that hasn't changed since the last redraw: a
+  key press in a 1,200-name folder costs a sixteenth of what it did.
+
 ## 0.0.63
 
 - Scrolling a list with a held key (the web remote's arrows, or the remote's) moves smoothly row by row (the owner:

@@ -11,6 +11,7 @@ keys, channels and day plan are the real ones.
 
 import argparse
 import collections
+import copy
 import threading
 import logging
 import os
@@ -153,6 +154,7 @@ class App:
         owner's Paragon Home here (the master box; ui/paragon_home.py)."""
         self.clock = clock
         self._redraw_queued = False
+        self._shown = {}              # what each of the screen's properties was last set to (App.show)
         self.schedule = schedule
         self.restart_when = restart_when
         if video:
@@ -742,7 +744,7 @@ class App:
         if (tv is None or tv.stopped) and self.channel99 is not None and self.channel99.active:
             self.channel99.end()              # the television went off (Overlay.end)
         root = self.view.rootObject()
-        root.setProperty("view", view)
+        self.show("view", view)
         guide = self.guide
         if guide and guide.open and (tv is None or tv.stopped or guide.tv is not tv):
             self.close_guide()
@@ -759,42 +761,46 @@ class App:
             self.browser = self.after_browser = None
             if self.playback:
                 self.playback.close()
-        root.setProperty("guide", guide.view() if guide and guide.open else {"open": False})
+        self.show("guide", guide.view() if guide and guide.open else {"open": False})
         home_open = tv is None or tv.stopped
         if home_open and not self.home_was_open:
             self.home.reset()                  # Paragon TV selected each time the television goes off
         self.home_was_open = home_open
-        root.setProperty("home", self.home.view(home_open, self.clock()))
+        self.show("home", self.home.view(home_open, self.clock()))
         while self.notes_from_thread:
             self.notify(self.notes_from_thread.popleft(), heading="PR7-TV")
         sidebar = self.sidebar.view(self.clock(), self.time_left()) if self.sidebar else {"open": False}
-        root.setProperty("sidebar", sidebar)
-        root.setProperty("speedDial", self.speed_dial.view() if self.speed_dial and self.speed_dial.open
+        self.show("sidebar", sidebar)
+        self.show("speedDial", self.speed_dial.view() if self.speed_dial and self.speed_dial.open
                          else {"open": False})
         select = self.dialog.view() if isinstance(self.dialog, Select) else {"open": False}
         confirm = self.dialog.view() if isinstance(self.dialog, Confirm) else {"open": False}
         if not isinstance(self.dialog, Confirm) and self.progress is not None:
             confirm = self.progress.view()
-        root.setProperty("select", select)
-        root.setProperty("confirm", confirm)
-        root.setProperty("progressBar", self.progress_bar.view())
+        rows = select.pop("labels", None) if select.get("open") else None
+        self.show("selectRows", rows if rows is not None else self._shown.get("selectRows", []))
+        self.show("select", select)
+        self.show("confirm", confirm)
+        self.show("progressBar", self.progress_bar.view())
         covered = self.dialog is not None
-        root.setProperty("addonSettings", dict(self.settings_window.view(), covered=covered)
+        self.show("addonSettings", dict(self.settings_window.view(), covered=covered)
                          if self.settings_window is not None else {"open": False})
-        root.setProperty("paragonAddons", dict(self.addons_window.view(),
+        self.show("paragonAddons", dict(self.addons_window.view(),
                                                covered=covered or self.settings_window is not None)
                          if self.addons_window is not None else {"open": False})
-        root.setProperty("keyboard", self.dialog.view() if isinstance(self.dialog, Keyboard) else {"open": False})
+        self.show("keyboard", self.dialog.view() if isinstance(self.dialog, Keyboard) else {"open": False})
         browser = dict(self.browser.view(), genre=self.genre_picture()) if self.browser else {"open": False}
-        root.setProperty("browser", browser)
-        root.setProperty("playback", self.playback_view() if self.playback and self.playback.open and not off
+        rows = browser.pop("labels", None)
+        self.show("browserRows", rows if rows is not None else self._shown.get("browserRows", []))
+        self.show("browser", browser)
+        self.show("playback", self.playback_view() if self.playback and self.playback.open and not off
                          else {"open": False})
-        root.setProperty("episodes", self.episodes.view() if self.episodes and self.episodes.open else {"open": False})
+        self.show("episodes", self.episodes.view() if self.episodes and self.episodes.open else {"open": False})
         if self.favorites and not off:
             self.favorites.tick()
-        root.setProperty("favorite", self.favorites.popup if self.favorites and not off else None)
-        root.setProperty("videoInfo", self.video_info.view(self.player.media_info() if self.video_info.open else {}))
-        root.setProperty("blackout", self.blackout)
+        self.show("favorite", self.favorites.popup if self.favorites and not off else None)
+        self.show("videoInfo", self.video_info.view(self.player.media_info() if self.video_info.open else {}))
+        self.show("blackout", self.blackout)
         self._artwork_tick()
         if self.maintenance_done:
             self.maintenance_done, self.maintaining = False, None
@@ -808,8 +814,8 @@ class App:
         if self.note is None and self.notes:
             self.note, seconds = self.notes.popleft()
             self.note_until = self.clock() + seconds
-        root.setProperty("note", self.note)
-        root.setProperty("volumeBar", self.volume_bar_view())
+        self.show("note", self.note)
+        self.show("volumeBar", self.volume_bar_view())
 
     # -- the guide ---------------------------------------------------------------------------
 
@@ -1342,6 +1348,15 @@ class App:
         elif text and text.isprintable():
             dialog.type(text)
         return True
+
+    def show(self, name, value):
+        """Set one of the screen's properties, only when it changed. Every redraw used to hand the screen everything
+        again (a 1200-name folder too, eight times a second with a held key), and the screen's script engine
+        stopped now and then to clear up after it: scrolling froze every 15 s or so (the owner, 2026-12-10)."""
+        if name in self._shown and self._shown[name] == value:
+            return
+        self._shown[name] = copy.deepcopy(value)
+        self.view.rootObject().setProperty(name, value)
 
     def redraw_soon(self):
         """Draw the screen as soon as the key at hand is done, not on the next 200 ms tick: a held key (the web

@@ -11,6 +11,7 @@ Item {
     visible: !!view.open || content.opacity > 0 || slideOut.running
 
     property var view: ({ open: false })
+    property var rows: []              // the folder's names: set only when they change (app.py), not every redraw
     property string media: ""
     property string fontFamily: "Bebas Neue"
 
@@ -56,7 +57,7 @@ Item {
 
             KodiList {
                 x: 28; y: 202; width: 617; height: 260
-                source: root.view.labels || []
+                source: root.rows || []
                 offset: root.view.offset || 0
                 rowHeight: 51; duration: 250; easing: Easing.OutQuad
                 delegate: Item {
@@ -97,8 +98,8 @@ Item {
                     visible: root.view.focus === "scroll"
                     width: 25; height: 25
                     fillMode: Image.PreserveAspectFit
-                    y: (root.view.labels && root.view.labels.length > 5)
-                       ? (260 - 25) * (root.view.offset || 0) / (root.view.labels.length - 5) : 0
+                    y: (root.rows && root.rows.length > 5)
+                       ? (260 - 25) * (root.view.offset || 0) / (root.rows.length - 5) : 0
                     source: root.art("osd_slider_nib_nf.png")
                 }
             }

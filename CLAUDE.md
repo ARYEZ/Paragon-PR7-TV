@@ -295,6 +295,10 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   Python 2 on Kodi's library: rewritten in Python 3 on library.json; ids from NFOs; ALWAYS poster + landscape),
   App.start_artwork (home's Paradex menu with the background bar; quiet after the master's maintenance). Its
   hosts (fanart.tv, TMDB) are blocked in this sandbox: tests stand in for them, the keys are proven on a box.
+- **No periodic freezes** (owner, 2026-12-10, after 0.0.63: "scrolling freezes every 15 seconds"): App.show sets a
+  root property only when it differs from the last (deep-copied) value; the file browser's and select dialog's labels
+  go separately as browserRows / selectRows (Main.qml aliases to their `rows`), so a press no longer re-sends the
+  folder (the QML engine's GC paused for it). Tests read those properties; tools/screenshots.py sets them.
 - **Smooth list scrolling** (owner, 2026-12-10: the video library "glitches and jumps every few lines"): App.key
   calls App.redraw_soon (QTimer.singleShot(0), coalesced), so a key is drawn at once, not on the 200 ms tick;
   `qml/KodiList.qml` (a ListView: only visible rows made; rows replaced only when the view's list differs; offset

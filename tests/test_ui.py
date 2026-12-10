@@ -107,7 +107,8 @@ assert app.speed_dial.open and app.speed_dial.focus == 9302           # where it
 assert app.key(Qt.Key.Key_Down, "") and app.key(Qt.Key.Key_Return, "") and app.dialog
 app.redraw()
 select = app.view.rootObject().property("select")
-assert select["open"] and select["heading"] == "Assign Channel" and select["labels"][0] == "Current Channel (1)", select
+rows = app.view.rootObject().property("selectRows")
+assert select["open"] and select["heading"] == "Assign Channel" and rows[0] == "Current Channel (1)", (select, rows)
 assert app.key(Qt.Key.Key_Return, "") and app.key(Qt.Key.Key_Down, "")   # fading out: swallowed
 clock[0] += 0.2
 app.redraw()
@@ -226,7 +227,7 @@ clock[0] += 3
 # On Demand (the fourth row): Kodi's file browser over the video shares; a file plays as Special Programming
 press(Qt.Key.Key_S, Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Return, wait=0.3)
 browser = app.view.rootObject().property("browser")
-assert app.browser and browser["open"] and browser["labels"] == ["TELEVISION"], browser
+assert app.browser and browser["open"] and app.view.rootObject().property("browserRows") == ["TELEVISION"], browser
 press(Qt.Key.Key_Return)
 assert app.browser.view()["labels"] == ["..", "Show 1", "Show 2", "Show 3", "Show 4"]
 for key in (Qt.Key.Key_Down, Qt.Key.Key_Return, Qt.Key.Key_Down, Qt.Key.Key_Return, Qt.Key.Key_Down):
@@ -794,6 +795,16 @@ app.key(Qt.Key.Key_Down, "")
 qt.processEvents()
 after = home()
 assert after != before, (before, after)
+# unchanged properties aren't set again, and a list's names only go to the screen when they change
+shown = dict(app._shown)
+app.redraw()
+assert all(app._shown[name] is shown[name] for name in shown)
+rows = ["Movie %04d" % n for n in range(1200)]
+app.show("browserRows", rows)
+kept = app._shown["browserRows"]
+app.show("browserRows", list(rows))                 # the same names, a new list (as every redraw makes): not sent
+assert app._shown["browserRows"] is kept
+assert app.view.rootObject().property("browserRows")[1199] == "Movie 1199"
 print("AT ONCE OK")
 '''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)

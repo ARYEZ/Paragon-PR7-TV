@@ -12,12 +12,14 @@ Rectangle {
     property alias sidebar: sidebar.view
     property alias speedDial: speedDial.view
     property alias select: selectDialog.view
+    property alias selectRows: selectDialog.rows
     property alias confirm: confirmDialog.view
     property alias keyboard: keyboard.view
     property alias progressBar: progressBar.view
     property alias addonSettings: addonSettings.view
     property alias paragonAddons: paragonAddons.view
     property alias browser: fileBrowser.view
+    property alias browserRows: fileBrowser.rows
     property alias playback: playbackScreens.view
     property alias favorite: overlay.favorite
     property alias episodes: episodes.view
