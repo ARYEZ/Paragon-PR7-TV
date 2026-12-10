@@ -295,6 +295,11 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   Python 2 on Kodi's library: rewritten in Python 3 on library.json; ids from NFOs; ALWAYS poster + landscape),
   App.start_artwork (home's Paradex menu with the background bar; quiet after the master's maintenance). Its
   hosts (fanart.tv, TMDB) are blocked in this sandbox: tests stand in for them, the keys are proven on a box.
+- **Volume and audio language** (owner, 2026-12-10: "90 steps like libreelec... feels like 25"; "always choose
+  English"): per press already = Kodi 17 (Application.cpp: 1/volumesteps; AEUtil PercentToGain/GainToScale = our
+  dB curve; mpv's volume measured cubic). Held keys: Remote passes event.isAutoRepeat(); App.volume_key steps a
+  repeat at most every VOLUME_REPEAT (0.11 s, LIRC's pace) instead of X's 25/s. video.AUDIO_LANGUAGES ("en,eng,
+  english") is mpv's alang (aid "auto" honours it); tests/test_video makes a German-default two-track file.
 - **No periodic freezes** (owner, 2026-12-10, after 0.0.63: "scrolling freezes every 15 seconds"): App.show sets a
   root property only when it differs from the last (deep-copied) value; the file browser's and select dialog's labels
   go separately as browserRows / selectRows (Main.qml aliases to their `rows`), so a press no longer re-sends the

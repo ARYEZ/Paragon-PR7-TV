@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.65
+
+- **English audio always**: when a file has an English audio track, it's the one played, whatever track the file
+  marks as its default (the owner: some played a foreign-language track). A file with no English track plays its
+  default as before; the Playback panel can still pick another.
+- **The volume's 90 steps feel like LibreELEC's again**: a press already moved one of Kodi's 90 steps (0.7 dB, the
+  same curve as Kodi 17's), but a held button repeated 25 times a second (the X server's pace), sweeping the range
+  nearly three times faster than the remote did on LibreELEC (about 9 a second). A held volume button now steps at
+  that pace; single presses are unchanged.
+
 ## 0.0.64
 
 - Scrolling no longer freezes every 15 seconds or so (the owner, after 0.0.63). Since every key is drawn at once,

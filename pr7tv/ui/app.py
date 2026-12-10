@@ -58,6 +58,9 @@ VOLUME_DOWN_KEYS = (Qt.Key.Key_VolumeDown, Qt.Key.Key_Minus, Qt.Key.Key_F9)
 MUTE_KEYS = (Qt.Key.Key_VolumeMute, Qt.Key.Key_F8)
 VOLUME_STEP = 100.0 / 90   # Kodi 17: one press is 1/90 of the range (VOLUME_CONTROL_STEPS), 0.67 dB
 VOLUME_BAR_SECONDS = 1.0   # CGUIDialogVolumeBar's VOLUME_BAR_DISPLAY_TIME, again from each press
+VOLUME_REPEAT = 0.11       # a held volume key steps at most this often: the remote's own pace on LibreELEC (its IR
+                           # frames, about 9 a second); X repeats a held key 25 times a second, which swept the
+                           # 90 steps nearly three times faster (the owner, 2026-12-10: "feels like 25 steps")
 START_DB = -27.0           # the volume PR7-TV starts at, every launch (the owner's choice, 2026-12-08); Kodi
                            # kept the last one, PR7-TV started at 0 dB. The day plan's volume steps still apply.
 NOT_YET = { "homespeeddial": "Paragon Home",
@@ -139,7 +142,7 @@ class Remote(QObject):
 
     def eventFilter(self, obj, event):
         if isinstance(event, QKeyEvent) and event.type() == QKeyEvent.Type.KeyPress:
-            return self.app.key(event.key(), event.text())
+            return self.app.key(event.key(), event.text(), repeat=event.isAutoRepeat())
         return False
 
 
@@ -191,6 +194,7 @@ class App:
         self.video_info = VideoInfo(os.path.join(MEDIA, "ptv_flags"))
         self.muted = False
         self.volume_bar_until = 0.0   # Kodi's volume bar is up until then
+        self._volume_stepped = 0.0    # when a volume key last stepped (time.monotonic: held keys' pace)
         self.progress = None          # Kodi's progress dialog (Progress), while a script has one up
         self.settings_window = None   # Kodi's add-on settings dialog (AddonSettings), while it's up
         self.settings_done = None     # what to do with its answer (the saved values, or None)
@@ -1316,9 +1320,14 @@ class App:
         label = "%2.1f dB" % decibels
         return {"open": True, "label": "Muted" if "-60.0" in label else label.replace("-0.0", "0.0")}
 
-    def volume_key(self, key):
-        """Kodi's volume keys, before anything else sees them. True if it was one."""
+    def volume_key(self, key, repeat=False):
+        """Kodi's volume keys, before anything else sees them. True if it was one. A held key's repeats step at
+        most every VOLUME_REPEAT seconds (the others are swallowed)."""
         if key in VOLUME_UP_KEYS or key in VOLUME_DOWN_KEYS:
+            now = time.monotonic()
+            if repeat and now - self._volume_stepped < VOLUME_REPEAT:
+                return True
+            self._volume_stepped = now
             self.step_volume(1 if key in VOLUME_UP_KEYS else -1)
             return True
         if key in MUTE_KEYS:
@@ -1370,12 +1379,13 @@ class App:
         self._redraw_queued = False
         self.redraw()
 
-    def key(self, key, text):
+    def key(self, key, text, repeat=False):
+        """repeat: X's repeat of a held key (only the volume keys treat it differently)."""
         self.redraw_soon()
         if isinstance(self.dialog, Keyboard) and key not in (Qt.Key.Key_VolumeUp, Qt.Key.Key_VolumeDown,
                                                               Qt.Key.Key_VolumeMute):
             return self.keyboard_key(key, text)
-        if self.volume_key(key):
+        if self.volume_key(key, repeat):
             return True
         if self.progress is not None and self.dialog is None:
             # Kodi's progress dialog: Cancel (focused) or Back cancels; nothing else gets through

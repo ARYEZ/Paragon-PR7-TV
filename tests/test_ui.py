@@ -520,6 +520,17 @@ assert bar()["label"] == "-0.7 dB" and app.station.tv.current == 1   # the telev
 for _ in range(3):
     app.key(Qt.Key.Key_VolumeUp, "")
 assert player.kodi_volume == 100 and bar()["label"] == "0.0 dB"
+# a held key: X's repeats step at most every 0.11 s (LibreELEC's remote pace), a fresh press always
+app.set_volume(50)
+import time as _t
+_t.sleep(0.12)                                                     # (the presses above were just now)
+for _ in range(10):
+    app.key(Qt.Key.Key_VolumeUp, "", repeat=True)                  # ten repeats in a blink
+assert abs(player.kodi_volume - (50 + 100 / 90)) < 1e-9, player.kodi_volume
+_t.sleep(0.12)
+app.key(Qt.Key.Key_VolumeUp, "", repeat=True)
+app.key(Qt.Key.Key_VolumeUp, "")                                   # a new press isn't held back
+assert abs(player.kodi_volume - (50 + 300 / 90)) < 1e-9, player.kodi_volume
 # Mute toggles (the bar shows the level, as Kodi's Player.Volume); a volume key unmutes
 assert app.key(Qt.Key.Key_VolumeMute, "") and app.muted and player.muted
 assert app.key(Qt.Key.Key_Plus, "+") and not app.muted and not player.muted

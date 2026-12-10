@@ -276,3 +276,40 @@ def test_h265_is_never_decoded():
     p.mpv.props["current-tracks/video/codec"] = "h264"
     p.check_end()
     assert p.failed == ["/mnt/x265.mkv"] and p.is_playing()
+
+
+def test_english_audio_first(tmp_path):
+    """mpv takes an English audio track over the file's default one (the owner, 2026-12-10: "always choose English");
+    checked with real libmpv on a file whose default track is German, when ffmpeg is there to make one."""
+    import shutil
+    import subprocess
+    p = MpvPlayer(locate=lambda path: path, mpv_module=FakeModule)
+    assert p.mpv.options["alang"] == "en,eng,english"
+    try:
+        import mpv
+    except (ImportError, OSError):
+        pytest.skip("python-mpv or libmpv isn't installed")
+    if not shutil.which("ffmpeg"):
+        pytest.skip("no ffmpeg to make a two-language file")
+    film = str(tmp_path / "two.mkv")
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=f=300:d=2", "-f", "lavfi",
+                    "-i", "sine=f=600:d=2", "-map", "0", "-map", "1", "-c:a", "libvorbis",
+                    "-metadata:s:a:0", "language=ger", "-metadata:s:a:1", "language=eng",
+                    "-disposition:a:0", "default", "-disposition:a:1", "0", film], check=True)
+    import time
+    from pr7tv.ui.video import AUDIO_LANGUAGES
+    chosen = {}
+    for alang in ("", AUDIO_LANGUAGES):
+        options = dict(vo="null", ao="null", config=False, pause=True)
+        if alang:
+            options["alang"] = alang
+        player = mpv.MPV(**options)
+        player.play(film)
+        for _ in range(100):
+            time.sleep(0.05)
+            picked = [t for t in (player.track_list or []) if t.get("type") == "audio" and t.get("selected")]
+            if picked:
+                chosen[alang] = picked[0].get("lang")
+                break
+        player.terminate()
+    assert chosen == {"": "ger", AUDIO_LANGUAGES: "eng"}, chosen

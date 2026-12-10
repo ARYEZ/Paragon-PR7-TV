@@ -66,6 +66,8 @@ def _native_display():
     return {}
 
 
+AUDIO_LANGUAGES = "en,eng,english"     # mpv's alang: the language tags English tracks carry
+
 class MpvPlayer(Player):
     def __init__(self, locate=lambda path: path, hwdec="auto-safe", audio=True, mpv_module=None, audio_device=None):
         if mpv_module is None:
@@ -90,9 +92,11 @@ class MpvPlayer(Player):
         # render() doesn't block for the frame's time, which would stall the Qt thread).
         # audio_fallback_to_null: with no sound device (the TV's audio off, HDMI unplugged) mpv would end
         # every file as failed and the television would skip them and go off; Kodi played on silently.
+        # alang: English audio first, whatever the file marks as its default track (the owner, 2026-12-10: "always
+        # choose English"; Kodi's "preferred audio language"). A file with no English track keeps its default.
         options = dict(vo="libmpv", video_timing_offset=0, hwdec=hwdec, hr_seek="yes", keep_open="no", idle="yes",
                        audio_fallback_to_null="yes", input_default_bindings=False, input_vo_keyboard=False,
-                       osc=False)
+                       osc=False, alang=AUDIO_LANGUAGES)
         if not audio:
             options["ao"] = "null"
         elif audio_device:
