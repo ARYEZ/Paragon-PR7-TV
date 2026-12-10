@@ -57,6 +57,7 @@ VOLUME_UP_KEYS = (Qt.Key.Key_VolumeUp, Qt.Key.Key_Plus, Qt.Key.Key_Equal, Qt.Key
 VOLUME_DOWN_KEYS = (Qt.Key.Key_VolumeDown, Qt.Key.Key_Minus, Qt.Key.Key_F9)
 MUTE_KEYS = (Qt.Key.Key_VolumeMute, Qt.Key.Key_F8)
 VOLUME_STEP = 100.0 / 90   # Kodi 17: one press is 1/90 of the range (VOLUME_CONTROL_STEPS), 0.67 dB
+PRESET_NOTICE_AFTER = 30.0  # ptv_preset_timer.py: its notices once Kodi has started (it waited 30 s), 3 s apart
 VOLUME_BAR_SECONDS = 1.0   # CGUIDialogVolumeBar's VOLUME_BAR_DISPLAY_TIME, again from each press
 VOLUME_REPEAT = 0.11       # a held volume key steps at most this often: the remote's own pace on LibreELEC (its IR
                            # frames, about 9 a second); X repeats a held key 25 times a second, which swept the
@@ -228,6 +229,8 @@ class App:
         self.view.installEventFilter(self.remote)
         self.timers = []
         jobs = [(200, self.redraw), (2000, self.tv_tick)] + ([(10000, self.schedule_tick)] if schedule else [])
+        if schedule:
+            QTimer.singleShot(int(PRESET_NOTICE_AFTER * 1000), self.announce_presets)
         for ms, fn in jobs:
             timer = QTimer()
             timer.timeout.connect(fn)
@@ -866,6 +869,28 @@ class App:
     # -- the sidebar and the speed dial -----------------------------------------------------------
 
     # -- the day plan -----------------------------------------------------------------------------
+
+    def announce_presets(self):
+        """Paragon TV's preset timer, as it started with Kodi: "10-Phase preset system started", then 3 s later
+        "Today's preset: Alpha" (PTV Preset Timer, 3 s each), when the preset system or Satellite Mode is on. So the
+        owner sees at a launch that the day plan is running (2026-12-10). Today's preset is worked out on a thread: a
+        satellite asks the master over SSH."""
+        scheduler = self.station.scheduler
+        if not scheduler.enabled():
+            return
+        self.notify("10-Phase preset system started", 3.0, heading="PTV Preset Timer")
+        notes, now = self.notes, _now(self.clock())
+
+        def today():
+            try:
+                name = scheduler.preset_for(now)
+            except Exception:                        # noqa: BLE001 - no notice, as Paragon TV with no preset
+                logging.getLogger("pr7tv").exception("today's preset")
+                return
+            if name:
+                time.sleep(3.0)
+                notes.append((self._toast("Today's preset: %s" % name, "PTV Preset Timer"), 3.0))
+        threading.Thread(target=today, name="today's preset", daemon=True).start()
 
     def schedule_tick(self):
         """Every 10 s: the day plan's due steps (Station.tick's work), maintenance in a thread of its own

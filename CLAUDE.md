@@ -295,6 +295,9 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   Python 2 on Kodi's library: rewritten in Python 3 on library.json; ids from NFOs; ALWAYS poster + landscape),
   App.start_artwork (home's Paradex menu with the background bar; quiet after the master's maintenance). Its
   hosts (fanart.tv, TMDB) are blocked in this sandbox: tests stand in for them, the keys are proven on a box.
+- **Preset notices at launch** (owner, 2026-12-10): App.announce_presets, PRESET_NOTICE_AFTER (30 s) after start
+  when scheduling (ptv_preset_timer.run: waitForAbort(30), notify started, sleep 3, notify today's preset); today's
+  preset on a thread (a satellite's SSH look-up).
 - **Freezes, round 3** (0.0.68): 0.0.67 logged nothing while it froze (box answers in time). bridge.KeyGaps
   ("web remote: no keys reached <where> for N s in the middle of a held button") in kodi.execute_jsonrpc (Input.*,
   Paragon Home's side) and Link.rpc (PR7-TV's side).

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.69
+
+- **The preset notices at launch are back** (the owner: "so I know everything's running"): 30 seconds after
+  PR7-TV starts, as Paragon TV's preset timer did after Kodi started, "10-Phase preset system started" and then
+  "Today's preset: Alpha" (PTV Preset Timer, 3 seconds each), when the preset system or Satellite Mode is on. A
+  satellite shows the preset it follows from the master.
+
 ## 0.0.68
 
 - Finding the freezes, next step: 0.0.67 showed the box answering every request in time while it froze. Now the log

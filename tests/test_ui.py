@@ -846,3 +846,43 @@ print("WATCHDOG OK")
 '''.replace("ROOT", repr(ROOT))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
     assert "WATCHDOG OK" in run.stdout, run.stdout + run.stderr
+
+
+def test_the_preset_notices_at_launch(tmp_path):
+    """Paragon TV's preset timer at Kodi's start: "10-Phase preset system started", then "Today's preset: <name>"
+    (PTV Preset Timer, 3 s each), when the preset system is on (the owner, 2026-12-10)."""
+    pytest.importorskip("PySide6.QtQuick")
+    code = r'''
+import os, sys, time, datetime
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["QT_QUICK_BACKEND"] = "software"
+from PySide6.QtGui import QGuiApplication
+from pr7tv.engine.config import write_settings_file
+from pr7tv.ui.app import App
+data = os.path.join(TMP, "data"); os.makedirs(data)
+day = ["MondayPreset", "TuesdayPreset", "WednesdayPreset", "ThursdayPreset", "FridayPreset", "SaturdayPreset",
+       "SundayPreset"][datetime.datetime.now().weekday()]
+write_settings_file(os.path.join(data, "settings2.xml"), {})
+write_settings_file(os.path.join(data, "settings.xml"), {"EnablePresetSystem": "true", day: "1"}, sort=True)
+qt = QGuiApplication([])
+app = App(data, windowed=True, schedule=True)
+app.announce_presets()
+first = app.note
+assert first["heading"] == "PTV Preset Timer" and first["message"] == "10-Phase preset system started", first
+for _ in range(100):
+    if app.notes:
+        break
+    time.sleep(0.05)
+note, seconds = app.notes[0]
+assert note["message"] == "Today's preset: Alpha" and seconds == 3.0, note
+off = os.path.join(TMP, "off"); os.makedirs(off)
+write_settings_file(os.path.join(off, "settings2.xml"), {})
+write_settings_file(os.path.join(off, "settings.xml"), {"EnablePresetSystem": "false"}, sort=True)
+quiet = App(off, windowed=True, schedule=True)
+quiet.announce_presets()
+assert quiet.note is None
+print("PRESETS OK")
+'''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    assert "PRESETS OK" in run.stdout, run.stdout + run.stderr
