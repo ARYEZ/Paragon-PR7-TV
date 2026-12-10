@@ -295,6 +295,11 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   Python 2 on Kodi's library: rewritten in Python 3 on library.json; ids from NFOs; ALWAYS poster + landscape),
   App.start_artwork (home's Paradex menu with the background bar; quiet after the master's maintenance). Its
   hosts (fanart.tv, TMDB) are blocked in this sandbox: tests stand in for them, the keys are proven on a box.
+- **Freezes, round 2** (0.0.67): the 0.0.66 watchdog logged one stall all day (opening a folder: isdir per entry
+  over NFS -> FileBrowser uses os.scandir/entry.is_dir). So the 12 s freezes are elsewhere; added: "picture held up"
+  (view.frameSwapped gaps while playing, DirectConnection), bridge.SLOW logs on both ends (Server: queue wait + answer;
+  Client: lock wait + round trip), runner.watch_process (faulthandler.dump_traceback_later re-armed every 0.1 s:
+  all-thread stacks when no Python thread runs for 1 s). Ask the owner for "held up" / "bridge" / "Timeout" lines.
 - **Freezes on the boxes** (owner, 2026-12-10: "every 12 seconds for 2-3 seconds"; not reproducible here):
   engine/snapshot.py has Paragon TV's _ANCHORS back (resumed walks; same answers), written from Link.tick on a
   thread (Link.snapshotting). app.watch_screen_thread (started by main): a 100 ms QTimer heartbeat, a thread that

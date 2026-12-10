@@ -20,6 +20,28 @@ from . import kodi
 from .bridge import Client
 
 
+def watch_process(seconds=1.0):
+    """Paragon Home's process held up (no Python thread able to run for `seconds`: one holding on, or the process
+    stopped) has every thread's stack written to the log by faulthandler, which doesn't need Python to be free; and
+    a line says how long it lasted. For the owner's freezes (2026-12-10)."""
+    import faulthandler
+    import sys
+    import threading
+    import time
+    log = logging.getLogger("pr7tv.paragonhome")
+
+    def run():
+        last = time.monotonic()
+        while True:
+            faulthandler.dump_traceback_later(seconds, exit=False, file=sys.stderr)
+            time.sleep(0.1)
+            now = time.monotonic()
+            if now - last > seconds:
+                log.warning("Paragon Home's process was held up %.1f s (its threads' stacks are above)", now - last - 0.1)
+            last = now
+    threading.Thread(target=run, name="process watchdog", daemon=True).start()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="pr7tv.paragonhome.runner")
     parser.add_argument("--socket", required=True)
@@ -36,6 +58,7 @@ def main(argv=None):
         faulthandler.register(signal.SIGUSR1, all_threads=True)
     except (AttributeError, ValueError, RuntimeError):
         pass
+    watch_process()
 
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())

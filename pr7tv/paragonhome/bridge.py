@@ -30,10 +30,12 @@ import os
 import queue
 import socket
 import threading
+import time
 
 log = logging.getLogger("pr7tv.paragonhome")
 
 TIMEOUT = 10.0
+SLOW = 0.5                   # a request that takes this long is written to the log (finding the owner's freezes)
 DEFERRED = ("dialog",)       # answered when the person has answered, by the app calling reply()
 
 
@@ -78,7 +80,7 @@ class Server:
                         self.listeners.append(connection)
                     continue
                 done = threading.Event()
-                slot = {}
+                slot = {"_queued": time.monotonic()}
                 self.pending.put((request, slot, done))
                 if self.wake is not None:
                     try:
@@ -87,6 +89,7 @@ class Server:
                         log.exception("waking the app")
                 if not done.wait(None if request.get("op") in DEFERRED else TIMEOUT):
                     slot = {"error": "the television didn't answer"}
+                slot.pop("_queued", None)
                 answer = dict(slot, id=request.get("id"))
                 connection.sendall((json.dumps(answer) + "\n").encode("utf-8"))
         except OSError:
@@ -107,10 +110,16 @@ class Server:
             if request.get("op") in DEFERRED:
                 self._defer(request, slot, done)
                 continue
+            started = time.monotonic()
+            waited = started - slot.get("_queued", started)
             try:
                 slot["result"] = self.handler(request)
             except Exception as error:              # noqa: BLE001 - told to the asker, not raised here
                 slot["error"] = str(error) or error.__class__.__name__
+            took = time.monotonic() - started
+            if waited + took > SLOW:
+                log.warning("bridge: %s %s waited %.1f s for the app, answered in %.1f s", request.get("op"),
+                            request.get("method") or request.get("name") or request.get("what") or "", waited, took)
             done.set()
 
     def _defer(self, request, slot, done):
@@ -168,7 +177,10 @@ class Client:
         self.reader = self.sock.makefile("r", encoding="utf-8")
 
     def call(self, op, **fields):
+        asked = time.monotonic()
         with self.lock:
+            got_it = time.monotonic()
+            self.busy_with = op
             request = dict(fields, op=op, id=next(self.ids))
             for attempt in (1, 2):                 # the app may have restarted: connect again once
                 try:
@@ -184,6 +196,12 @@ class Client:
                     self._drop()
                     if attempt == 2:
                         raise OSError("PR7-TV can't be reached: %s" % error) from error
+            self.busy_with = None
+        done = time.monotonic()
+        if done - asked > SLOW:
+            log.warning("bridge (Paragon Home's side): %s %s took %.1f s: %.1f s waiting its turn, %.1f s for PR7-TV's "
+                        "answer", op, fields.get("method") or fields.get("name") or fields.get("what") or "",
+                        done - asked, got_it - asked, done - got_it)
         if "error" in answer:
             raise OSError(answer["error"])
         return answer.get("result")

@@ -1494,7 +1494,7 @@ class App:
 STALL_SECONDS = 0.5           # the screen's thread held up this long is written to the log, with what it was doing
 
 
-def watch_screen_thread(timer_ms=100, report=None):
+def watch_screen_thread(timer_ms=100, report=None, view=None, playing=lambda: False):
     """A watchdog for the thread that draws the screen and takes the keys: a timer on that thread beats every
     timer_ms; when it's late by STALL_SECONDS, another thread notes what the screen's thread is doing, and once it's
     free again the log says for how long and where ("screen held up 2.4 s in: ..."). For the owner's freezes
@@ -1508,6 +1508,11 @@ def watch_screen_thread(timer_ms=100, report=None):
     except (AttributeError, ValueError, RuntimeError):
         pass
     report = report or (lambda seconds, where: log.warning("screen held up %.1f s in:\n%s", seconds, where))
+    # the picture: while something plays, frames come all the time; a gap means the drawing (the graphics, X, the
+    # driver) was held up, which the screen's thread doesn't see
+    frame = [time.monotonic()]
+    if view is not None:
+        view.frameSwapped.connect(lambda: frame.__setitem__(0, time.monotonic()), Qt.ConnectionType.DirectConnection)
     beat = [time.monotonic()]
     timer = QTimer()
     timer.timeout.connect(lambda: beat.__setitem__(0, time.monotonic()))
@@ -1516,8 +1521,21 @@ def watch_screen_thread(timer_ms=100, report=None):
 
     def watch():
         caught = None
+        gap = None
         while True:
             time.sleep(timer_ms / 2000.0)
+            if view is not None:
+                quiet = time.monotonic() - frame[0]
+                try:
+                    moving = playing()
+                except Exception:                  # noqa: BLE001 - the player between files
+                    moving = False
+                if quiet > 0.7 and moving:
+                    gap = gap or (time.monotonic() - quiet)
+                elif gap is not None and quiet < 0.2:
+                    log.warning("picture held up %.1f s (frames stopped while playing; the screen's thread was free)",
+                                time.monotonic() - gap)
+                    gap = None
             late = time.monotonic() - beat[0] - timer_ms / 1000.0
             if late > STALL_SECONDS:
                 if caught is None:
@@ -1570,7 +1588,8 @@ def main(argv=None):
         timer.timeout.connect(lambda: (watch.tick(), app.fit_window()))
         timer.start(3000)
         app.timers.append(timer)
-    app.timers.append(watch_screen_thread())
+    app.timers.append(watch_screen_thread(view=app.view, playing=lambda: bool(app.player.path)
+                                          and not app.player.is_paused()))
     if not args.start_off and app.plan_has_it_on():
         app.turn_on()
     return qt.exec()

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.67
+
+- On Demand opens a big folder at once: it took a look at each entry over the share to tell folders from files
+  (1.6 s for the owner's 1,200-folder share); the folder's own listing says which are folders.
+- Finding the freezes: the watchdog showed PR7-TV's screen thread wasn't the one held up, so now the log also says
+  when the picture's drawing stops while something plays, when a request between the web remote (Paragon Home)
+  and PR7-TV is slow and on which side, and when Paragon Home's own process is held up (with all its threads'
+  stacks).
+
 ## 0.0.66
 
 - Freezes while using the boxes (the owner: "every 12 seconds for 2-3 seconds"):

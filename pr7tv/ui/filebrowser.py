@@ -58,14 +58,21 @@ class FileBrowser:
             root = self.sources[index][1]
             parent = None if os.path.normpath(local) == os.path.normpath(root) else (index, os.path.dirname(local))
             items.append({"label": "..", "folder": True, "to": parent, "up": True})
+            # scandir: the folder's listing says which entries are folders, without a look at each over the share (a
+            # look each made a 1,200-folder share take 1.6 s to open on the owner's master, 2026-12-10)
             try:
-                names = [n for n in os.listdir(local) if not n.startswith(".")]
+                with os.scandir(local) as listing:
+                    entries = [entry for entry in listing if not entry.name.startswith(".")]
             except OSError:
-                names = []
+                entries = []
             folders, files = [], []
-            for name in names:
-                path = os.path.join(local, name)
-                if os.path.isdir(path):
+            for entry in entries:
+                name, path = entry.name, os.path.join(local, entry.name)
+                try:
+                    is_folder = entry.is_dir()
+                except OSError:
+                    is_folder = False
+                if is_folder:
                     folders.append({"label": name, "folder": True, "to": (index, path)})
                 elif name.lower().endswith(self.mask):
                     files.append({"label": name, "folder": False, "file": self._address(index, path)})

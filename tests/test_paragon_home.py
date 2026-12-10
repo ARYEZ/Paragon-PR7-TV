@@ -565,3 +565,27 @@ def test_the_snapshot_walk_carries_on_where_it_settled():
     assert len(calls) < 50                                     # a few items each, not hundreds
     snapshot._ANCHORS.clear()
     assert later == snapshot.collect(TV, now + 600)
+
+
+def test_paragon_homes_process_watchdog(tmp_path):
+    """runner.watch_process: no Python thread able to run (here one C call holding on) has every thread's stack written
+    by faulthandler and the hold-up's length logged (the owner's freezes, 2026-12-10)."""
+    code = r'''
+import sys, time, logging
+sys.path.insert(0, ROOT)
+logging.basicConfig(level=logging.INFO)
+from pr7tv.paragonhome.runner import watch_process
+watch_process(seconds=0.5)
+time.sleep(0.3)
+def hold_on():
+    return sum(range(120_000_000))           # one C call: no other Python thread runs meanwhile
+started = time.monotonic(); hold_on(); held = time.monotonic() - started
+time.sleep(0.5)
+print("HELD %.2f" % held)
+'''.replace("ROOT", repr(ROOT))
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    held = float(run.stdout.split("HELD ")[1])
+    if held < 0.8:
+        pytest.skip("this machine summed too fast to hold the process up (%.2f s)" % held)
+    assert "Timeout (0:00:00.500000)!" in run.stderr and "hold_on" in run.stderr, run.stderr[-3000:]
+    assert "Paragon Home's process was held up" in run.stderr, run.stderr[-3000:]
