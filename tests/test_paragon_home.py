@@ -589,3 +589,14 @@ print("HELD %.2f" % held)
         pytest.skip("this machine summed too fast to hold the process up (%.2f s)" % held)
     assert "Timeout (0:00:00.500000)!" in run.stderr and "hold_on" in run.stderr, run.stderr[-3000:]
     assert "Paragon Home's process was held up" in run.stderr, run.stderr[-3000:]
+
+
+def test_a_gap_in_a_held_buttons_keys_is_logged(caplog):
+    from pr7tv.paragonhome.bridge import KeyGaps
+    now = [100.0]
+    gaps = KeyGaps("PR7-TV", clock=lambda: now[0])
+    for step in (0.125, 0.125, 0.125, 2.5, 0.125, 0.125, 0.125, 3.0):    # a held button, 2.5 s of nothing, then a pause
+        now[0] += step
+        gaps.note()
+    held = [r.getMessage() for r in caplog.records if "no keys reached" in r.getMessage()]
+    assert held == ["web remote: no keys reached PR7-TV for 2.5 s in the middle of a held button"]

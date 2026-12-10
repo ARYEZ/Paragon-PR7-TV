@@ -295,6 +295,9 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   Python 2 on Kodi's library: rewritten in Python 3 on library.json; ids from NFOs; ALWAYS poster + landscape),
   App.start_artwork (home's Paradex menu with the background bar; quiet after the master's maintenance). Its
   hosts (fanart.tv, TMDB) are blocked in this sandbox: tests stand in for them, the keys are proven on a box.
+- **Freezes, round 3** (0.0.68): 0.0.67 logged nothing while it froze (box answers in time). bridge.KeyGaps
+  ("web remote: no keys reached <where> for N s in the middle of a held button") in kodi.execute_jsonrpc (Input.*,
+  Paragon Home's side) and Link.rpc (PR7-TV's side).
 - **Freezes, round 2** (0.0.67): the 0.0.66 watchdog logged one stall all day (opening a folder: isdir per entry
   over NFS -> FileBrowser uses os.scandir/entry.is_dir). So the 12 s freezes are elsewhere; added: "picture held up"
   (view.frameSwapped gaps while playing, DirectConnection), bridge.SLOW logs on both ends (Server: queue wait + answer;

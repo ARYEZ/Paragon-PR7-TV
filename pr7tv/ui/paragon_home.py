@@ -31,7 +31,7 @@ from PySide6.QtCore import QObject, Qt, Signal
 from ..engine import snapshot
 from ..engine.music import AUDIO_EXTS
 from ..paragonhome import ADDON, HOME_ID
-from ..paragonhome.bridge import Server
+from ..paragonhome.bridge import KeyGaps, Server
 from .progress import Progress
 
 log = logging.getLogger("pr7tv.paragonhome")
@@ -87,6 +87,7 @@ class Link:
         self.spawn = spawn
         self.snapshot_at = 0.0
         self.snapshotting = None      # the thread writing webremote_now.json, while it runs
+        self.key_gaps = KeyGaps("PR7-TV")
         self.playing = None           # (file, paused) last told to Paragon Home
         if spawn:
             self.start_process()
@@ -340,6 +341,7 @@ class Link:
     def rpc(self, method, params):
         app, player = self.app, self.app.player
         if method in INPUT_KEYS:
+            self.key_gaps.note()
             self._key(INPUT_KEYS[method])
             return "OK"
         if method == "Input.Home":

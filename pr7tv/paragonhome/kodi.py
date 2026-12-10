@@ -114,12 +114,17 @@ def build(bridge, storage, addon_path, ptv_data, stop, dialogs=None):
     xbmc.sleep = lambda millis: stop.wait(millis / 1000.0)
     xbmc.getIPAddress = _ip_address
 
+    from .bridge import KeyGaps
+    key_gaps = KeyGaps("Paragon Home (the web remote's server)")
+
     def execute_jsonrpc(request):
         import json
         try:
             asked = json.loads(request)
         except ValueError:
             return json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}})
+        if str(asked.get("method") or "").startswith("Input."):
+            key_gaps.note()
         try:
             result = bridge.call("rpc", method=asked.get("method"), params=asked.get("params"))
             return json.dumps({"jsonrpc": "2.0", "id": asked.get("id"), "result": result})

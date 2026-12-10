@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.68
+
+- Finding the freezes, next step: 0.0.67 showed the box answering every request in time while it froze. Now the log
+  says when the web remote's keys stop arriving for a second or more in the middle of a held button, both where
+  Paragon Home's web server receives them and where PR7-TV does, to tell the phone and network apart from the box.
+
 ## 0.0.67
 
 - On Demand opens a big folder at once: it took a look at each entry over the share to tell folders from files

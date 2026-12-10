@@ -39,6 +39,27 @@ SLOW = 0.5                   # a request that takes this long is written to the 
 DEFERRED = ("dialog",)       # answered when the person has answered, by the app calling reply()
 
 
+class KeyGaps:
+    """Notes when the web remote's keys arrive; a gap of a second or more in the middle of a held button (keys coming
+    several a second before and after) is written to the log, saying where it was seen. For the owner's freezes
+    (2026-12-10): a gap seen in Paragon Home as well as PR7-TV means the keys were late reaching the box."""
+
+    def __init__(self, where, clock=time.monotonic):
+        self.where, self.clock = where, clock
+        self.times = []
+
+    def note(self):
+        now = self.clock()
+        self.times = [t for t in self.times if now - t < 10.0] + [now]
+        times = self.times
+        if len(times) >= 4:
+            gap = times[-2] - times[-3]
+            before = times[-3] - times[-4]
+            after = times[-1] - times[-2]
+            if 1.0 <= gap <= 8.0 and before < 0.4 and after < 0.4:
+                log.warning("web remote: no keys reached %s for %.1f s in the middle of a held button", self.where, gap)
+
+
 class Server:
     """The app's end. handler(request) -> result (raise to answer with an error); called by serve_pending()."""
 
