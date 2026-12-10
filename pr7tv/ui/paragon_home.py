@@ -86,6 +86,7 @@ class Link:
         self.stopped_at = None
         self.spawn = spawn
         self.snapshot_at = 0.0
+        self.snapshotting = None      # the thread writing webremote_now.json, while it runs
         self.playing = None           # (file, paused) last told to Paragon Home
         if spawn:
             self.start_process()
@@ -226,9 +227,13 @@ class Link:
         self._playback_events()
         now = time.time()
         tv = self.app.station.tv
-        if tv is not None and not tv.stopped and now - self.snapshot_at >= snapshot.WEB_REMOTE_EVERY:
+        if (tv is not None and not tv.stopped and now - self.snapshot_at >= snapshot.WEB_REMOTE_EVERY
+                and not (self.snapshotting and self.snapshotting.is_alive())):
+            # on a thread of its own: walking every channel's playlist held up the screen (the owner, 2026-12-10)
             self.snapshot_at = now
-            snapshot.write(tv, self.app.station.data_dir, now)
+            self.snapshotting = threading.Thread(target=snapshot.write, args=(tv, self.app.station.data_dir, now),
+                                                 name="web remote snapshot", daemon=True)
+            self.snapshotting.start()
         if self.spawn and self.process is not None and self.process.poll() is not None:
             if self.stopped_at is None:
                 self.stopped_at = now

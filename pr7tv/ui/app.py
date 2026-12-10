@@ -1491,6 +1491,44 @@ class App:
         return True
 
 
+STALL_SECONDS = 0.5           # the screen's thread held up this long is written to the log, with what it was doing
+
+
+def watch_screen_thread(timer_ms=100, report=None):
+    """A watchdog for the thread that draws the screen and takes the keys: a timer on that thread beats every
+    timer_ms; when it's late by STALL_SECONDS, another thread notes what the screen's thread is doing, and once it's
+    free again the log says for how long and where ("screen held up 2.4 s in: ..."). For the owner's freezes
+    (2026-12-10), which don't happen off the boxes. `kill -USR1` the app for every thread's stack (faulthandler)."""
+    import faulthandler
+    import signal
+    import traceback
+    log = logging.getLogger("pr7tv.watchdog")
+    try:
+        faulthandler.register(signal.SIGUSR1, all_threads=True)
+    except (AttributeError, ValueError, RuntimeError):
+        pass
+    report = report or (lambda seconds, where: log.warning("screen held up %.1f s in:\n%s", seconds, where))
+    beat = [time.monotonic()]
+    timer = QTimer()
+    timer.timeout.connect(lambda: beat.__setitem__(0, time.monotonic()))
+    timer.start(timer_ms)
+    main_id = threading.main_thread().ident
+
+    def watch():
+        caught = None
+        while True:
+            time.sleep(timer_ms / 2000.0)
+            late = time.monotonic() - beat[0] - timer_ms / 1000.0
+            if late > STALL_SECONDS:
+                if caught is None:
+                    frame = sys._current_frames().get(main_id)
+                    caught = (time.monotonic() - late, "".join(traceback.format_stack(frame)[-12:]) if frame else "?")
+            elif caught is not None:
+                report(time.monotonic() - caught[0], caught[1])
+                caught = None
+    threading.Thread(target=watch, name="screen watchdog", daemon=True).start()
+    return timer
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="pr7tv", description="Paragon PR7-TV")
     parser.add_argument("--data", required=True, help="the Paragon TV data folder (with pr7tv.json)")
@@ -1532,6 +1570,7 @@ def main(argv=None):
         timer.timeout.connect(lambda: (watch.tick(), app.fit_window()))
         timer.start(3000)
         app.timers.append(timer)
+    app.timers.append(watch_screen_thread())
     if not args.start_off and app.plan_has_it_on():
         app.turn_on()
     return qt.exec()

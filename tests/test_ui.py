@@ -820,3 +820,29 @@ print("AT ONCE OK")
 '''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert "AT ONCE OK" in run.stdout, run.stdout + run.stderr
+
+
+def test_the_watchdog_says_where_the_screen_was_held_up(tmp_path):
+    """watch_screen_thread: the screen's thread held up (here 1.2 s in a function of ours) is reported with how long
+    and where (the owner's freezes, 2026-12-10)."""
+    pytest.importorskip("PySide6.QtCore")
+    code = r'''
+import os, sys, time
+sys.path.insert(0, ROOT)
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+from PySide6.QtCore import QCoreApplication, QTimer
+from pr7tv.ui.app import watch_screen_thread
+qt = QCoreApplication([])
+seen = []
+keep = watch_screen_thread(report=lambda seconds, where: seen.append((seconds, where)))
+def hold_the_screen_up():
+    time.sleep(1.2)
+QTimer.singleShot(300, hold_the_screen_up)
+QTimer.singleShot(2500, qt.quit)
+qt.exec()
+assert len(seen) == 1, seen
+assert 1.0 < seen[0][0] < 1.6 and "hold_the_screen_up" in seen[0][1], seen
+print("WATCHDOG OK")
+'''.replace("ROOT", repr(ROOT))
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    assert "WATCHDOG OK" in run.stdout, run.stdout + run.stderr

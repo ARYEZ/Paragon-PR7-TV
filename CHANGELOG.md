@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.66
+
+- Freezes while using the boxes (the owner: "every 12 seconds for 2-3 seconds"):
+  - the web remote's "what's on every channel" list (every 10 s) walked each channel's playlist from where it was
+    last tuned, up to 4,000 items per channel for one not tuned in days, on the thread that draws the screen. It's
+    now written on a thread of its own and each walk carries on from where the last one settled, as Paragon TV's
+    did (a tenth of a second the first time here, a thousandth after);
+  - a watchdog writes to the log whenever the screen's thread is held up for half a second or more, with what it
+    was doing, so anything else that freezes it can be found on the box.
+
 ## 0.0.65
 
 - **English audio always**: when a file has an English audio track, it's the one played, whatever track the file

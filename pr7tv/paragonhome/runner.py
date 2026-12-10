@@ -30,6 +30,12 @@ def main(argv=None):
     parser.add_argument("arguments", nargs="*", help="the script's arguments (RunScript's)")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    try:                                 # kill -USR1: every thread's stack in the log (finding a stall)
+        import faulthandler
+        import signal
+        faulthandler.register(signal.SIGUSR1, all_threads=True)
+    except (AttributeError, ValueError, RuntimeError):
+        pass
 
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())

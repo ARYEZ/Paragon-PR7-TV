@@ -295,6 +295,11 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   Python 2 on Kodi's library: rewritten in Python 3 on library.json; ids from NFOs; ALWAYS poster + landscape),
   App.start_artwork (home's Paradex menu with the background bar; quiet after the master's maintenance). Its
   hosts (fanart.tv, TMDB) are blocked in this sandbox: tests stand in for them, the keys are proven on a box.
+- **Freezes on the boxes** (owner, 2026-12-10: "every 12 seconds for 2-3 seconds"; not reproducible here):
+  engine/snapshot.py has Paragon TV's _ANCHORS back (resumed walks; same answers), written from Link.tick on a
+  thread (Link.snapshotting). app.watch_screen_thread (started by main): a 100 ms QTimer heartbeat, a thread that
+  logs "screen held up N s in: <stack>" (pr7tv.watchdog) for stalls >= STALL_SECONDS; faulthandler on SIGUSR1 in the
+  app and the Paragon Home runner (kill -USR1 for every thread's stack). Ask the owner for those log lines.
 - **Volume and audio language** (owner, 2026-12-10: "90 steps like libreelec... feels like 25"; "always choose
   English"): per press already = Kodi 17 (Application.cpp: 1/volumesteps; AEUtil PercentToGain/GainToScale = our
   dB curve; mpv's volume measured cubic). Held keys: Remote passes event.isAutoRepeat(); App.volume_key steps a

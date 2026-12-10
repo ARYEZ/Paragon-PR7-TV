@@ -254,6 +254,8 @@ try:
     assert link.property("PTV.Remote.Channel") == str(tv.current)
     link.snapshot_at = 0                         # due again (every 10 s)
     pump(0.1)
+    if link.snapshotting:
+        link.snapshotting.join(10)               # (written on a thread of its own)
     assert os.path.exists(os.path.join(data, "webremote_now.json"))
     now_on = json.load(open(os.path.join(data, "webremote_now.json")))
     assert {entry["number"] for entry in now_on["channels"]} >= {tv.current}, (now_on, tv.current)
@@ -529,3 +531,37 @@ finally:
 '''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180)
     assert "PANEL OK" in run.stdout, run.stdout[-3000:] + run.stderr[-6000:]
+
+
+def test_the_snapshot_walk_carries_on_where_it_settled():
+    """Paragon TV's _ANCHORS: the next snapshot resumes each channel's walk (a channel untuned for a month was up to
+    4000 items, every channel, every 10 s) and gets the same answer as walking afresh."""
+    from pr7tv.engine import snapshot
+    from pr7tv.engine.channel import Channel
+    from pr7tv.engine.playlist import Playlist, PlaylistItem
+
+    class TV:
+        current = 1
+
+        class player:
+            path = None
+
+    now = 1_800_000_000.0
+    channels = []
+    for n in range(5):
+        channel = Channel(n + 1, Playlist([PlaylistItem(200 + n, "f%d" % i, "", "Show %d" % i, "") for i in range(500)]))
+        channel.isValid, channel.lastAccessTime = True, now - 2 * 86400
+        channels.append(channel)
+    TV.channels = channels
+    snapshot._ANCHORS.clear()
+    snapshot.collect(TV, now)
+    calls = []
+    original = Channel.itemDuration
+    Channel.itemDuration = lambda self, index: calls.append(index) or original(self, index)
+    try:
+        later = snapshot.collect(TV, now + 600)
+    finally:
+        Channel.itemDuration = original
+    assert len(calls) < 50                                     # a few items each, not hundreds
+    snapshot._ANCHORS.clear()
+    assert later == snapshot.collect(TV, now + 600)
