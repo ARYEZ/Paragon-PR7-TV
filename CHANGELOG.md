@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.63
+
+- Scrolling a list with a held key (the web remote's arrows, or the remote's) moves smoothly row by row (the owner:
+  scrolling the video library "glitches and jumps every few lines"). The screen was only redrawn five times a
+  second, so between frames a list moved one or two rows; now every key is drawn as soon as it's handled.
+- The file browser, Kodi's select dialog and the seasons / episodes lists only make the rows on screen and keep
+  them while the list is the same (they were rebuilt, every row of the folder, on every redraw).
+
 ## 0.0.62
 
 - The web remote keeps up with the television again (the owner: a channel change took about 30 s to show on the

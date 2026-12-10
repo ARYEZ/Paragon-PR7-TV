@@ -57,17 +57,14 @@ Item {
                 }
             }
 
-            Item {
+            KodiList {
+                id: rows
                 x: 100; y: 270; width: 553; height: 185
-                clip: true
-                Item {
-                    id: rows
-                    y: -51 * (root.view.offset || 0)
-                    Behavior on y { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
-                    Repeater {
-                        model: root.view.labels || []
-                        Item {
-                            y: 51 * index
+                source: root.view.labels || []
+                offset: root.view.offset || 0
+                rowHeight: 51; duration: 250; easing: Easing.OutQuad
+                delegate: Item {
+                            width: 450; height: 51
                             property bool focused: index === (root.view.offset || 0) + (root.view.cursor || 0)
                             BorderImage {
                                 width: 450; height: 40; visible: !parent.focused
@@ -88,8 +85,6 @@ Item {
                                 valign: Text.AlignVCenter; text: modelData; visible: parent.focused
                             }
                         }
-                    }
-                }
             }
         }
     }

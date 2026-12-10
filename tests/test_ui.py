@@ -765,3 +765,36 @@ print("UPDATE ALL OK")
 '''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert "UPDATE ALL OK" in run.stdout, run.stdout + run.stderr
+
+
+def test_a_key_is_drawn_at_once_not_on_the_next_tick(tmp_path):
+    """A key redraws the screen as soon as it's handled (the web remote's held keys come every 125 ms; on the 200 ms
+    tick a list moved a row or two between frames and seemed to jump: the owner, 2026-12-10)."""
+    pytest.importorskip("PySide6.QtQuick")
+    code = r'''
+import os, sys, json
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["QT_QUICK_BACKEND"] = "software"
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
+from pr7tv.engine.config import write_settings_file
+from pr7tv.ui.app import App
+data = os.path.join(TMP, "data"); os.makedirs(data)
+write_settings_file(os.path.join(data, "settings2.xml"), {})
+write_settings_file(os.path.join(data, "settings.xml"), {}, sort=True)
+qt = QGuiApplication([])
+app = App(data, windowed=True, schedule=False)
+for timer in app.timers:
+    timer.stop()                                   # no ticks: only the key's own redraw
+home = lambda: app.view.rootObject().property("home")
+app.redraw(); qt.processEvents()
+before = home()
+app.key(Qt.Key.Key_Down, "")
+qt.processEvents()
+after = home()
+assert after != before, (before, after)
+print("AT ONCE OK")
+'''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    assert "AT ONCE OK" in run.stdout, run.stdout + run.stderr

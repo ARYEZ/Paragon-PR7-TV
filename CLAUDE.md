@@ -295,6 +295,10 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   Python 2 on Kodi's library: rewritten in Python 3 on library.json; ids from NFOs; ALWAYS poster + landscape),
   App.start_artwork (home's Paradex menu with the background bar; quiet after the master's maintenance). Its
   hosts (fanart.tv, TMDB) are blocked in this sandbox: tests stand in for them, the keys are proven on a box.
+- **Smooth list scrolling** (owner, 2026-12-10: the video library "glitches and jumps every few lines"): App.key
+  calls App.redraw_soon (QTimer.singleShot(0), coalesced), so a key is drawn at once, not on the 200 ms tick;
+  `qml/KodiList.qml` (a ListView: only visible rows made; rows replaced only when the view's list differs; offset
+  slides in the skin's time) in FileBrowser / SelectDialog / Episodes in place of Repeaters over view arrays.
 - **The web remote's speed** (owner, 2026-12-09: "30 seconds to update... on paragon tv it was instant"): every
   bridge request waited for App.redraw's Link.tick (200 ms timer, the Qt thread busy with video), x ~17 per Paragon Home
   web-remote snapshot. bridge.Server(wake=) now emits Link.waker (QObject Signal, queued to the Qt thread) per request;

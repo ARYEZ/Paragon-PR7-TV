@@ -43,16 +43,13 @@ Item {
             fillMode: Image.PreserveAspectFit
             source: root.file(root.view.landscape)
         }
-        Item {
+        KodiList {
             x: 60; y: 400; width: 800; height: 250
-            clip: true
-            Item {
-                y: -80 * (root.view.season_offset || 0)
-                Behavior on y { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-                Repeater {
-                    model: root.view.seasons || []
-                    Item {
-                        y: 80 * index
+            source: root.view.seasons || []
+            offset: root.view.season_offset || 0
+            rowHeight: 80; duration: 300; easing: Easing.OutCubic
+            delegate: Item {
+                        width: 800; height: 80
                         property bool focused: index === (root.view.season_offset || 0) + (root.view.season_cursor || 0)
                         RowBack { focused: parent.focused }
                         Label {
@@ -64,8 +61,6 @@ Item {
                             color: parent.focused ? "black" : "#aaffffff"; text: modelData.label2
                         }
                     }
-                }
-            }
         }
     }
 
@@ -79,16 +74,13 @@ Item {
             x: 0; y: 310; width: 1000; height: 70; font: 50; align: Text.AlignHCenter; valign: Text.AlignVCenter
             text: root.view.heading || ""
         }
-        Item {
+        KodiList {
             x: 100; y: 410; width: 800; height: 250
-            clip: true
-            Item {
-                y: -80 * (root.view.episode_offset || 0)
-                Behavior on y { NumberAnimation { duration: 200 } }
-                Repeater {
-                    model: root.view.episodes || []
-                    Item {
-                        y: 80 * index
+            source: root.view.episodes || []
+            offset: root.view.episode_offset || 0
+            rowHeight: 80; duration: 200; easing: Easing.Linear
+            delegate: Item {
+                        width: 800; height: 80
                         property bool focused: index === (root.view.episode_offset || 0) + (root.view.episode_cursor || 0)
                         RowBack { focused: parent.focused }
                         Label {
@@ -101,8 +93,6 @@ Item {
                         }
                         // the quality icon (special://skin/media/logos/bluray.png) isn't in the skin: nothing
                     }
-                }
-            }
         }
         // the focused episode's thumbnail (filling and cropping), faded.png over it, and its plot
         Image {

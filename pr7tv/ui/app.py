@@ -152,6 +152,7 @@ class App:
         runs in the background, and the box's session starts the new version, still off. paragon_home: run the
         owner's Paragon Home here (the master box; ui/paragon_home.py)."""
         self.clock = clock
+        self._redraw_queued = False
         self.schedule = schedule
         self.restart_when = restart_when
         if video:
@@ -1342,7 +1343,20 @@ class App:
             dialog.type(text)
         return True
 
+    def redraw_soon(self):
+        """Draw the screen as soon as the key at hand is done, not on the next 200 ms tick: a held key (the web
+        remote's repeats every 125 ms) moved a list a row or two between redraws and it seemed to jump (the owner,
+        2026-12-10). Kodi draws every frame."""
+        if not self._redraw_queued:
+            self._redraw_queued = True
+            QTimer.singleShot(0, self._redraw_now)
+
+    def _redraw_now(self):
+        self._redraw_queued = False
+        self.redraw()
+
     def key(self, key, text):
+        self.redraw_soon()
         if isinstance(self.dialog, Keyboard) and key not in (Qt.Key.Key_VolumeUp, Qt.Key.Key_VolumeDown,
                                                               Qt.Key.Key_VolumeMute):
             return self.keyboard_key(key, text)

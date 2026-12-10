@@ -54,16 +54,13 @@ Item {
                 source: root.view.genre ? root.file(root.view.genre) : root.art("Paragon Landscape v4.png")
             }
 
-            Item {
+            KodiList {
                 x: 28; y: 202; width: 617; height: 260
-                clip: true
-                Item {
-                    y: -51 * (root.view.offset || 0)
-                    Behavior on y { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
-                    Repeater {
-                        model: root.view.labels || []
-                        Item {
-                            y: 51 * index
+                source: root.view.labels || []
+                offset: root.view.offset || 0
+                rowHeight: 51; duration: 250; easing: Easing.OutQuad
+                delegate: Item {
+                            width: 625; height: 51
                             property bool focused: index === (root.view.offset || 0) + (root.view.cursor || 0)
                             property bool listFocused: root.view.focus === "list"
                             Label {
@@ -85,8 +82,6 @@ Item {
                                 valign: Text.AlignVCenter; text: modelData; visible: parent.focused
                             }
                         }
-                    }
-                }
             }
 
             // the scrollbar (60): only with more than a page; its nib only while it has the focus
