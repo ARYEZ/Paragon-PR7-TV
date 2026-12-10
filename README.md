@@ -13,7 +13,7 @@ It installs two ways, from the same code with the same settings and channels:
 
 A box moves between the two without rebuilding anything, and master / satellite boxes work the same either way.
 
-**Status: 0.0.69: the television, its screens and the day plan; the first standalone image (being tested).**
+**Status: 0.0.70: the television, its screens and the day plan; the first standalone image (being tested).**
 
 | Done | |
 |---|---|

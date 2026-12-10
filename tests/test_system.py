@@ -532,3 +532,23 @@ def test_a_tv_that_comes_after_the_start_gets_its_picture():
     assert watch.tick() is None and calls == [["--current"]]            # showing it: nothing more, no probing
     # a screen without 1920x1080 and no picture at all is still turned on
     assert xstart.choose(TV_CAME.replace("1920x1080", "1280x720")) == ["--output", "HDMI-1", "--auto"]
+
+
+def test_the_key_tool_prints_what_a_device_sends(tmp_path, capsys, monkeypatch):
+    """python -m pr7tv.system.keys: each press as the device's name, the key's name and code (mapping a remote)."""
+    import threading
+    from pr7tv.system import keys
+    fifo = str(tmp_path / "event7")
+    os.mkfifo(fifo)
+    monkeypatch.setattr(keys, "devices", lambda: [(fifo, "Some USB Remote")])
+
+    def press():
+        with open(fifo, "wb") as handle:
+            for code, value in ((352, 1), (352, 0), (103, 1)):
+                handle.write(keys.EVENT.pack(0, 0, keys.EV_KEY, code, value))
+                handle.write(keys.EVENT.pack(0, 0, 0, 0, 0))            # a sync event: not printed
+    threading.Timer(0.3, press).start()
+    keys.main(["1.5"])
+    out = capsys.readouterr().out
+    assert "Some USB Remote" in out and "KEY_OK" in out and "code 352 down" in out and "code 352 up" in out
+    assert "KEY_UP" in out and "code 103 down" in out

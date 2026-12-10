@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.70
+
+- `python -m pr7tv.system.keys [SECONDS]`: lists the box's input devices and prints every button press as the kernel
+  sees it (before X), for mapping a remote's buttons as LibreELEC's Kodi did (the owner's bedroom USB remote: only its
+  volume works).
+
 ## 0.0.69
 
 - **The preset notices at launch are back** (the owner: "so I know everything's running"): 30 seconds after
