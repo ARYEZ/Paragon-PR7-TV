@@ -53,3 +53,26 @@ def test_the_buttons(tmp_path):
     root = FileBrowser(_tree(tmp_path))
     root.back()                                                       # Backspace at the root closes
     assert not root.open
+
+
+def test_the_scrollbar_turns_a_page_a_press(tmp_path):
+    """Right on a long list goes to its scrollbar, where Up / Down move a whole page (Kodi 17's
+    GUIScrollBarControl::Move: offset += steps * page size), the cursor keeping its row; Left back to the list."""
+    from pr7tv.ui.filebrowser import ROWS
+    tv = tmp_path / "TELEVISION"
+    for n in range(1, 23):
+        (tv / ("Show %02d" % n)).mkdir(parents=True)
+    browser = FileBrowser([("TELEVISION", str(tv), "nfs://h/TELEVISION")])
+    browser.choose()                                                  # into the source: "..", Show 01 .. Show 22
+    browser.down()
+    browser.right()
+    assert browser.focus == "scroll"
+    browser.down()
+    assert browser.list.offset == ROWS and browser.list.selected == ROWS + 1
+    browser.down(); browser.down(); browser.down(); browser.down()    # the last page, and no further
+    assert browser.list.offset == 23 - ROWS
+    browser.up()
+    assert browser.list.offset == 23 - 2 * ROWS
+    browser.left()
+    assert browser.focus == "list"
+    assert browser.view()["labels"][browser.list.selected] == "Show %02d" % (23 - 2 * ROWS + 1)   # (".." is row 0)

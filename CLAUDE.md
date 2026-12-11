@@ -298,7 +298,8 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
 - **Remote buttons** (owner, 2026-12-10: bedroom USB remote + dongle, only volume works): `system/keys.py` prints
   raw evdev key codes per device (X drops codes > 247: KEY_OK 352, KEY_CHANNELUP 402, KEY_INFO 358, KEY_EPG 365...).
   Waiting for the owner's output to map them.
-- **Web remote freeze** (owner, 2026-12-11; open): the web remote (from a wired PC) freezes every ~12 s for 2-3 s
+- **Web remote freeze** (owner, 2026-12-11; SOLVED: the master's Wi-Fi paused 2 s every ~12 s, ping showed it; on a
+  cable it's smooth): the web remote (from a wired PC) freezes every ~12 s for 2-3 s
   while scrolling On Demand; the physical USB remote scrolls smoothly. 0.0.67's watchdogs (screen, picture, bridge,
   Paragon Home's process) logged nothing during freezes. Logs to read next: KeyGaps ("no keys reached ...", 0.0.68)
   and runner.time_requests ("web remote: <method> <path> took N s on the box", 0.0.71; from the request's arrival
@@ -307,6 +308,8 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   no request "took" time on the box, so the browser stopped sending (owner holds the keyboard's Down in Chrome on the
   PC). 0.0.73: runner.probe_page adds PAGE_PROBE to remote.PAGE as served, reporting to /pr7/report ("late" = the page
   busy; "waiting" = requests queued in the browser).
+- **On Demand's scrollbar** (owner, 2026-12-11: "Right should work like page up"): FileBrowser._scroll moves a page a
+  press (Kodi 17 GUIScrollBarControl::Move, checked in its source); the scrollbar (60) has no <onup>/<ondown>.
 - **Preset notices at launch** (owner, 2026-12-10): App.announce_presets, PRESET_NOTICE_AFTER (30 s) after start
   when scheduling (ptv_preset_timer.run: waitForAbort(30), notify started, sleep 3, notify today's preset); today's
   preset on a thread (a satellite's SSH look-up).

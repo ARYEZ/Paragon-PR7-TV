@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.74
+
+- **On Demand's scrollbar turns a page a press**, as Kodi's does (GUIScrollBarControl::Move: offset += steps x page
+  size): Right on a long list goes to the scrollbar, and Up / Down there now move five rows at a time instead of one.
+  The selection keeps its row, so Left back to the list lands on the new page.
+- The web remote freezes (2.1 s every ~12 s) were the master's Wi-Fi: a ping from the PC showed the same 2 s gaps, and
+  on a cable the whole list scrolls without a pause. The 0.0.71-0.0.73 logging stays (it only writes when something
+  is slow).
+
 ## 0.0.73
 
 - The web remote's page, as PR7-TV serves it, measures what the browser saw while a key is held and reports it to

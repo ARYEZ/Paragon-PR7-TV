@@ -12,7 +12,8 @@ numbers as Kodi sorts labels); hidden files left out. Select on a folder opens i
 the folder you came from), on a file picks it. Save is disabled while a folder is focused. Backspace (Kodi's
 Back) goes up a folder, or closes at the root; Escape closes. List navigation from the window: Up wraps (its
 <onup> is itself), Down off the end, and Left, go to the buttons; Right to the scrollbar (only there with
-more than a page). The buttons: Left / Right between them, off either end and Up back to the list.
+more than a page), where Up / Down turn a page each (Kodi's scrollbar) and Left goes back to the list. The
+buttons: Left / Right between them, off either end and Up back to the list.
 
 Sources: PR7-TV has no sources.xml; each video share it mounts is a source, named by the share (the box's
 TELEVISION source also took in BUMPERS). Files are returned by their Kodi address (nfs://...), as Kodi did.
@@ -122,8 +123,10 @@ class FileBrowser:
             self._scroll(1)
 
     def _scroll(self, step):
+        """GUIScrollBarControl::Move: a page a press (the list's cursor stays on its row, so the selection moves
+        a page with it); nothing at either end (the scrollbar has no <onup> / <ondown>)."""
         top = max(len(self.items) - ROWS, 0)
-        self.list.offset = min(max(self.list.offset + step, 0), top)
+        self.list.offset = min(max(self.list.offset + step * ROWS, 0), top)
 
     def _to_buttons(self):
         self.focus = "save" if self.save_enabled() else "cancel"
