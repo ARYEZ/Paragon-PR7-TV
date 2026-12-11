@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.78
+
+- **Update All Boxes Now works** (the owner: "nothing happened"): with the television off, as it is in the settings,
+  its yes/no question was taken down by the next redraw before it could be seen (since 0.0.61). It now stays up.
+
 ## 0.0.77
 
 - `python -m pr7tv.system.setting NAME=VALUE ...`: changes Paragon TV settings on a box from the command line, with

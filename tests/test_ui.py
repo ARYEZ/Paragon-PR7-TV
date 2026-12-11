@@ -762,6 +762,7 @@ satellites.update_all = lambda config, notify: (asked.append(config.get("SlaveIP
 qt = QGuiApplication([])
 app = App(data, windowed=True, schedule=False)
 app.settings_action("RunScript(pr7tv_update_all_boxes)")
+app.redraw(); app.redraw()                  # the television is off: the question stays up (it was dropped till 0.0.78)
 assert isinstance(app.dialog, Confirm) and app.dialog.view()["heading"] == "Update all boxes", app.dialog.view()
 app.dialog = None
 app.resume_flow(False)                      # No: nothing happens

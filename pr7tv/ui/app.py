@@ -472,6 +472,9 @@ class App:
                                                           self.notes_from_thread.append(m)), "Push: done")
             return
         if "pr7tv_update_all_boxes" in low:
+            # with the television off, as the settings are: else the next redraw drops its question (0.0.61-0.0.77:
+            # "nothing happened", the owner, 2026-12-11)
+            self.off_dialog = not self.station.on
             self.start_flow(self._update_all_boxes())
             return
         if "ptv_test_master_connection.py" in low:

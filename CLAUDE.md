@@ -308,6 +308,8 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   no request "took" time on the box, so the browser stopped sending (owner holds the keyboard's Down in Chrome on the
   PC). 0.0.73: runner.probe_page adds PAGE_PROBE to remote.PAGE as served, reporting to /pr7/report ("late" = the page
   busy; "waiting" = requests queued in the browser).
+- **Flows started with the television off must set off_dialog** (App.redraw drops dialog/flow otherwise): Update All
+  Boxes Now didn't (0.0.61-0.0.77), so its question vanished; tests of such flows should redraw before asserting.
 - **Satellite wakes on channel 99** (owner, 2026-12-11): all satellite presets' phases 5/7/9 EnableChannel=true,
   StartChannel=99 (phase 2, the rebuild wake, left alone: a rebuild skips the tune anyway), set on each satellite
   with pr7tv.system.setting (0.0.77). Preset times are fixed in Paragon TV (ptv_preset_timer anchor_times /
