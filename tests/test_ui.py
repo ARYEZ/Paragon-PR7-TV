@@ -833,11 +833,14 @@ def test_the_watchdog_says_where_the_screen_was_held_up(tmp_path):
 import os, sys, time
 sys.path.insert(0, ROOT)
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
-from PySide6.QtCore import QCoreApplication, QTimer
+from PySide6.QtCore import QCoreApplication, QObject, QTimer, Signal
 from pr7tv.ui.app import watch_screen_thread
 qt = QCoreApplication([])
 seen = []
-keep = watch_screen_thread(report=lambda seconds, where: seen.append((seconds, where)))
+class View(QObject):                         # with a window, as on the box (its thread stopped there, 0.0.67-0.0.78)
+    frameSwapped = Signal()
+view = View()
+keep = watch_screen_thread(report=lambda seconds, where: seen.append((seconds, where)), view=view)
 def hold_the_screen_up():
     time.sleep(1.2)
 QTimer.singleShot(300, hold_the_screen_up)
@@ -889,3 +892,27 @@ print("PRESETS OK")
 '''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert "PRESETS OK" in run.stdout, run.stdout + run.stderr
+
+
+def test_frame_pacing_counts_late_frames_while_moving():
+    """FramePacing: frames at the screen's full rate are movement; one more than half a refresh late is a hitch;
+    video alone (24 a second) isn't counted; once a minute with movement, a line for the log."""
+    from pr7tv.ui.app import FramePacing
+    now = [0.0]
+    said = []
+    pacing = FramePacing(60.0, clock=lambda: now[0], report=said.append)
+
+    def frames(count, gap):
+        for _ in range(count):
+            now[0] += gap
+            pacing.frame()
+    frames(240, 1 / 24.0)                                   # video only: not movement
+    assert pacing.frames == 0
+    frames(120, 1 / 60.0)                                   # a list scrolling smoothly
+    for _ in range(5):                                      # five frames 50 ms late
+        frames(1, 0.05)
+        frames(10, 1 / 60.0)
+    now[0] = 61.0
+    pacing.frame()
+    assert said and "5 late" in said[0] and "the worst 50 ms" in said[0], said
+    assert pacing.frames == 0

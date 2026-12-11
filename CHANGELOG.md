@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.79
+
+- **How smoothly the screen moves, in the log** (the owner: "not as fluid as LibreELEC"): once a minute with
+  movement on screen (lists, slides, fades: frames at the screen's full rate), "screen smoothness: N frames while
+  moving, M late (x %), the worst y ms". A frame more than half a refresh late is late. Video on its own isn't counted.
+  The screen's refresh rate is logged at start ("screen: 60.00 Hz").
+- The screen watchdog (0.0.66, 0.0.67) works again: with a window, its thread stopped at its first look (one name used
+  twice), so "screen held up" and "picture held up" have said nothing since 0.0.67.
+
 ## 0.0.78
 
 - **Update All Boxes Now works** (the owner: "nothing happened"): with the television off, as it is in the settings,

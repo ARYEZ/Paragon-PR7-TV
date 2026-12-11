@@ -1568,13 +1568,63 @@ def watch_screen_thread(timer_ms=100, report=None, view=None, playing=lambda: Fa
             late = time.monotonic() - beat[0] - timer_ms / 1000.0
             if late > STALL_SECONDS:
                 if caught is None:
-                    frame = sys._current_frames().get(main_id)
-                    caught = (time.monotonic() - late, "".join(traceback.format_stack(frame)[-12:]) if frame else "?")
+                    # (not `frame`: that name is the picture's above; as one name it stopped this thread at its
+                    # first look, 0.0.67-0.0.78)
+                    stack = sys._current_frames().get(main_id)
+                    caught = (time.monotonic() - late, "".join(traceback.format_stack(stack)[-12:]) if stack else "?")
             elif caught is not None:
                 report(time.monotonic() - caught[0], caught[1])
                 caught = None
     threading.Thread(target=watch, name="screen watchdog", daemon=True).start()
     return timer
+
+class FramePacing:
+    """How smoothly the screen moves (the owner, 2026-12-11: "not as fluid as LibreELEC"): while something moves
+    (frames coming at the screen's full rate), a frame that comes more than half a refresh late is a hitch. Once a
+    minute with a second or more of movement, the log says how many frames moved and how many came late ("screen
+    smoothness: ..."). Video on its own (24-30 frames a second) isn't full rate and isn't counted."""
+
+    EVERY = 60.0
+
+    def __init__(self, refresh_hz=60.0, clock=time.monotonic, report=None):
+        self.step = 1.0 / (refresh_hz if refresh_hz and refresh_hz > 1 else 60.0)
+        self.clock = clock
+        self.report = report or (lambda text: logging.getLogger("pr7tv.watchdog").info("%s", text))
+        self.last = None
+        self.full_rate = False
+        self.since = clock()
+        self.frames = self.late = 0
+        self.worst = 0.0
+
+    def frame(self):
+        now = self.clock()
+        if self.last is not None:
+            gap = now - self.last
+            if self.full_rate and gap < 0.25:            # moving: this frame should have come one refresh on
+                self.frames += 1
+                if gap > self.step * 1.5:
+                    self.late += 1
+                    self.worst = max(self.worst, gap)
+            self.full_rate = gap < self.step * 1.25
+        self.last = now
+        if now - self.since >= self.EVERY:
+            if self.frames * self.step >= 1.0:
+                self.report("screen smoothness: %d frames while moving in the last %d s, %d late (%.1f%%)%s"
+                            % (self.frames, round(now - self.since), self.late, 100.0 * self.late / self.frames,
+                               ", the worst %d ms" % round(self.worst * 1000) if self.late else ""))
+            self.since = now
+            self.frames = self.late = 0
+            self.worst = 0.0
+
+
+def watch_frame_pacing(view):
+    """FramePacing on the window's frames (on the thread that draws them)."""
+    screen = view.screen() or QGuiApplication.primaryScreen()
+    pacing = FramePacing(screen.refreshRate() if screen else 60.0)
+    view.frameSwapped.connect(pacing.frame, Qt.ConnectionType.DirectConnection)
+    logging.getLogger("pr7tv.watchdog").info("screen: %.2f Hz", 1.0 / pacing.step)
+    return pacing
+
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="pr7tv", description="Paragon PR7-TV")
@@ -1619,6 +1669,7 @@ def main(argv=None):
         app.timers.append(timer)
     app.timers.append(watch_screen_thread(view=app.view, playing=lambda: bool(app.player.path)
                                           and not app.player.is_paused()))
+    app.pacing = watch_frame_pacing(app.view)
     if not args.start_off and app.plan_has_it_on():
         app.turn_on()
     return qt.exec()
