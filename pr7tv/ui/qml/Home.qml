@@ -66,8 +66,9 @@ Item {
             NumberAnimation { target: menu; property: "y"; from: 35; to: 0; duration: 300; easing.type: Easing.OutQuad }
             NumberAnimation { target: menu; property: "opacity"; duration: 200 }
         },
-        Transition {
+        Transition {    // CommonHiddenEffectTwo: down 35 over 300 ms (quadratic out) as it fades over 200
             from: "open"
+            NumberAnimation { target: menu; property: "y"; from: 0; to: 35; duration: 300; easing.type: Easing.OutQuad }
             NumberAnimation { target: menu; property: "opacity"; duration: 200 }
         }
     ]

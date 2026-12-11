@@ -78,7 +78,7 @@ Item {
                                 source: root.art("buttons/focus.png")
                             }
                             Label {
-                                x: 10; width: 427; height: 47; font: 26 / 1.5; color: "black"
+                                x: 10; width: 427; height: 47; font: 26 / 1.5; color: "black"; scroll: true; scrollSpeed: 20
                                 shadow: parent.listFocused ? "transparent" : "#99000000"
                                 valign: Text.AlignVCenter; text: modelData; visible: parent.focused
                             }

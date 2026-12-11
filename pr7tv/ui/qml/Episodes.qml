@@ -53,7 +53,7 @@ Item {
                         property bool focused: index === (root.view.season_offset || 0) + (root.view.season_cursor || 0)
                         RowBack { focused: parent.focused }
                         Label {
-                            x: 40; y: 5; width: 350; height: 70; font: 36; valign: Text.AlignVCenter
+                            x: 40; y: 5; width: 350; height: 70; font: 36; valign: Text.AlignVCenter; scroll: parent.focused
                             color: parent.focused ? "black" : "#aaffffff"; text: modelData.label
                         }
                         Label {
@@ -84,11 +84,11 @@ Item {
                         property bool focused: index === (root.view.episode_offset || 0) + (root.view.episode_cursor || 0)
                         RowBack { focused: parent.focused }
                         Label {
-                            x: 40; y: 5; width: 350; height: 70; font: 36; valign: Text.AlignVCenter
+                            x: 40; y: 5; width: 350; height: 70; font: 36; valign: Text.AlignVCenter; scroll: parent.focused
                             color: parent.focused ? "black" : "#aaffffff"; text: modelData.year
                         }
                         Label {
-                            x: 150; y: 5; width: 600; height: 70; font: 36; valign: Text.AlignVCenter
+                            x: 150; y: 5; width: 600; height: 70; font: 36; valign: Text.AlignVCenter; scroll: parent.focused
                             color: parent.focused ? "black" : "#ccffffff"; text: modelData.label
                         }
                         // the quality icon (special://skin/media/logos/bluray.png) isn't in the skin: nothing
@@ -107,6 +107,7 @@ Item {
         }
         Label {
             x: 1015; y: 307; width: 825; height: 435; font: 22; color: "#ccffffff"; wrap: true
+            autoscroll: true; scrollDelay: 3000; scrollTime: 2000; scrollRepeat: 10000
             text: root.view.plot || ""
         }
     }

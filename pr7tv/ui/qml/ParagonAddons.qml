@@ -27,16 +27,21 @@ Item {
         }
         Item {
             x: 100; y: 269; width: 450; height: 190; clip: true
-            Repeater {
-                model: root.view.rows || []
+            // grouplist 9000: glides 200 ms to keep the focused one in view; rows by count
+            Item {
+              y: -(root.view.offset || 0)
+              Behavior on y { NumberAnimation { duration: 200 } }
+              Repeater {
+                model: root.view.rows ? root.view.rows.length : 0
                 Item {
-                    y: modelData.y; width: 450; height: modelData.kind === "radio" ? 50 : 42
+                    readonly property var modelData: root.view.rows[index] || ({})
+                    y: (modelData.y || 0) + (root.view.offset || 0); width: 450; height: modelData.kind === "radio" ? 50 : 42
                     BorderImage { anchors.fill: parent; visible: modelData.focused; source: root.art("buttons/focus.png") }
                     Label {
                         x: modelData.kind === "radio" ? 40 : 70; width: 330; height: parent.height
                         font: (modelData.kind === "radio" ? 32 : 28) / 1.5; valign: Text.AlignVCenter
                         color: modelData.focused ? "black" : modelData.kind === "radio" ? "white" : "#77ffffff"
-                        text: modelData.label
+                        text: modelData.label || ""
                     }
                     Image {
                         visible: modelData.kind === "radio"
@@ -46,6 +51,7 @@ Item {
                                                       : "buttons/radio_button_off_fo.png")
                     }
                 }
+              }
             }
         }
     }

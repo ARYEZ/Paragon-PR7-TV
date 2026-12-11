@@ -40,7 +40,7 @@ Item {
 
         Image { anchors.fill: parent; source: root.art("CONFIRM BG.png") }   // BackgroundItems11
         Label {
-            x: 20; y: 205; width: 625; height: 30; font: 70 / 1.5; shadow: "black"
+            x: 20; y: 205; width: 625; height: 30; font: 70 / 1.5; shadow: "black"; scroll: true; scrollSpeed: 20
             align: Text.AlignHCenter; valign: Text.AlignVCenter; text: root.view.heading || ""
         }
         // Kodi's progress dialog (the same window): the busy ring at (800, 208), 300 x 300, its two rings turning
@@ -71,6 +71,7 @@ Item {
         }
         Label {     // textbox 9: its group sits at (-5, 350), the box 20 right and 81 up from there
             x: 15; y: 269; width: 615; height: 200; font: 30 / 1.5; color: "#99ffffff"; wrap: true
+            autoscroll: true; scrollTime: 3000; scrollDelay: 4000; scrollRepeat: 5000
             align: Text.AlignHCenter; text: root.view.text || ""
         }
 

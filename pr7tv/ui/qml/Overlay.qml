@@ -53,7 +53,7 @@ Item {
         }
         Label {
             visible: !root.channel99
-            x: 590; y: 728; width: 1290; height: 45; font: 90; shadow: "black"; valign: Text.AlignVCenter
+            x: 590; y: 728; width: 1290; height: 45; font: 90; shadow: "black"; valign: Text.AlignVCenter; scroll: true
             text: root.view.music ? root.view.music.title : ""
         }
         Label {
@@ -100,8 +100,15 @@ Item {
 
     // ---- paused ------------------------------------------------------------------------------------
     Item {
+        id: pausedGroup
         anchors.fill: parent
-        visible: !!(root.view.on && root.view.paused)
+        // group 104: fades in and out over 200 ms (Visible / Hidden), still showing its picture as it goes
+        property bool shown: !!(root.view.on && root.view.paused)
+        property string picture: ""
+        onShownChanged: if (shown) picture = root.view.art || root.view.logo || ""
+        opacity: shown ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 200 } }
         // From skin.paragon: Kodi looks in the skin's media before the add-on's.
         Image { anchors.fill: parent; source: root.art("CHANNEL PAUSED BG.png") }
         // No heights in the window: the Paragon skin's default label (height 30, centred) fills them in.
@@ -124,7 +131,7 @@ Item {
         Image {
             x: 1010; y: 300; width: 835; height: 470
             fillMode: Image.PreserveAspectFit
-            source: root.view.on ? root.file(root.view.art || root.view.logo) : ""
+            source: pausedGroup.shown ? root.file(root.view.art || root.view.logo) : root.file(pausedGroup.picture)
         }
     }
 
@@ -140,7 +147,7 @@ Item {
             opacity: 0.95
         }
         Label {
-            x: 593; y: 829; width: 1340; height: 40; font: 50; shadow: "black"; valign: Text.AlignVCenter
+            x: 593; y: 829; width: 1340; height: 40; font: 50; shadow: "black"; valign: Text.AlignVCenter; scroll: true
             text: root.view.coming_up ? root.view.coming_up.title : ""
         }
     }
@@ -162,7 +169,7 @@ Item {
             source: root.art("faded.png")
         }
         Label {
-            x: 593; y: 829; width: 1340; height: 40; font: 50; shadow: "black"; valign: Text.AlignVCenter
+            x: 593; y: 829; width: 1340; height: 40; font: 50; shadow: "black"; valign: Text.AlignVCenter; scroll: true
             text: root.favorite ? root.favorite.title : ""
         }
         Image {   // the show's channel's logo, faint (no aspectratio: stretched)

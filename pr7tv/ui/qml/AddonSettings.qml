@@ -41,10 +41,16 @@ Item {
         // the categories
         Item {
             x: 100; y: 270; width: 652; height: 185; clip: true
-            Repeater {
-                model: root.view.sections || []
+            // a grouplist: it glides to keep the focused one in view (Kodi's default 200 ms); made by count, so a
+            // key press changes what the rows show rather than making them again
+            Item {
+              y: -(root.view.sectionsOffset || 0)
+              Behavior on y { NumberAnimation { duration: 200 } }
+              Repeater {
+                model: root.view.sections ? root.view.sections.length : 0
                 Item {
-                    y: index * 47 - (root.view.sectionsOffset || 0); width: 450; height: 45
+                    readonly property var modelData: root.view.sections[index] || ({})
+                    y: index * 47; width: 450; height: 45
                     readonly property bool lit: modelData.focused || modelData.current
                     opacity: modelData.current && !modelData.focused ? 0.5 : 1
                     BorderImage {
@@ -53,20 +59,26 @@ Item {
                     }
                     Label {
                         x: 40; width: 410; height: 45; font: 32 / 1.5; valign: Text.AlignVCenter
-                        color: parent.lit ? "black" : "white"; text: modelData.label
+                        color: parent.lit ? "black" : "white"; text: modelData.label || ""
                     }
                 }
+              }
             }
         }
 
         // the settings
         Item {
             x: 698; y: 200; width: 515; height: 303; clip: true
-            Repeater {
-                model: root.view.rows || []
+            // a grouplist, as the categories: glides 200 ms; rows by count
+            Item {
+              y: -(root.view.scroll ? root.view.scroll.offset : 0)
+              Behavior on y { NumberAnimation { duration: 200 } }
+              Repeater {
+                model: root.view.rows ? root.view.rows.length : 0
                 Item {
-                    y: modelData.y; width: 515; height: modelData.kind === "lsep" ? 50 : modelData.kind === "sep" ? 0 : 40
-                    readonly property var row: modelData
+                    readonly property var row: root.view.rows[index] || ({ kind: "sep", y: 0 })
+                    y: row.y + (root.view.scroll ? root.view.scroll.offset : 0)
+                    width: 515; height: row.kind === "lsep" ? 50 : row.kind === "sep" ? 0 : 40
                     readonly property bool control: row.kind !== "lsep" && row.kind !== "sep"
                     BorderImage {
                         anchors.fill: parent; visible: parent.control
@@ -138,6 +150,7 @@ Item {
                         }
                     }
                 }
+              }
             }
         }
         BorderImage {       // the scrollbar's background

@@ -310,7 +310,9 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   busy; "waiting" = requests queued in the browser).
 - **Fluidity** (owner, 2026-12-11: "not as fluid as LibreELEC"): QSG_RENDER_LOOP=basic (needed for mpv) advances
   animations on Qt's 16 ms timer (no animation driver in the basic loop; Qt 6.8 qsgrenderloop.cpp), not per vsync.
-  0.0.79: FramePacing logs "screen smoothness: ..." each minute with movement. Skin-vs-QML animation audit pending.
+  0.0.79: FramePacing logs "screen smoothness: ..." each minute with movement. 0.0.80: the skin-vs-QML audit's gaps
+  (guide fade + stable cells, toast, select ListFocusAnimation, grouplist glides, panel, paused, marquees). Still
+  open from the audit: async image decoding (no Image uses asynchronous/sourceSize outside Channel 99), Keyboard grid.
 - **Flows started with the television off must set off_dialog** (App.redraw drops dialog/flow otherwise): Update All
   Boxes Now didn't (0.0.61-0.0.77), so its question vanished; tests of such flows should redraw before asserting.
 - **Satellite wakes on channel 99** (owner, 2026-12-11): all satellite presets' phases 5/7/9 EnableChannel=true,

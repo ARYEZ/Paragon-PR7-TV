@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.0.80
+
+The skin's animations that PR7-TV was missing (the owner: "not as fluid as LibreELEC"; each checked against
+skin.paragon and Paragon TV's window files, and Kodi 17's source where it decides):
+
+- **The guide** fades in and out over 200 ms (EPG.xml), showing what it showed as it goes; its cells are kept from one
+  key press to the next instead of all being made again; the focused show's title and cell scroll along when too
+  long, and the plot scrolls up (4 s a line, after 6 s).
+- **Notices** slide up 35 and fade in, and slide down and out (NotificationsAnimations); long ones scroll along.
+- **The select lists' highlight** comes in from the way the focus moved, fading up with a little overshoot, 250 ms
+  (ListFocusAnimation: Kodi 17 keeps the first of its two definitions); the focused row scrolls when too long.
+- **The settings window and Paragon Add-ons** glide their lists (200 ms) instead of jumping, and keep their rows.
+- **The playback panel** slides and fades in and out, and away while the slider pop-up is up (CommonDialogsAnimation).
+- **The paused screen** fades in and out (200 ms).
+- **The home menu** slides down as well as fading when it goes.
+- **Scrolling text** on the focused rows of On Demand, the season and episode lists, the yes/no box, and the
+  coming-up, favorite and music titles; plots and long messages scroll up. Scrolling text is clipped as Kodi clips
+  it (to the text's height, not the label's box), so a big font in a short label isn't cut off.
+
 ## 0.0.79
 
 - **How smoothly the screen moves, in the log** (the owner: "not as fluid as LibreELEC"): once a minute with

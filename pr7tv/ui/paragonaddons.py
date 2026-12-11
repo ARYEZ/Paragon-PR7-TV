@@ -53,6 +53,6 @@ class ParagonAddons:
         self.open = False
 
     def view(self):
-        return {"open": self.open, "rows": [
+        return {"open": self.open, "offset": self.offset, "rows": [
             {"kind": kind, "label": label, "y": self._y(i) - self.offset, "focused": i == self.focus,
              "on": addon in INSTALLED} for i, (kind, label, addon) in enumerate(ROWS)]}

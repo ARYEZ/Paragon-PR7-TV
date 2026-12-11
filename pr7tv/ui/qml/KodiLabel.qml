@@ -25,6 +25,7 @@ Item {
     // <scroll>true</scroll>: text wider than the label runs right to left (Kodi's CScrollInfo: 60 px a second,
     // the text, the suffix and the text again, a pause of about a second each time round)
     property bool scroll: false
+    property real scrollSpeed: 40           // <scrollspeed>, skin units a second (720p: 1.5 px here); Kodi's default 60 px
     property string scrollSuffix: " | "
     // a textbox's <autoscroll time delay repeat>: after `delay` ms it moves up a line every `time` ms until the
     // last line shows, waits `repeat` ms and starts again from the top
@@ -81,15 +82,19 @@ Item {
         visible: !label.scrolling
     }
 
-    // the marquee
+    // the marquee, clipped as Kodi clips scrolling text (CGUIFont::ClippedRegionIsEmpty): to the label's width, and
+    // up and down from the text's top for a line and a cell, not to the label's box (a big font in a short label
+    // isn't cut off)
     Item {
+        id: marqueeBox
         visible: label.scrolling
-        width: label.width; height: label.height
+        y: label.lineBaseline - label.ascent
+        width: label.width; height: label.lineStep + label.cell
         clip: true
         Text {
             id: marquee
             property real offset: 0
-            x: -offset; y: main.y
+            x: -offset; y: main.y - marqueeBox.y
             text: label.text + label.scrollSuffix + label.text
             color: label.color; font: main.font; renderType: main.renderType
         }
@@ -101,7 +106,7 @@ Item {
             PauseAnimation { duration: 1000 }
             NumberAnimation {
                 target: marquee; property: "offset"; from: 0; to: loop.advanceWidth
-                duration: loop.advanceWidth / 60 * 1000
+                duration: loop.advanceWidth / (label.scrollSpeed * 1.5) * 1000
             }
         }
         TextMetrics { id: loop; font: main.font; text: label.text + label.scrollSuffix }

@@ -9,13 +9,15 @@ Item {
     id: root
     width: 1920
     height: 1080
-    visible: !!view.open
+    visible: !!view.open || panel.opacity > 0
 
     property var view: ({ open: false })
+    property var drawn: ({ open: false })     // what it showed last, while the panel slides away
+    onViewChanged: if (view && view.open) drawn = view
     property string media: ""
     property string fontFamily: "Bebas Neue"
 
-    readonly property var page: view.page || ({ open: false })
+    readonly property var page: drawn.page || ({ open: false })
     readonly property var popup: view.popup || ({ open: false })
     property var shownPopup: ({})             // kept while it fades away
     onPopupChanged: if (popup.open) shownPopup = popup
@@ -32,7 +34,21 @@ Item {
         // ---- the panel ------------------------------------------------------------------------
         Image { anchors.fill: parent; source: root.art("SETTINGS1 BG.png") }
         Item {
-            visible: !root.popup.open && !popupBox.visible
+            // the panel's buttons (IncludesOSD's group, CommonDialogsAnimation): in from 35 above as the window
+            // opens and back up as it closes; down 35 and out while the slider pop-up is up, and back
+            id: panel
+            opacity: 0
+            y: -35
+            states: [
+                State { name: "shown"; when: !!root.view.open && !root.popup.open
+                        PropertyChanges { target: panel; opacity: 1; y: 0 } },
+                State { name: "hidden"; when: !!root.view.open && !!root.popup.open
+                        PropertyChanges { target: panel; opacity: 0; y: 35 } }
+            ]
+            transitions: Transition {
+                NumberAnimation { target: panel; property: "y"; duration: 300; easing.type: Easing.OutQuad }
+                NumberAnimation { target: panel; property: "opacity"; duration: 200 }
+            }
             Label {   // label 999 at (15 + 60, 170 + 33); a label's textoffsetx moves left-aligned text
                 x: 75 + 40; y: 203; width: 585 - 40; height: 45; font: 70 / 1.5
                 valign: Text.AlignVCenter; text: "playback settings"
@@ -41,7 +57,7 @@ Item {
                 model: ["Video", "Audio"]
                 Item {
                     x: 115; y: 270 + 50 * index; width: 285; height: 45
-                    property bool focused: root.view.focus === (index === 0 ? "video" : "audio")
+                    property bool focused: root.drawn.focus === (index === 0 ? "video" : "audio")
                     Image {
                         anchors.fill: parent; visible: !parent.focused
                         source: root.art("buttons/catbullet_nofo.png")
@@ -62,7 +78,7 @@ Item {
         // ---- a settings page ------------------------------------------------------------------
         Item {
             width: 1280; height: 720
-            visible: !!root.page.open && !root.popup.open && !popupBox.visible
+            visible: !!root.view.open && !!root.page.open && !root.popup.open && !popupBox.visible
             Image { anchors.fill: parent; source: root.art("SETTINGS1 BG.png") }
             Label {
                 x: 44; y: 200; width: 584; height: 40; font: 70 / 1.5; shadow: "#99000000"
