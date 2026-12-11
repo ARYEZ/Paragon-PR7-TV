@@ -13,7 +13,7 @@ It installs two ways, from the same code with the same settings and channels:
 
 A box moves between the two without rebuilding anything, and master / satellite boxes work the same either way.
 
-**Status: 0.0.74: the television, its screens and the day plan; the first standalone image (being tested).**
+**Status: 0.0.75: the television, its screens and the day plan; the first standalone image (being tested).**
 
 | Done | |
 |---|---|
@@ -42,7 +42,7 @@ A box moves between the two without rebuilding anything, and master / satellite 
 | On Demand | Kodi's file browser over the video shares; the picked file plays as Special Programming |
 | Playback | The playback settings panel: zoom, volume amplification, audio offset and stream, passthrough, subtitles, set as default |
 | Favorites | Favorite shows: the pop-up 60 seconds before one starts, adding from the library, upcoming airings |
-| Home screen | skin.paragon's home screen while the TV is off: the clock, the date and the menu under the PARAGON TV mark; Paragon TV starts the TV, Settings / LibreELEC the box's settings (updates, restart, shut down, about) |
+| Home screen | skin.paragon's home screen while the TV is off: the clock, the date and the menu under the PARAGON TV mark; Paragon TV starts the TV, Settings the box's settings (updates, restart, shut down, about) |
 | Paragon Home | The owner's smart-home add-on, from its own code, on the master: its web remote (TV tab, lights, plugs, scenes, sequences) and playback lighting, with PR7-TV as the television |
 | Standalone image | A USB stick that installs PR7-TV on a box, keeping the Paragon TV that was on it; the box starts straight into PR7-TV and updates itself (see below) |
 

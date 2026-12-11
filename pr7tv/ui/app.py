@@ -276,7 +276,7 @@ class App:
                 self.notify("Paragon Home isn't set up on this box", heading="Paragon Home")
             else:
                 self.paragon_home.open_panel()
-        elif chosen in ("settings", "libreelec"):
+        elif chosen == "settings":
             self.off_dialog = True
             self.start_flow(self._box_settings())
         else:

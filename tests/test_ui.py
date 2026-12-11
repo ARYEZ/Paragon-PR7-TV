@@ -453,8 +453,10 @@ for _ in range(5):
     clock[0] += 0.1
     app.redraw()
 assert app.dialog is None and app.artwork is None
-app.key(Qt.Key.Key_Down, ""); app.key(Qt.Key.Key_Down, ""); app.key(Qt.Key.Key_Down, ""); app.redraw()
-assert home()["label"] == "Settings"                       # round the menu
+app.key(Qt.Key.Key_Down, ""); app.redraw()
+assert home()["label"] == "Paragon Add-ons"
+app.key(Qt.Key.Key_Down, ""); app.redraw()
+assert home()["label"] == "Settings"                       # round the menu (no LibreELEC item since 0.0.75)
 app.key(Qt.Key.Key_Return, ""); app.redraw()
 assert app.dialog is not None and app.dialog.view()["heading"] == "Settings"
 app.key(Qt.Key.Key_Escape, "")

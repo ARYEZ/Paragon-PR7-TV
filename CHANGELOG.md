@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.75
+
+- **The LibreELEC item is off the home menu** (the owner): Settings still opens the box's own settings, which is all
+  it did. The menu is now Settings, Paragon TV, Paragon Home, Paragon Paradex, Paragon Add-ons.
+
 ## 0.0.74
 
 - **On Demand's scrollbar turns a page a press**, as Kodi's does (GUIScrollBarControl::Move: offset += steps x page
