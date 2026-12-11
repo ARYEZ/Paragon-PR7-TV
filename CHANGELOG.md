@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.77
+
+- `python -m pr7tv.system.setting NAME=VALUE ...`: changes Paragon TV settings on a box from the command line, with
+  PR7-TV stopped while the file changes (it writes the file back from memory) and started again. A name Paragon TV
+  doesn't have changes nothing. For the owner's satellites: every wake but the first on channel 99.
+
 ## 0.0.76
 
 - **The channel bug uses Paragon TV's ChannelBug folder** (cache/ChannelBug, carried over with the rest of Paragon

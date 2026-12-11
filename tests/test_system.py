@@ -552,3 +552,30 @@ def test_the_key_tool_prints_what_a_device_sends(tmp_path, capsys, monkeypatch):
     out = capsys.readouterr().out
     assert "Some USB Remote" in out and "KEY_OK" in out and "code 352 down" in out and "code 352 up" in out
     assert "KEY_UP" in out and "code 103 down" in out
+
+
+def test_the_setting_tool(tmp_path, capsys):
+    """pr7tv.system.setting: Paragon TV settings changed with PR7-TV stopped meanwhile; a name Paragon TV doesn't
+    have changes nothing."""
+    from pr7tv.engine.config import read_settings_file, write_settings_file
+    from pr7tv.system import setting
+    write_settings_file(str(tmp_path / "settings.xml"), {"SigmaPhase5StartChannel": "1", "SatelliteMode": "true"})
+    ran = []
+
+    def run(command, **kwargs):
+        ran.append(command[1])
+        return subprocess.CompletedProcess(command, 0)
+
+    assert setting.main(["SigmaPhase5StartChannel=99", "ZetaPhase9EnableChannel=true", "SatelliteMode=true"],
+                        data=str(tmp_path), run=run) == 0
+    values = read_settings_file(str(tmp_path / "settings.xml"))
+    assert values["SigmaPhase5StartChannel"] == "99" and values["ZetaPhase9EnableChannel"] == "true"
+    assert values["SatelliteMode"] == "true"
+    assert ran == ["is-active", "stop", "start"]
+    out = capsys.readouterr().out
+    assert "SigmaPhase5StartChannel: 1 -> 99" in out and "1 setting(s) changed" in out   # Zeta 9 was on already
+    ran.clear()
+    assert setting.main(["SigmaPhase5StartChanel=3"], data=str(tmp_path), run=run) == 1          # a typo
+    assert read_settings_file(str(tmp_path / "settings.xml"))["SigmaPhase5StartChannel"] == "99"
+    assert ran == ["is-active", "stop", "start"] and "not a Paragon TV setting" in capsys.readouterr().out
+    assert setting.main(["oops"], data=str(tmp_path), run=run) == 2
