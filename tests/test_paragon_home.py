@@ -673,3 +673,36 @@ def test_waiting_for_the_next_request_isnt_counted(caplog, monkeypatch):
 
     Quick(Conn(), ("10.0.0.199", 5000), None)
     assert not any("web remote:" in r.getMessage() for r in caplog.records), [r.getMessage() for r in caplog.records]
+
+
+def test_the_web_remote_page_reports_what_the_browser_saw(caplog):
+    """runner.probe_page: the page as served carries the probe, and its reports go to the log."""
+    import types
+    from pr7tv.paragonhome import runner
+    answered = []
+
+    class Handler:
+        def _post(self, path):
+            answered.append(path)
+
+        def _custom_header(self):
+            return True
+
+        def _body(self):
+            return {"what": "keys", "gap": 2100, "late": 2080}
+
+        def _send(self, status, body, content_type):
+            answered.append(status)
+
+        def _send_json(self, status, payload):
+            answered.append(status)
+
+    remote = types.SimpleNamespace(PAGE="<html><body>remote</body></html>", _Handler=Handler)
+    runner.probe_page(remote)
+    runner.probe_page(remote)                                   # once only
+    assert remote.PAGE.count("/pr7/report") == 1 and remote.PAGE.endswith("</script>\n</body></html>")
+    Handler()._post("/pr7/report")
+    Handler()._post("/api/action")                              # everything else as it was
+    assert answered == [204, "/api/action"]
+    assert any("web remote (the browser's side):" in r.getMessage() and '"late": 2080' in r.getMessage()
+               for r in caplog.records)

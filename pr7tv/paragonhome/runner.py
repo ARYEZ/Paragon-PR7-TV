@@ -52,6 +52,82 @@ def time_requests(slow=0.5):
     handler.handle_one_request = timed
 
 
+# Added to the web remote's page as it's served (the add-on's file stays as it was): what the browser saw while a key
+# was held, sent to /pr7/report and written to the log. For the owner's freezes (2026-12-11: no presses reached the
+# box for 2.1 s every ~12 s while Down was held on the PC's keyboard in Chrome, and none waited inside the box).
+PAGE_PROBE = """<script>
+(function () {
+  var send = window.fetch, longs = [], waiting = 0, lastKey = 0, lastSend = 0, held = false, said = 0;
+  function report(what) {
+    if (said++ > 40) { return; }
+    try {
+      send('/pr7/report', {method: 'POST', credentials: 'same-origin', body: JSON.stringify(what),
+                           headers: {'X-Paragon-Remote': '1', 'Content-Type': 'application/json'}});
+    } catch (e) {}
+  }
+  try {
+    new PerformanceObserver(function (list) {
+      list.getEntries().forEach(function (e) { longs.push([Math.round(e.startTime), Math.round(e.duration)]); });
+      if (longs.length > 50) { longs.splice(0, longs.length - 50); }
+    }).observe({entryTypes: ['longtask']});
+  } catch (e) {}
+  function busy(since) {
+    return longs.filter(function (l) { return l[0] + l[1] >= since; });
+  }
+  document.addEventListener('keydown', function (event) {
+    var now = performance.now();
+    if (event.repeat && held && now - lastKey > 1000) {
+      report({what: 'keys', gap: Math.round(now - lastKey), late: Math.round(now - event.timeStamp), waiting: waiting,
+              busy: busy(lastKey), hidden: document.hidden, focus: (document.activeElement || {}).tagName || ''});
+    }
+    held = true;
+    lastKey = now;
+  }, true);
+  document.addEventListener('keyup', function () { held = false; }, true);
+  window.fetch = function (url) {
+    var answer = send.apply(this, arguments);
+    if (String(url).indexOf('/api/action') >= 0) {
+      var at = performance.now();
+      if (held && lastSend && at - lastSend > 1000) {
+        report({what: 'sends', gap: Math.round(at - lastSend), waiting: waiting, busy: busy(lastSend)});
+      }
+      lastSend = at;
+      waiting++;
+      answer.then(function () {
+        waiting--;
+        var took = performance.now() - at;
+        if (took > 1000) { report({what: 'answer', took: Math.round(took), waiting: waiting}); }
+      }, function () { waiting--; report({what: 'failed', after: Math.round(performance.now() - at)}); });
+    }
+    return answer;
+  };
+})();
+</script>
+"""
+
+
+def probe_page(remote):
+    """The web remote's page (remote.PAGE) with PAGE_PROBE in it, and /pr7/report on its server: each report is
+    written to the log as "web remote (the browser's side): {...}"."""
+    import json
+    log = logging.getLogger("pr7tv.paragonhome")
+    if "/pr7/report" in remote.PAGE:
+        return
+    remote.PAGE = remote.PAGE.replace("</body>", PAGE_PROBE + "</body>", 1)
+    handler = remote._Handler
+    post = handler._post
+
+    def _post(self, path):
+        if path != "/pr7/report":
+            return post(self, path)
+        if not self._custom_header():
+            return self._send_json(403, {"ok": False, "message": "Missing header"})
+        report = self._body() or {}
+        log.warning("web remote (the browser's side): %s", json.dumps(report, sort_keys=True)[:800])
+        return self._send(204, "", "text/plain")
+    handler._post = _post
+
+
 def watch_process(seconds=1.0):
     """Paragon Home's process held up (no Python thread able to run for `seconds`: one holding on, or the process
     stopped) has every thread's stack written to the log by faulthandler, which doesn't need Python to be free; and
@@ -103,6 +179,12 @@ def main(argv=None):
     kodi.install(modules)
     threading.Thread(target=client.events, args=(deliver, stop), name="app events", daemon=True).start()
     sys.path.insert(0, os.path.join(args.addon, "resources", "lib"))
+    if args.script == "service.py":
+        try:
+            import remote
+            probe_page(remote)
+        except Exception as error:      # noqa: BLE001 - a probe isn't worth the web remote
+            logging.getLogger("pr7tv.paragonhome").warning("web remote: no page probe: %s", error)
     os.makedirs(os.path.join(args.storage, ".kodi", "userdata", "addon_data", kodi.HOME_ID), exist_ok=True)
     script = os.path.join(args.addon, args.script)
     sys.argv = [script] + list(args.arguments)

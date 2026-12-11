@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.73
+
+- The web remote's page, as PR7-TV serves it, measures what the browser saw while a key is held and reports it to
+  the box's log ("web remote (the browser's side): ..."): a gap in the key presses, how late the page was in handling
+  the key after the gap (the page busy), requests still waiting for an answer, and the page's long tasks. The owner's
+  0.0.72 log: presses stopped for 2.1 s every 6-15 s while Down was held on the PC's keyboard in Chrome, and none
+  waited inside the box. (Paragon Home's own page file is unchanged; the probe is added as it's served.)
+
 ## 0.0.72
 
 - The web remote's request timing (0.0.71) counts from the request's arrival: on a kept-open connection 0.0.71 also
