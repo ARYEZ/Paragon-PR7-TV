@@ -600,3 +600,38 @@ def test_a_gap_in_a_held_buttons_keys_is_logged(caplog):
         gaps.note()
     held = [r.getMessage() for r in caplog.records if "no keys reached" in r.getMessage()]
     assert held == ["web remote: no keys reached PR7-TV for 2.5 s in the middle of a held button"]
+
+
+def test_slow_web_remote_requests_are_logged(caplog):
+    import http.server
+    import io
+    import time
+    from pr7tv.paragonhome import runner
+    original = http.server.BaseHTTPRequestHandler.handle_one_request
+    try:
+        runner.time_requests(slow=0.1)
+
+        class Slow(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                time.sleep(0.15)
+                self.send_response(200)
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        class Conn:
+            def __init__(self):
+                self.rfile = io.BytesIO(b"POST /api/action HTTP/1.0\r\n\r\n")
+                self.out = io.BytesIO()
+
+            def makefile(self, mode, *args, **kwargs):
+                return self.rfile if "r" in mode else self.out
+
+            def sendall(self, data):
+                self.out.write(data)
+
+        Slow(Conn(), ("10.0.0.199", 5000), None)
+        assert any("web remote: POST /api/action took" in r.getMessage() for r in caplog.records), caplog.records
+    finally:
+        http.server.BaseHTTPRequestHandler.handle_one_request = original

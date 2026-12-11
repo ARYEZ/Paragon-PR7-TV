@@ -20,6 +20,29 @@ from . import kodi
 from .bridge import Client
 
 
+def time_requests(slow=0.5):
+    """Each request to Paragon Home's web server (the web remote) that takes `slow` seconds or more, from its first
+    line arriving to its answer sent, is written to the log with its path: for the owner's web remote freezes
+    (2026-12-11; the box answered PR7-TV's part in time). Around the add-on's handler, which stays as it was."""
+    import http.server
+    import time
+    log = logging.getLogger("pr7tv.paragonhome")
+    handle = http.server.BaseHTTPRequestHandler.handle_one_request
+    if getattr(handle, "timed", False):
+        return
+
+    def timed(self):
+        started = time.monotonic()
+        try:
+            return handle(self)
+        finally:
+            took = time.monotonic() - started
+            if took >= slow and getattr(self, "path", None):
+                log.warning("web remote: %s %s took %.1f s on the box", getattr(self, "command", "?"), self.path, took)
+    timed.timed = True
+    http.server.BaseHTTPRequestHandler.handle_one_request = timed
+
+
 def watch_process(seconds=1.0):
     """Paragon Home's process held up (no Python thread able to run for `seconds`: one holding on, or the process
     stopped) has every thread's stack written to the log by faulthandler, which doesn't need Python to be free; and
@@ -59,6 +82,7 @@ def main(argv=None):
     except (AttributeError, ValueError, RuntimeError):
         pass
     watch_process()
+    time_requests()
 
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())

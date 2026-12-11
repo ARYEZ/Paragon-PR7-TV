@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.71
+
+- Paragon Home's web server (the web remote) writes to the log each request that takes half a second or more on the
+  box, with its path ("web remote: POST /api/action took 2.4 s on the box"): for the owner's web remote freezes
+  (every ~12 s for 2-3 s while scrolling On Demand; the physical remote scrolls smoothly).
+
 ## 0.0.70
 
 - `python -m pr7tv.system.keys [SECONDS]`: lists the box's input devices and prints every button press as the kernel

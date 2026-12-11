@@ -298,6 +298,10 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
 - **Remote buttons** (owner, 2026-12-10: bedroom USB remote + dongle, only volume works): `system/keys.py` prints
   raw evdev key codes per device (X drops codes > 247: KEY_OK 352, KEY_CHANNELUP 402, KEY_INFO 358, KEY_EPG 365...).
   Waiting for the owner's output to map them.
+- **Web remote freeze** (owner, 2026-12-11; open): the web remote (from a wired PC) freezes every ~12 s for 2-3 s
+  while scrolling On Demand; the physical USB remote scrolls smoothly. 0.0.67's watchdogs (screen, picture, bridge,
+  Paragon Home's process) logged nothing during freezes. Logs to read next: KeyGaps ("no keys reached ...", 0.0.68)
+  and runner.time_requests ("web remote: <method> <path> took N s on the box", 0.0.71).
 - **Preset notices at launch** (owner, 2026-12-10): App.announce_presets, PRESET_NOTICE_AFTER (30 s) after start
   when scheduling (ptv_preset_timer.run: waitForAbort(30), notify started, sleep 3, notify today's preset); today's
   preset on a thread (a satellite's SSH look-up).
