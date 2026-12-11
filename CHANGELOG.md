@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.76
+
+- **The channel bug uses Paragon TV's ChannelBug folder** (cache/ChannelBug, carried over with the rest of Paragon
+  TV's data): a channel's picture there, made by Paragon TV or put there by hand, is drawn at the skin's 25 %, as
+  Overlay.updateChannelBug did. A channel with nothing there still shows its logo faintly (the same look), and a
+  channel with no logo shows no bug, as before.
+
 ## 0.0.75
 
 - **The LibreELEC item is off the home menu** (the owner): Settings still opens the box's own settings, which is all

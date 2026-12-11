@@ -68,7 +68,8 @@ Item {
         x: 1920 - 240; y: 1080 - 200; width: 235; height: 235
         fillMode: Image.PreserveAspectFit
         source: root.view.on ? root.file(root.view.bug) : ""
-        opacity: 0.1          // Paragon's bug image is 40 % opaque, drawn at 25 %
+        // Paragon TV's bug picture (cache/ChannelBug: the logo 40 % opaque) at the skin's 25 %, or the logo at 10 %
+        opacity: root.view.bug_opacity || 0.1
         visible: source != ""
     }
 

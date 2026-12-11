@@ -123,3 +123,23 @@ def test_music_fanart_is_the_artists_first(tmp_path):
     assert state.music_fanart("x") == str(album / "fanart.jpg")
     (album.parent / "fanart.png").write_bytes(b"")
     assert state.music_fanart("x") == str(album.parent / "fanart.png")
+
+
+def test_paragon_tvs_own_bug_pictures(tmp_path):
+    """The ChannelBug folder's picture for the channel (Paragon TV's cache/ChannelBug), at the skin's 25 %; only for
+    a channel with a logo, as updateChannelBug; without one there, the logo at 10 %."""
+    logos, bugs = tmp_path / "logos", tmp_path / "ChannelBug"
+    logos.mkdir(); bugs.mkdir()
+    (logos / "Animation Elite TV.png").write_bytes(b"")
+    state, tv, player, clock = make({"ShowChannelBug": "true"}, logos=str(logos))
+    state.bugs_dir = str(bugs)
+    view = state.view(clock())
+    assert (view["bug"], view["bug_opacity"]) == (str(logos / "Animation Elite TV.png"), 0.1)
+    (bugs / "Animation Elite TV.png").write_bytes(b"")
+    view = state.view(clock())
+    assert (view["bug"], view["bug_opacity"]) == (str(bugs / "Animation Elite TV.png"), 0.25)
+    (logos / "Animation Elite TV.png").unlink()                     # no logo: no bug, as Paragon TV
+    assert state.view(clock())["bug"] == ""
+    state.show_bug = False
+    (logos / "Animation Elite TV.png").write_bytes(b"")
+    assert state.view(clock())["bug"] == ""

@@ -568,7 +568,8 @@ class App:
             self.player.length_of = self._length_of
         logos = os.path.join(self.station.data_dir, "logos")
         self.state = ScreenState(tv, self.station.config, logos, os.path.join(MEDIA, "icon.png"),
-                                 local_path=self._local_path, artist_of=self._artist_of)
+                                 local_path=self._local_path, artist_of=self._artist_of,
+                                 bugs_dir=os.path.join(self.station.data_dir, "cache", "ChannelBug"))
         self.state.channel_changed(self.clock())
         if self.channel99 is not None:
             self.channel99.end()

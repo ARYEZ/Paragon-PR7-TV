@@ -52,11 +52,14 @@ def time_left_text(seconds):
 
 
 class ScreenState:
-    def __init__(self, tv, config, logos_dir, icon, local_path=lambda path: None, artist_of=lambda path: ""):
-        """local_path(recorded file) -> the file on this machine (or None); artist_of(file) -> the song's artist."""
+    def __init__(self, tv, config, logos_dir, icon, local_path=lambda path: None, artist_of=lambda path: "",
+                 bugs_dir=None):
+        """local_path(recorded file) -> the file on this machine (or None); artist_of(file) -> the song's artist;
+        bugs_dir: Paragon TV's cache/ChannelBug (CHANNELBUG_LOC)."""
         self.tv = tv
         self.config = config
         self.logos_dir = logos_dir
+        self.bugs_dir = bugs_dir
         self.icon = icon
         self.local_path = local_path
         self.artist_of = artist_of
@@ -120,6 +123,19 @@ class ScreenState:
     def logo(self, name, suffix=""):
         path = os.path.join(self.logos_dir, ascii_name(name) + suffix + ".png")
         return path if os.path.exists(path) else ""
+
+    def bug(self, name):
+        """Overlay.updateChannelBug: only for a channel with a logo; Paragon TV's own bug picture for it
+        (cache/ChannelBug/<name>.png: the logo it made 40 % opaque, or one put there by hand) when there is one,
+        drawn at the skin's 25 % (control 103); else (Paragon TV would make one) the logo itself at 10 %, which
+        looks the same. (path, opacity)."""
+        if not self.show_bug or not self.logo(name):
+            return "", 0.0
+        if self.bugs_dir:
+            made = os.path.join(self.bugs_dir, ascii_name(name) + ".png")
+            if os.path.exists(made):
+                return made, 0.25
+        return self.logo(name), 0.1
 
     def _item(self, offset=0):
         channel = self.tv.channels[self.tv.current - 1]
@@ -190,7 +206,8 @@ class ScreenState:
             "episode": info_item.shown_episode_title if info_item else "",
             "plot": info_item.description if info_item else "",
             "logo": self.logo(channel.name),
-            "bug": self.logo(channel.name) if self.show_bug else "",
+            "bug": self.bug(channel.name)[0],
+            "bug_opacity": self.bug(channel.name)[1],
             "coming_up": self.coming_up if self.coming_up_until > now else None,
             "paused": tv.player.is_paused(),
             "art": self.show_art(item.filename) if item and tv.player.is_paused() else "",
