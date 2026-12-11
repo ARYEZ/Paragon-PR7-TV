@@ -301,7 +301,9 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
 - **Web remote freeze** (owner, 2026-12-11; open): the web remote (from a wired PC) freezes every ~12 s for 2-3 s
   while scrolling On Demand; the physical USB remote scrolls smoothly. 0.0.67's watchdogs (screen, picture, bridge,
   Paragon Home's process) logged nothing during freezes. Logs to read next: KeyGaps ("no keys reached ...", 0.0.68)
-  and runner.time_requests ("web remote: <method> <path> took N s on the box", 0.0.71).
+  and runner.time_requests ("web remote: <method> <path> took N s on the box", 0.0.71; from the request's arrival
+  since 0.0.72). The owner's 0.0.70 log: KeyGaps of 2.1-2.2 s every 12 s at Paragon Home's web server itself (so before
+  execute_jsonrpc). A headless Chromium holding Down on the real page here (99 channels) shows no such gap.
 - **Preset notices at launch** (owner, 2026-12-10): App.announce_presets, PRESET_NOTICE_AFTER (30 s) after start
   when scheduling (ptv_preset_timer.run: waitForAbort(30), notify started, sleep 3, notify today's preset); today's
   preset on a thread (a satellite's SSH look-up).

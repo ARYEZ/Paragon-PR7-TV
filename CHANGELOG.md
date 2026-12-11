@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.72
+
+- The web remote's request timing (0.0.71) counts from the request's arrival: on a kept-open connection 0.0.71 also
+  counted the wait for the browser's next request. (The owner's 0.0.70 log: for 2.1-2.2 s every 12 s, no presses
+  reached Paragon Home's web server at all, while PR7-TV and Paragon Home were free.)
+
 ## 0.0.71
 
 - Paragon Home's web server (the web remote) writes to the log each request that takes half a second or more on the

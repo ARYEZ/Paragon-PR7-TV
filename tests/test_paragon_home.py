@@ -608,6 +608,7 @@ def test_slow_web_remote_requests_are_logged(caplog):
     import time
     from pr7tv.paragonhome import runner
     original = http.server.BaseHTTPRequestHandler.handle_one_request
+    original_parse = http.server.BaseHTTPRequestHandler.parse_request
     try:
         runner.time_requests(slow=0.1)
 
@@ -635,3 +636,40 @@ def test_slow_web_remote_requests_are_logged(caplog):
         assert any("web remote: POST /api/action took" in r.getMessage() for r in caplog.records), caplog.records
     finally:
         http.server.BaseHTTPRequestHandler.handle_one_request = original
+        http.server.BaseHTTPRequestHandler.parse_request = original_parse
+
+
+def test_waiting_for_the_next_request_isnt_counted(caplog, monkeypatch):
+    import http.server
+    import io
+    import time
+    from pr7tv.paragonhome import runner
+    monkeypatch.setattr(http.server.BaseHTTPRequestHandler, "handle_one_request",
+                        http.server.BaseHTTPRequestHandler.handle_one_request)
+    monkeypatch.setattr(http.server.BaseHTTPRequestHandler, "parse_request",
+                        http.server.BaseHTTPRequestHandler.parse_request)
+    runner.time_requests(slow=0.1)
+
+    class Idle(io.BytesIO):
+        def readline(self, *args):
+            if not self.tell():
+                time.sleep(0.15)                    # the browser taking its time over the next request
+            return super().readline(*args)
+
+    class Quick(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    class Conn:
+        def makefile(self, mode, *args, **kwargs):
+            return Idle(b"GET /api/state HTTP/1.0\r\n\r\n") if "r" in mode else io.BytesIO()
+
+        def sendall(self, data):
+            pass
+
+    Quick(Conn(), ("10.0.0.199", 5000), None)
+    assert not any("web remote:" in r.getMessage() for r in caplog.records), [r.getMessage() for r in caplog.records]

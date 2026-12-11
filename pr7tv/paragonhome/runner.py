@@ -22,25 +22,34 @@ from .bridge import Client
 
 def time_requests(slow=0.5):
     """Each request to Paragon Home's web server (the web remote) that takes `slow` seconds or more, from its first
-    line arriving to its answer sent, is written to the log with its path: for the owner's web remote freezes
-    (2026-12-11; the box answered PR7-TV's part in time). Around the add-on's handler, which stays as it was."""
+    line having arrived to its answer sent (not the wait for it on a kept-open connection), is written to the log
+    with its path: for the owner's web remote freezes (2026-12-11: no keys reached Paragon Home's web server for 2.1 s
+    every 12 s). Around the add-on's handler, which stays as it was."""
     import http.server
     import time
     log = logging.getLogger("pr7tv.paragonhome")
-    handle = http.server.BaseHTTPRequestHandler.handle_one_request
+    handler = http.server.BaseHTTPRequestHandler
+    handle, parse = handler.handle_one_request, handler.parse_request
     if getattr(handle, "timed", False):
         return
 
+    def parse_request(self):
+        self._pr7_arrived = time.monotonic()
+        return parse(self)
+
     def timed(self):
-        started = time.monotonic()
+        self._pr7_arrived = None
         try:
             return handle(self)
         finally:
-            took = time.monotonic() - started
-            if took >= slow and getattr(self, "path", None):
-                log.warning("web remote: %s %s took %.1f s on the box", getattr(self, "command", "?"), self.path, took)
+            arrived = getattr(self, "_pr7_arrived", None)
+            took = time.monotonic() - arrived if arrived is not None else 0
+            if took >= slow:
+                log.warning("web remote: %s %s took %.1f s on the box", getattr(self, "command", "?"),
+                            getattr(self, "path", "?"), took)
     timed.timed = True
-    http.server.BaseHTTPRequestHandler.handle_one_request = timed
+    handler.parse_request = parse_request
+    handler.handle_one_request = timed
 
 
 def watch_process(seconds=1.0):
