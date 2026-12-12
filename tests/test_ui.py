@@ -916,3 +916,28 @@ def test_frame_pacing_counts_late_frames_while_moving():
     pacing.frame()
     assert said and "5 late" in said[0] and "the worst 50 ms" in said[0], said
     assert pacing.frames == 0
+
+
+def test_frame_pacing_says_where_late_frames_spent_their_time():
+    """The smoothness line splits a late frame's time: PR7-TV's work between frames, preparing, drawing (the video),
+    waiting for the screen (the owner's box, 2026-12-12: often 30 frames a second while something moved)."""
+    from pr7tv.ui.app import FramePacing
+    now = [0.0]
+    said = []
+    pacing = FramePacing(60.0, clock=lambda: now[0], report=said.append, video_draw=lambda: 0.012)
+
+    def frame(gui, sync, render, swap):
+        now[0] += gui; pacing.before_sync()
+        now[0] += sync; pacing.after_sync()
+        pacing.before_render()
+        now[0] += render; pacing.after_render()
+        now[0] += swap; pacing.frame()
+    for _ in range(100):
+        frame(0.002, 0.001, 0.010, 0.0037)                  # on time: 16.7 ms
+    for _ in range(30):
+        frame(0.002, 0.001, 0.010, 0.0037)
+        frame(0.004, 0.001, 0.025, 0.0033)                  # late: 33 ms, most of it drawing
+    now[0] = 61.0
+    pacing.frame()
+    assert said and "30 late" in said[0], said
+    assert "drawing 25 ms (video 12 ms)" in said[0] and "PR7-TV 4 ms" in said[0], said

@@ -27,6 +27,7 @@ import ctypes.util
 import locale
 import logging
 import os
+import time
 
 from ..engine.tv import Player
 
@@ -327,6 +328,9 @@ def attach_video(window, player):
             super().__init__()
             self.context = None
             self.fbo = None         # mpv draws here (ours, not Qt's), then it's copied to the window
+            self.fbo_drawn = False  # the framebuffer holds mpv's current picture
+            self.rendered = False   # mpv drew this frame (told when it's on screen: report_swap)
+            self.last_draw = 0.0    # seconds the video took in the last frame (the smoothness log's "video")
             self.free_asked = False
             self.surface = QOffscreenSurface()        # for freeing mpv's context once the window has gone
             self.surface.setFormat(window.format())
@@ -334,6 +338,12 @@ def attach_video(window, player):
             self._proc = player.mpv_module.MpvGlGetProcAddressFn(get_proc_address)
             self.frame_ready.connect(window.update, Qt.ConnectionType.QueuedConnection)
             window.beforeRenderPassRecording.connect(self._draw, Qt.ConnectionType.DirectConnection)
+            window.frameSwapped.connect(self._swapped, Qt.ConnectionType.DirectConnection)
+
+        def _swapped(self):
+            if self.rendered and self.context is not None:
+                self.rendered = False
+                self.context.report_swap()      # mpv's frame timing: that picture is on the screen now
 
         def _draw(self):
             # Qt's drawing thread (the Qt thread, with QSG_RENDER_LOOP=basic), the window's GL context current.
@@ -354,22 +364,32 @@ def attach_video(window, player):
                 self.context = player.mpv_module.MpvRenderContext(
                     player.mpv, "opengl", opengl_init_params={"get_proc_address": self._proc}, **_native_display())
                 self.context.update_cb = self.frame_ready.emit
+                self.fbo_drawn = False
                 player.attach()
             width = round(window.width() * window.effectiveDevicePixelRatio())
             height = round(window.height() * window.effectiveDevicePixelRatio())
             if self.fbo is None or self.fbo.width() != width or self.fbo.height() != height:
                 self.fbo = QOpenGLFramebufferObject(width, height)
+                self.fbo_drawn = False
+            started = time.monotonic()
             window.beginExternalCommands()
             # Qt leaves its own GL state (stencil and depth tests, blending...) set from drawing the
             # scene; mpv expects GL's defaults.
             QQuickOpenGLUtils.resetOpenGLState()
-            self.context.update()   # libmpv: runs its pending work on this thread before each frame
-            self.context.render(flip_y=True, block_for_target_time=False,
-                                opengl_fbo={"w": width, "h": height, "fbo": self.fbo.handle()})
+            # libmpv: runs its pending work on this thread before each frame, and says whether there's a new picture.
+            # Only then does mpv draw: a menu moving at 60 frames a second over a 24 a second show reuses the
+            # picture in between instead of having mpv draw it again each time (the owner, 2026-12-12: the box
+            # often managed only 30 frames a second while something moved).
+            if self.context.update() or not self.fbo_drawn:
+                self.context.render(flip_y=True, block_for_target_time=False,
+                                    opengl_fbo={"w": width, "h": height, "fbo": self.fbo.handle()})
+                self.fbo_drawn = True
+                self.rendered = True
             QOpenGLFramebufferObject.blitFramebuffer(None, QRect(0, 0, width, height), self.fbo,
                                                      QRect(0, 0, width, height))
             QQuickOpenGLUtils.resetOpenGLState()
             window.endExternalCommands()
+            self.last_draw = time.monotonic() - started
 
         def _free_now(self):
             """Free mpv's drawing context here and now, with the window's GL context made current."""

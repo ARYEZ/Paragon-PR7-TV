@@ -1582,19 +1582,46 @@ class FramePacing:
     """How smoothly the screen moves (the owner, 2026-12-11: "not as fluid as LibreELEC"): while something moves
     (frames coming at the screen's full rate), a frame that comes more than half a refresh late is a hitch. Once a
     minute with a second or more of movement, the log says how many frames moved and how many came late ("screen
-    smoothness: ..."). Video on its own (24-30 frames a second) isn't full rate and isn't counted."""
+    smoothness: ..."), and where the late frames' time went, on average: PR7-TV's own work between frames (keys, the
+    app's timer, animations), preparing the scene, drawing it (of which the video), and waiting for the screen to
+    take it. Video on its own (24-30 frames a second) isn't full rate and isn't counted."""
 
     EVERY = 60.0
+    PARTS = ("gui", "sync", "render", "video", "swap")
 
-    def __init__(self, refresh_hz=60.0, clock=time.monotonic, report=None):
+    def __init__(self, refresh_hz=60.0, clock=time.monotonic, report=None, video_draw=lambda: 0.0):
         self.step = 1.0 / (refresh_hz if refresh_hz and refresh_hz > 1 else 60.0)
         self.clock = clock
         self.report = report or (lambda text: logging.getLogger("pr7tv.watchdog").info("%s", text))
+        self.video_draw = video_draw
         self.last = None
         self.full_rate = False
         self.since = clock()
+        self.marks = {}
         self.frames = self.late = 0
         self.worst = 0.0
+        self.spent = dict.fromkeys(self.PARTS, 0.0)
+
+    # the window's signals, in the order Qt gives them each frame
+    def before_sync(self):
+        self.marks = {"before_sync": self.clock()}
+
+    def after_sync(self):
+        self.marks["after_sync"] = self.clock()
+
+    def before_render(self):
+        self.marks["before_render"] = self.clock()
+
+    def after_render(self):
+        self.marks["after_render"] = self.clock()
+
+    def _parts(self, now):
+        m = self.marks
+        if not all(k in m for k in ("before_sync", "after_sync", "before_render", "after_render")):
+            return None
+        return {"gui": m["before_sync"] - self.last, "sync": m["after_sync"] - m["before_sync"],
+                "render": m["after_render"] - m["before_render"], "video": self.video_draw() or 0.0,
+                "swap": now - m["after_render"]}
 
     def frame(self):
         now = self.clock()
@@ -1605,24 +1632,56 @@ class FramePacing:
                 if gap > self.step * 1.5:
                     self.late += 1
                     self.worst = max(self.worst, gap)
+                    parts = self._parts(now)
+                    if parts:
+                        for name in self.PARTS:
+                            self.spent[name] += max(0.0, parts[name])
             self.full_rate = gap < self.step * 1.25
         self.last = now
+        self.marks = {}
         if now - self.since >= self.EVERY:
             if self.frames * self.step >= 1.0:
-                self.report("screen smoothness: %d frames while moving in the last %d s, %d late (%.1f%%)%s"
+                where = ""
+                if self.late:
+                    ms = {name: round(1000 * self.spent[name] / self.late) for name in self.PARTS}
+                    where = ("; late frames, on average: PR7-TV %(gui)d ms, preparing %(sync)d ms, drawing %(render)d"
+                             " ms (video %(video)d ms), waiting for the screen %(swap)d ms" % ms)
+                self.report("screen smoothness: %d frames while moving in the last %d s, %d late (%.1f%%)%s%s"
                             % (self.frames, round(now - self.since), self.late, 100.0 * self.late / self.frames,
-                               ", the worst %d ms" % round(self.worst * 1000) if self.late else ""))
+                               ", the worst %d ms" % round(self.worst * 1000) if self.late else "", where))
             self.since = now
             self.frames = self.late = 0
             self.worst = 0.0
+            self.spent = dict.fromkeys(self.PARTS, 0.0)
 
 
-def watch_frame_pacing(view):
-    """FramePacing on the window's frames (on the thread that draws them)."""
+def watch_frame_pacing(view, video=lambda: None):
+    """FramePacing on the window's frames (on the thread that draws them); and, once, what draws them: the OpenGL
+    driver ("llvmpipe" would be the processor drawing, not the graphics chip)."""
+    log = logging.getLogger("pr7tv.watchdog")
     screen = view.screen() or QGuiApplication.primaryScreen()
-    pacing = FramePacing(screen.refreshRate() if screen else 60.0)
-    view.frameSwapped.connect(pacing.frame, Qt.ConnectionType.DirectConnection)
-    logging.getLogger("pr7tv.watchdog").info("screen: %.2f Hz", 1.0 / pacing.step)
+    pacing = FramePacing(screen.refreshRate() if screen else 60.0,
+                         video_draw=lambda: getattr(video(), "last_draw", 0.0))
+    direct = Qt.ConnectionType.DirectConnection
+    view.beforeSynchronizing.connect(pacing.before_sync, direct)
+    view.afterSynchronizing.connect(pacing.after_sync, direct)
+    view.beforeRendering.connect(pacing.before_render, direct)
+    view.afterRendering.connect(pacing.after_render, direct)
+    view.frameSwapped.connect(pacing.frame, direct)
+    log.info("screen: %.2f Hz", 1.0 / pacing.step)
+
+    def which_driver():
+        view.afterRendering.disconnect(which_driver)
+        try:
+            from PySide6.QtGui import QOpenGLContext
+            context = QOpenGLContext.currentContext()
+            functions = context.functions() if context else None
+            if functions is not None:
+                log.info("screen: drawn by %s (OpenGL %s)", functions.glGetString(0x1F01), functions.glGetString(0x1F02))
+        except Exception as error:                     # noqa: BLE001 - only a log line
+            log.info("screen: couldn't ask which driver draws it: %s", error)
+    view.afterRendering.connect(which_driver, direct)
+    pacing.which_driver = which_driver                 # (kept: a Python slot isn't held by the connection)
     return pacing
 
 
@@ -1669,7 +1728,7 @@ def main(argv=None):
         app.timers.append(timer)
     app.timers.append(watch_screen_thread(view=app.view, playing=lambda: bool(app.player.path)
                                           and not app.player.is_paused()))
-    app.pacing = watch_frame_pacing(app.view)
+    app.pacing = watch_frame_pacing(app.view, lambda: app.video)
     if not args.start_off and app.plan_has_it_on():
         app.turn_on()
     return qt.exec()

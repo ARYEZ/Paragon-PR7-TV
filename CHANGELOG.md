@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.81
+
+- **The video is drawn only when mpv has a new picture** (mpv_render_context_update's "new frame" flag); frames in
+  between reuse it. A menu moving at 60 frames a second over a 24 a second show had mpv draw the same picture two or
+  three times over (the owner's master, 2026-12-12: often only 30 frames a second while something moved, 3-60 %
+  of frames late). mpv is told when its picture reaches the screen (report_swap), for its own timing.
+- The smoothness line says where late frames spent their time, on average: PR7-TV's own work between frames,
+  preparing the scene, drawing it (of which the video), waiting for the screen. And once at start, which OpenGL
+  driver draws the screen ("screen: drawn by ...": llvmpipe would mean the processor, not the graphics chip).
+
 ## 0.0.80
 
 The skin's animations that PR7-TV was missing (the owner: "not as fluid as LibreELEC"; each checked against

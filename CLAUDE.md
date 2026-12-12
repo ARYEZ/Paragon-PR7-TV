@@ -312,6 +312,9 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   animations on Qt's 16 ms timer (no animation driver in the basic loop; Qt 6.8 qsgrenderloop.cpp), not per vsync.
   0.0.79: FramePacing logs "screen smoothness: ..." each minute with movement. 0.0.80: the skin-vs-QML audit's gaps
   (guide fade + stable cells, toast, select ListFocusAnimation, grouplist glides, panel, paused, marquees). Still
+  0.0.81: owner's master logged 3-60 % late frames (often 30 fps while moving, hitches to 235 ms); mpv now renders
+  only on MPV_RENDER_UPDATE_FRAME (Underlay.fbo_drawn), report_swap; FramePacing splits late frames (gui/sync/render/
+  video/swap) and logs the GL renderer. Still
   open from the audit: async image decoding (no Image uses asynchronous/sourceSize outside Channel 99), Keyboard grid.
 - **Flows started with the television off must set off_dialog** (App.redraw drops dialog/flow otherwise): Update All
   Boxes Now didn't (0.0.61-0.0.77), so its question vanished; tests of such flows should redraw before asserting.
