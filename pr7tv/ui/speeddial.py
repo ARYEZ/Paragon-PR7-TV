@@ -186,11 +186,22 @@ class SpeedDial:
         self.show_images = [""] * 3
         self.channel_images = [""] * 4
         self._art = {}
+        self._art_at = None
 
-    def show(self):
-        """Overlay.showSpeedDialMenu: the assignments read afresh, the pictures looked up (afresh each open)."""
+    ART_KEPT = 600.0        # seconds a show's picture, once looked up, is used again before looking afresh
+
+    def show(self, now=None):
+        """Overlay.showSpeedDialMenu: the assignments read afresh. Paragon TV looked the shows' pictures up afresh
+        each open: a library search and several file checks on the share per show, before the window drew (an odd
+        pause on the boxes, the owner, 2026-12-12); here what was found is used again for ten minutes (a picture
+        that has gone since is looked for again)."""
+        import time
+        now = time.monotonic() if now is None else now
         self.channels, self.shows = load(self.data_dir, self.config)
-        self._art = {}
+        if self._art_at is None or now - self._art_at > self.ART_KEPT:
+            self._art, self._art_at = {}, now
+        else:
+            self._art = {key: art for key, art in self._art.items() if not art or os.path.exists(art)}
         self.refresh()
         self.open = True
 

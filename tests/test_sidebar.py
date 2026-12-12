@@ -177,3 +177,28 @@ def test_the_select_dialog_moves_as_kodis_list():
     select.down()
     assert select.choose() == 1 and not select.open
     assert Select("H", ["x"]).cancel() == -1
+
+
+def test_the_speed_dial_remembers_its_pictures_for_a_while(tmp_path):
+    """Looking a show's picture up is a library search and file checks on the share (an odd pause opening the speed
+    dial on the boxes, the owner, 2026-12-12): what was found is used again for ten minutes, a picture gone since is
+    looked for again, and after ten minutes it's all looked up afresh."""
+    picture = tmp_path / "landscape.jpg"
+    picture.write_bytes(b"")
+    looked = []
+
+    def show_art(name, path):
+        looked.append(name)
+        return str(picture) if name == "Bob" else ""
+    tv = TV(["A"])
+    dial = SpeedDial(tv, _config(SpeedDialShow1="Bob|0|/x", SpeedDialShow2="Ann|0|/y"), str(tmp_path), str(tmp_path),
+                     show_art=show_art)
+    dial.show(now=0)
+    assert looked == ["Bob", "Ann"] and dial.view()["shows"][0] == str(picture)
+    dial.close(); dial.show(now=60)
+    assert looked == ["Bob", "Ann"]                               # both remembered, the one with no picture too
+    picture.unlink()
+    dial.close(); dial.show(now=120)
+    assert looked == ["Bob", "Ann", "Bob"]                        # gone: looked for again
+    dial.close(); dial.show(now=1000)
+    assert looked == ["Bob", "Ann", "Bob", "Bob", "Ann"]          # ten minutes on: all afresh

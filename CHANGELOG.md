@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.86
+
+- **The speed dial opens without a pause** (the owner: "an odd pause"): opening it looked up each show slot's
+  picture afresh (a library search and several file checks on the share per show) and decoded up to seven full-size
+  pictures, all before drawing. Now a show's picture, once found, is used again for ten minutes (one gone since is
+  looked for again); the pictures are decoded in the background at the size they're drawn, and kept while the
+  window is closed, so opening it again has nothing to load.
+
 ## 0.0.85
 
 - **One Paragon logo everywhere** (the owner's choice): skin.paragon's media/icon.png replaces Paragon TV's older

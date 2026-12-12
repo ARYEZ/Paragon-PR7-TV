@@ -28,12 +28,19 @@ Item {
         model: 7
         Item {
             x: root.slotX[index]; y: root.slotY[index]
-            property string picture: !root.view.open ? ""
+            // kept while the window is closed, so opening it again has nothing to load (the owner, 2026-12-12: an
+            // odd pause opening the speed dial); decoded off the drawing thread, at the size it's drawn
+            property string picture: ""
+            property string wanted: !root.view.open ? picture
                 : index < 3 ? (root.view.shows ? root.view.shows[index] : "")
                 : (root.view.channels ? root.view.channels[index - 3] : "")
+            onWantedChanged: picture = wanted
+            Component.onCompleted: picture = wanted
             Image {
                 width: 370; height: 217
                 fillMode: Image.PreserveAspectCrop; clip: true
+                asynchronous: true
+                sourceSize: Qt.size(370, 217)
                 source: root.file(parent.picture)
                 visible: parent.picture !== ""
             }
