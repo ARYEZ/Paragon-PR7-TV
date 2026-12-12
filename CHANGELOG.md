@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.92
+
+- The settings window's on/off buttons a size smaller still (the owner: another 10-15 %): 52 x 52 instead of
+  Kodi's 60 x 60, on the same centre.
+
 ## 0.0.91
 
 - **Paragon TV's settings switch pages without sticking** (the owner: a full second between Paragon Rerack, Rerack
