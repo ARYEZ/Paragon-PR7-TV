@@ -321,6 +321,8 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
 - **Remote power button** (owner, 2026-12-12): POWER_KEYS (PowerOff/PowerDown/Sleep/Suspend/Standby) -> the TV off
   (home screen). system/remote_power.py: /etc/udev/rules.d/71-pr7tv-usb-power.rules (TAG-="power-switch" for
   ENV{ID_BUS}=="usb"), written by main() on a standalone box and in the image; logind from the next reboot.
+  0.0.90: the rule didn't stop it on the master (tagged before it applied?): system/power_keys.take_over() holds
+  systemd-inhibit --what=handle-power-key (tail --pid=PR7-TV) and watches ACPI "Power Button"s (poweroff).
   Home menu: Settings, Reboot (yes/no), Paragon TV, Paragon Home, Paragon Paradex, Paragon Add-ons.
 - **USB remotes** (owner, 2026-12-12: "only do a few things"): MELE RI dongle: arrows/Enter are keyboard keys,
   Back is KEY_BACK (Consumer Control) -> Qt Key_Back, mapped in App.key to Backspace (Escape in the Keyboard).

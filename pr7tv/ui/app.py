@@ -1789,8 +1789,11 @@ def main(argv=None):
                                           and not app.player.is_paused()))
     app.pacing = watch_frame_pacing(app.view, lambda: app.video)
     if standalone:
-        from ..system import remote_power
+        from ..system import power_keys, remote_power
         remote_power.ensure()          # a USB remote's power button: to PR7-TV, not a shutdown (from the next reboot)
+        # and at once, whatever udev made of that: logind leaves the power keys to PR7-TV while it runs, and the
+        # box's own power button still shuts it down (the master, 2026-12-12: the rule alone didn't stop it)
+        app.power_keys = power_keys.take_over()
     if not args.start_off and app.plan_has_it_on():
         app.turn_on()
     return qt.exec()

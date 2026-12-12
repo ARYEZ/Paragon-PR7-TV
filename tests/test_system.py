@@ -579,3 +579,31 @@ def test_the_setting_tool(tmp_path, capsys):
     assert read_settings_file(str(tmp_path / "settings.xml"))["SigmaPhase5StartChannel"] == "99"
     assert ran == ["is-active", "stop", "start"] and "not a Paragon TV setting" in capsys.readouterr().out
     assert setting.main(["oops"], data=str(tmp_path), run=run) == 2
+
+
+def test_the_power_keys_while_pr7tv_runs(tmp_path):
+    """system.power_keys: logind's handle-power-key inhibitor held for PR7-TV's life; the box's own power button
+    (ACPI "Power Button", not USB) found and watched: pressed, it shuts the box down; a remote's isn't watched."""
+    import threading
+    from pr7tv.system import power_keys
+    from pr7tv.system.keys import EVENT
+    started = []
+    power_keys.hold(pid=4242, popen=lambda command, **kwargs: started.append(command) or "holder")
+    assert started[0][:4] == ["systemd-inhibit", "--what=handle-power-key", "--who=Paragon PR7-TV", "--mode=block"]
+    assert started[0][-4:] == ["tail", "--pid=4242", "-f", "/dev/null"]
+    sysfs = tmp_path / "sys"
+    for event, name, phys in (("event1", "Power Button", "LNXPWRBN/button/input0"),
+                              ("event2", "Power Button", "PNP0C0C/button/input0"),
+                              ("event6", "MELE RI System Control", "usb-0000:00:14.0-2/input1"),
+                              ("event9", "Power Button", "usb-0000:00:14.0-3/input0")):
+        (sysfs / event / "device").mkdir(parents=True)
+        (sysfs / event / "device" / "name").write_text(name + "\n")
+        (sysfs / event / "device" / "phys").write_text(phys + "\n")
+    assert power_keys.box_buttons(str(sysfs), "/dev/input") == ["/dev/input/event1", "/dev/input/event2"]
+    read, write = os.pipe()
+    pressed = threading.Event()
+    power_keys.watch(["x"], pressed.set, opener=lambda path, flags: read)
+    os.write(write, EVENT.pack(0, 0, 1, 115, 1) + EVENT.pack(0, 0, 1, 116, 0))      # another key; a release
+    assert not pressed.wait(0.3)
+    os.write(write, EVENT.pack(0, 0, 1, 116, 1))                                     # the power key, down
+    assert pressed.wait(2)

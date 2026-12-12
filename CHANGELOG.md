@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.90
+
+- **The remote's power button really goes to the home screen now** (the owner: 0.0.89's rule didn't stop it shutting
+  the master down). While PR7-TV runs it holds logind's handle-power-key inhibitor, so logind leaves every power key
+  alone and the remote's (KEY_POWER from its "System Control" device) reaches PR7-TV, which turns the TV off to the
+  home screen. The box's own power button (the ACPI "Power Button") is read by PR7-TV directly and still shuts the
+  box down. No reboot needed: it takes effect when PR7-TV starts.
+
 ## 0.0.89
 
 - **A remote's power button goes back to the home screen** (the owner: it turned the box off): PR7-TV takes the
