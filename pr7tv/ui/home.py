@@ -11,6 +11,7 @@ onright are itself and a vertical wraplist wraps).
 The menu: the skin's main menu (shortcuts/mainmenu.DATA.xml) as PR7-TV can have it (the owner's choices,
 2026-12-07): Paragon TV starts the television (in the skin it opened Paragon TV's settings); Paragon Home added;
 Settings opens the box's own settings (the LibreELEC item that also did is off the menu: the owner, 2026-12-11);
+Reboot, after it, restarts the box once you say yes (the owner, 2026-12-12);
 Paragon Paradex and Paragon Add-ons, Kodi add-ons, stay on the menu. TV Shows, Movies and Music aren't on it. Paragon TV shows no name under the
 mark (the mark says it); every other item does.
 
@@ -23,6 +24,7 @@ from .sidebar import kodi_time
 
 ITEMS = (
     ("settings", "Settings"),
+    ("reboot", "Reboot"),
     ("paragontv", "Paragon TV"),
     ("paragonhome", "Paragon Home"),
     ("paradex", "Paragon Paradex"),

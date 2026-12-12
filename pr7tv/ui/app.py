@@ -50,6 +50,7 @@ SHORT_NOTE_SECONDS = 2.0   # ... and for "Muted", "Blackout Activated" and the l
 SIDEBAR_KEYS = (Qt.Key.Key_C, Qt.Key.Key_M, Qt.Key.Key_S, Qt.Key.Key_Menu)   # context menu, M, S
 RESTART_CODE = 75        # "start me again" (the standalone box's session: a new version is ready)
 BACK_KEYS = (Qt.Key.Key_Escape, Qt.Key.Key_Backspace)
+POWER_KEYS = (Qt.Key.Key_PowerOff, Qt.Key.Key_PowerDown, Qt.Key.Key_Sleep, Qt.Key.Key_Suspend, Qt.Key.Key_Standby)
 SELECT_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
 # Kodi's volume keys (its keyboard.xml, global: everywhere, whatever is up): a remote's volume buttons, + / -,
 # F10 / F9, and Mute / F8. Paragon TV left them to Kodi.
@@ -299,6 +300,9 @@ class App:
         elif chosen == "settings":
             self.off_dialog = True
             self.start_flow(self._box_settings())
+        elif chosen == "reboot":
+            self.off_dialog = True
+            self.start_flow(self._reboot())
         else:
             self.notify("%s isn't in PR7-TV yet" % self.home.name, heading="PR7-TV")
 
@@ -566,6 +570,15 @@ class App:
         verb, command = ("Restart", "reboot") if row == 1 else ("Shut down", "poweroff")
         if (yield ("yesno", "%s the box" % verb, "%s this box now?" % verb)):
             subprocess.Popen(["systemctl", command])
+
+    def _reboot(self):
+        """The home menu's Reboot (the owner, 2026-12-12): asked first, so a slip on the menu doesn't restart the box."""
+        import subprocess
+        if not self._standalone():
+            yield ("ok", "Reboot", "That's for a PR7-TV box: this is a try-out on a computer.")
+            return
+        if (yield ("yesno", "Reboot", "Reboot this box now?")):
+            subprocess.Popen(["systemctl", "reboot"])
 
     def plan_has_it_on(self):
         """Starting up: on, unless the day plan has the television off right now (a box started mid-way through
@@ -1438,6 +1451,13 @@ class App:
     def key(self, key, text, repeat=False):
         """repeat: X's repeat of a held key (only the volume keys treat it differently)."""
         self.redraw_soon()
+        tv = self.station.tv
+        if key in POWER_KEYS:
+            # a remote's power button (the owner, 2026-12-12): out of the channel to the home screen, as Kodi's
+            # was; logind leaves USB power keys alone (system.remote_power), so it no longer shuts the box down
+            if tv is not None and not tv.stopped:
+                self.station.turn_off()
+            return True
         if key == Qt.Key.Key_Back:
             # a remote's Back button (KEY_BACK: the owner's MELE dongle, 2026-12-12) is Kodi's Back, as Backspace is;
             # in the keyboard Backspace deletes a letter, and Back closes it (Kodi's VirtualKeyboard keymap)
@@ -1768,6 +1788,9 @@ def main(argv=None):
     app.timers.append(watch_screen_thread(view=app.view, playing=lambda: bool(app.player.path)
                                           and not app.player.is_paused()))
     app.pacing = watch_frame_pacing(app.view, lambda: app.video)
+    if standalone:
+        from ..system import remote_power
+        remote_power.ensure()          # a USB remote's power button: to PR7-TV, not a shutdown (from the next reboot)
     if not args.start_off and app.plan_has_it_on():
         app.turn_on()
     return qt.exec()

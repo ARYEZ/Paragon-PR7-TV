@@ -318,6 +318,10 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   open from the audit: async image decoding (no Image uses asynchronous/sourceSize outside Channel 99), Keyboard grid.
 - **Flows started with the television off must set off_dialog** (App.redraw drops dialog/flow otherwise): Update All
   Boxes Now didn't (0.0.61-0.0.77), so its question vanished; tests of such flows should redraw before asserting.
+- **Remote power button** (owner, 2026-12-12): POWER_KEYS (PowerOff/PowerDown/Sleep/Suspend/Standby) -> the TV off
+  (home screen). system/remote_power.py: /etc/udev/rules.d/71-pr7tv-usb-power.rules (TAG-="power-switch" for
+  ENV{ID_BUS}=="usb"), written by main() on a standalone box and in the image; logind from the next reboot.
+  Home menu: Settings, Reboot (yes/no), Paragon TV, Paragon Home, Paragon Paradex, Paragon Add-ons.
 - **USB remotes** (owner, 2026-12-12: "only do a few things"): MELE RI dongle: arrows/Enter are keyboard keys,
   Back is KEY_BACK (Consumer Control) -> Qt Key_Back, mapped in App.key to Backspace (Escape in the Keyboard).
   Left (info hidden) = seek_by(SeekBackward), Right = live-TV notice. Other buttons: owner to run the key tool again.

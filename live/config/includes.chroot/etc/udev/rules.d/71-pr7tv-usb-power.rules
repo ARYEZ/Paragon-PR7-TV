@@ -1,0 +1,6 @@
+# Paragon PR7-TV: a USB remote's (or keyboard's) power key goes to PR7-TV (the home screen), not to
+# systemd-logind, which shut the box down. The box's own power button (ACPI, not USB) still does.
+# After 70-power-switch.rules, which tags every key device "power-switch" for logind.
+ACTION=="remove", GOTO="pr7tv_usb_power_end"
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_BUS}=="usb", TAG-="power-switch"
+LABEL="pr7tv_usb_power_end"

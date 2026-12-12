@@ -465,6 +465,14 @@ for _ in range(5):
     app.redraw()
 assert app.dialog is None and not app.off_dialog
 app.key(Qt.Key.Key_Down, ""); app.redraw()
+assert home()["label"] == "Reboot"                         # right after Settings (the owner, 2026-12-12)
+app.key(Qt.Key.Key_Return, ""); app.redraw()
+assert app.dialog is not None and app.dialog.view()["heading"] == "Reboot"    # asked first (a try-out: only says so)
+app.key(Qt.Key.Key_Escape, "")
+for _ in range(5):
+    clock[0] += 0.1
+    app.redraw()
+app.key(Qt.Key.Key_Down, ""); app.redraw()
 assert home()["key"] == "paragontv"
 app.key(Qt.Key.Key_Return, ""); app.redraw()
 assert app.station.on and not home()["open"]
@@ -994,7 +1002,27 @@ app.dialog = None
 clock[0] += 5
 app.key(Qt.Key.Key_Back, "")
 assert app.station.tv.stopped                                                       # Back: the television off
+app.turn_on(); app.redraw()
+app.open_guide()
+app.key(Qt.Key.Key_PowerOff, "")                                                   # the remote's power button
+app.redraw()
+assert app.station.tv.stopped and not app.guide.open and app.home.selected == "paragontv"   # to the home screen
+app.key(Qt.Key.Key_PowerOff, "")                                                   # there: nothing more
+assert app.station.tv.stopped
 print("REMOTE KEYS OK")
 '''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert "REMOTE KEYS OK" in run.stdout, run.stdout[-2000:] + run.stderr[-4000:]
+
+
+def test_a_usb_remotes_power_key_is_left_to_pr7tv(tmp_path):
+    """system.remote_power: the udev rule that takes logind's "power-switch" tag off USB devices (the owner's
+    remote's power button shut the box down, 2026-12-12), written once, the same as the image's."""
+    from pr7tv.system import remote_power
+    ran = []
+    assert remote_power.ensure(str(tmp_path), run=lambda *a, **k: ran.append(a[0]))
+    text = (tmp_path / remote_power.NAME).read_text()
+    assert 'ENV{ID_BUS}=="usb", TAG-="power-switch"' in text and ran == [["udevadm", "control", "--reload-rules"]]
+    assert not remote_power.ensure(str(tmp_path), run=lambda *a, **k: ran.append(a[0]))      # once
+    image = os.path.join(ROOT, "live", "config", "includes.chroot", "etc", "udev", "rules.d", remote_power.NAME)
+    assert open(image).read() == remote_power.RULE

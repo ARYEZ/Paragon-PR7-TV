@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.89
+
+- **A remote's power button goes back to the home screen** (the owner: it turned the box off): PR7-TV takes the
+  power / sleep keys to mean "leave the channel" (the TV off, as Paragon TV's exit). systemd-logind no longer shuts
+  the box down on a USB device's power key: a udev rule takes its "power-switch" tag off USB devices (remotes,
+  keyboards); the box's own power button still shuts it down. PR7-TV puts the rule in place when it starts; logind
+  follows it from the next reboot. New installs have it from the start.
+- **Reboot on the home menu**, right after Settings; it asks first.
+
 ## 0.0.88
 
 The owner's USB remotes (a MELE dongle: arrows and OK as keyboard keys, Back as KEY_BACK):
