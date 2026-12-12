@@ -1,0 +1,7 @@
+names: 140.82.114.3    github.com
+
+update: pr7tv.update INFO up to date (0.0.91)
+EXIT=0
+
+ssh: SSH-2.0-OpenSSH_10.0p2 Debian-7+deb13u4
+

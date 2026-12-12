@@ -1,0 +1,20 @@
+ok   the installer found Paragon TV on the LibreELEC disk and took it
+ok   installed: PR7TV-INSTALLED /dev/vda Name: Alpha | Time zone: America/New_York | Network: automatic | SSH keys kept | Shares: none found | Sound: alsa/default
+ok   the box's name and time zone carried over
+ok   BIOS: names are looked up (github.com)
+ok   BIOS: the update check works (pr7tv.update INFO up to date (0.0.91))
+ok   BIOS: SSH answers (SSH-2.0-OpenSSH_10.0p2 Debian-7+deb13u4)
+ok   BIOS: PR7-TV started on the installed box
+ok   BIOS: the box is called Alpha
+ok   BIOS: something on the screen (100% lit)
+ok   BIOS: the picture is in colour
+ok   BIOS: PR7-TV kept running
+ok   UEFI: names are looked up (github.com)
+ok   UEFI: the update check works (pr7tv.update INFO up to date (0.0.91))
+ok   UEFI: SSH answers (SSH-2.0-OpenSSH_10.0p2 Debian-7+deb13u4)
+ok   UEFI: PR7-TV started on the installed box
+ok   UEFI: the box is called Alpha
+ok   UEFI: something on the screen (100% lit)
+ok   UEFI: the picture is in colour
+ok   UEFI: PR7-TV kept running
+ok   the stick starts to the installer (2% lit)
