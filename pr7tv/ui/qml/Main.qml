@@ -26,6 +26,7 @@ Rectangle {
     property alias videoInfo: videoInfo.view
     property alias home: home.view
     property alias volumeBar: volumeBar.view
+    property alias sentry: sentry.view
     property bool blackout: false
     property string media: ""
     property string fontFamily: "Bebas Neue"
@@ -53,6 +54,7 @@ Rectangle {
         Episodes { id: episodes; media: screen.media; fontFamily: screen.fontFamily }
         Sidebar { id: sidebar; media: screen.media; fontFamily: screen.fontFamily }
         Playback { id: playbackScreens; media: screen.media; fontFamily: screen.fontFamily }
+        Sentry { id: sentry; media: screen.media; fontFamily: screen.fontFamily }      // Paragon Sentry, over all but dialogs
         SelectDialog { id: selectDialog; media: screen.media; fontFamily: screen.fontFamily }
         FileBrowser { id: fileBrowser; media: screen.media; fontFamily: screen.fontFamily }
         ConfirmDialog { id: confirmDialog; media: screen.media; fontFamily: screen.fontFamily }

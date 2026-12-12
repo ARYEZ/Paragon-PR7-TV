@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.0.93
+
+- **Paragon Sentry is in PR7-TV** (the owner: it runs on a PR7-TV box, watching another). Its portrait "third screen"
+  (every control turned 90°, as its window file has them) with its four channels: what the other box is playing
+  (poster, genre and channel-number art, quality flags from the file name, the title), the system (processor,
+  temperature, speed, cache), the network and memory, and the recently added episodes. Up / Down change channel,
+  Back closes it, its number keys as the add-on had them (0 -> channel 1, 1 -> channel 2). Its connection check,
+  notices, reconnects, picture cache and change checks as the add-on did them; the network is never waited for on
+  the screen's thread. Its pictures come with PR7-TV (pr7tv/ui/media/sentry, the station art as JPEGs: 46 MB).
+- Paragon Add-ons -> Paragon Sentry: its switch turns it on (it opens, and again at each start and 90 s after it's
+  closed, while the television is off, as its service ran it) or off; Configure is its settings (the other box's
+  address and port, a user name and password).
+- **Every PR7-TV box answers Sentry as Kodi did** (port 8080: POST /jsonrpc and /image/): what's playing (the file,
+  its library title, where it's at), the box's processor, temperature, speed, memory and address, the recently
+  added episodes (Channel 99's dates added), and the pictures (from the box's media only).
+
 ## 0.0.92
 
 - The settings window's on/off buttons a size smaller still (the owner: another 10-15 %): 52 x 52 instead of

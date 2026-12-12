@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+    <category label="Remote Kodi Connection">
+        <setting id="remote_kodi_ip" type="ipaddress" label="Remote Kodi IP Address" default="192.168.1.100"/>
+        <setting id="remote_kodi_port" type="number" label="Remote Kodi Port" default="8080"/>
+        <setting id="remote_kodi_username" type="text" label="Username (optional)" default=""/>
+        <setting id="remote_kodi_password" type="text" option="hidden" label="Password (optional)" default=""/>
+    </category>
+    <category label="Display Settings">
+        <setting id="auto_start" type="bool" label="Start automatically at Kodi launch" default="false"/>
+        <setting id="update_interval" type="slider" label="Update interval (seconds)" default="2" range="1,1,10" option="int"/>
+        <setting id="display_timeout" type="slider" label="Display timeout (seconds, 0 = never)" default="0" range="0,10,300" option="int"/>
+    </category>
+</settings>

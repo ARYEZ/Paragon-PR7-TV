@@ -40,7 +40,7 @@ from .filebrowser import FileBrowser
 from .playback import Playback, Store, stream_label
 from .select import Select
 from .speeddial import SpeedDial, find_show_art, load_overlay
-from .state import COMING_UP_CHECK, ScreenState
+from .state import COMING_UP_CHECK, ScreenState, is_audio
 from .videoinfo import VideoInfo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -243,6 +243,9 @@ class App:
             root.setProperty("video", True)            # see-through: the picture is under the scene
             self.video = attach_video(self.view, self.player)
         self.paragon_home = None
+        self.sentry = None                # Paragon Sentry's viewer, while it's up (sentry.viewer)
+        self.sentry_closed_at = None      # when it last closed (None: not yet opened since the start)
+        self.sentry_on = self.sentry_settings().get("pr7tv_enabled") == "true"
         if paragon_home:
             from .paragon_home import Link
             self.paragon_home = Link(self)
@@ -290,7 +293,8 @@ class App:
             self.off_dialog = True
             self.start_flow(self._paradex())                       # Kodi's RunAddOn(script.paragon.paradex)
         elif chosen == "paragonaddons":
-            self.addons_window = ParagonAddons()                    # ActivateWindow(1115)
+            # ActivateWindow(1115)
+            self.addons_window = ParagonAddons({"script.paragonsentry"} if self.sentry_on else ())
         elif chosen == "paragonhome":
             # Kodi's RunAddOn(script.paragon.home): its control panel (the box runs Paragon Home once it's set up)
             if self.paragon_home is None:
@@ -376,6 +380,10 @@ class App:
             definition = Definition(os.path.join(self.PARAGON_TV, "resources", "settings.xml"), read_strings(
                 os.path.join(self.PARAGON_TV, "resources", "language", "resource.language.en_gb", "strings.po")))
             window = AddonSettings("Paragon TV", definition, dict(self.station.config.settings))
+        elif addon == "script.paragonsentry":
+            from ..paragonhome.kodi import read_settings
+            definition = Definition(os.path.join(HERE, "addons", "script.paragonsentry", "resources", "settings.xml"))
+            window = AddonSettings("Paragon Sentry", definition, read_settings(self.sentry_settings_file()))
         elif addon == "script.paragon.home" and self.paragon_home is not None:
             from ..paragonhome import ADDON
             from ..paragonhome.kodi import read_settings
@@ -389,6 +397,98 @@ class App:
         window.addon = addon
         self.settings_window, self.settings_done = window, done
         return True
+
+    # -- Paragon Sentry: another box's what's-playing, on this one (sentry.viewer, Sentry.qml) ----------------------
+
+    SENTRY_REOPEN = 90.0      # its Kodi service looked every 30 s and started it again 60 s after finding it gone
+
+    def sentry_settings(self):
+        from ..paragonhome.kodi import read_settings
+        return read_settings(self.sentry_settings_file())
+
+    def set_sentry_on(self, on):
+        """Paragon Add-ons' switch: on, Sentry opens now and at every start (and again a while after it's closed,
+        with the television off), as its service ran it; off, it closes."""
+        from ..paragonhome.kodi import write_settings
+        values = self.sentry_settings()
+        values["pr7tv_enabled"] = "true" if on else "false"
+        write_settings(self.sentry_settings_file(), values)
+        self.sentry_on = on
+        if on:
+            self.open_sentry()
+        else:
+            self.close_sentry()
+
+    def open_sentry(self):
+        """Its viewer, from its settings (the other box's address and port, a user name and password if it needs
+        them): connecting first, as the add-on did; it opens once the other box answers."""
+        from ..sentry.viewer import Sentry
+        if self.sentry is not None:
+            return
+        settings = self.sentry_settings()
+        ip = settings.get("remote_kodi_ip", "192.168.1.100").strip()
+        if not ip:
+            self.notify("Remote Kodi IP not configured. Please check settings.", heading="Paragon Sentry")
+            self.sentry_closed_at = self.clock()
+            return
+        folder = os.path.join(os.path.dirname(self.sentry_settings_file()), "pr7tv")
+        self.sentry = Sentry(ip, settings.get("remote_kodi_port", "8080"), settings.get("remote_kodi_username", ""),
+                             settings.get("remote_kodi_password", ""), data_dir=folder)
+        self.sentry.start()
+
+    def close_sentry(self):
+        if self.sentry is not None:
+            self.sentry.stop()
+            self.sentry = None
+            self.sentry_closed_at = self.clock()
+        self.show("sentry", {"open": False})
+
+    def sentry_tick(self):
+        """Each redraw: its notices and its connection box shown, its window drawn, and closed once it's done;
+        switched on and not up, opened at the start and again SENTRY_REOPEN after it closed, while the television is
+        off and nothing else is up."""
+        sentry = self.sentry
+        if sentry is None:
+            idle = (not self.station.on and self.dialog is None and self.flow is None and self.settings_window is None
+                    and self.addons_window is None and not self.shut_down)
+            if self.sentry_on and idle and (self.sentry_closed_at is None or
+                                            self.clock() - self.sentry_closed_at >= self.SENTRY_REOPEN):
+                self.open_sentry()
+            return
+        for heading, message, seconds in sentry.notifications():
+            self.notify(message, seconds=seconds, heading=heading)
+        asked = sentry.dialog()
+        if asked:
+            self.off_dialog = not self.station.on
+            self.start_flow(_ok_flow(*asked))
+        view = sentry.view()
+        if not view.get("open") and not sentry.running:
+            self.sentry = None
+            self.sentry_closed_at = self.clock()
+            view = {"open": False}
+        self.show("sentry", view)
+
+    def sentry_key(self, key, text):
+        """A key while Sentry is up: Up / Down its channels, the number keys (its own way), Back closes it."""
+        if key == Qt.Key.Key_Up:
+            name = "up"
+        elif key == Qt.Key.Key_Down:
+            name = "down"
+        elif key in BACK_KEYS or key == Qt.Key.Key_Back:
+            name = "back"
+        elif text and text.isdigit():
+            name = "digit" + text
+        else:
+            return True
+        if self.sentry.key(name):
+            self.close_sentry()
+        return True
+
+    def sentry_settings_file(self):
+        """Paragon Sentry's settings, where Kodi kept them: addon_data/script.paragonsentry/settings.xml, beside
+        Paragon TV's folder."""
+        return os.path.join(os.path.dirname(os.path.realpath(self.station.data_dir)), "script.paragonsentry",
+                            "settings.xml")
 
     def _paragon_home_settings(self):
         from ..paragonhome import HOME_ID
@@ -405,6 +505,11 @@ class App:
                 if config.folder:
                     write_settings_file(os.path.join(config.folder, "settings.xml"), config.settings, sort=True)
                     config.reload()
+            elif window.addon == "script.paragonsentry":
+                from ..paragonhome.kodi import read_settings, write_settings
+                values = read_settings(self.sentry_settings_file())
+                values.update(window.saved)
+                write_settings(self.sentry_settings_file(), values)
             else:
                 from ..paragonhome.kodi import write_settings
                 write_settings(self._paragon_home_settings(), window.saved)   # its service sees it change
@@ -527,6 +632,10 @@ class App:
                 self.open_addon_settings(addon)
             elif addon == "script.paragontv":
                 self.notify("Paragon TV is PR7-TV: it's always on", heading="Paragon Add-ons")
+            elif addon == "script.paragonsentry":
+                on = not self.sentry_on
+                window.installed.discard(addon) if not on else window.installed.add(addon)
+                self.set_sentry_on(on)
             else:
                 self.notify("That add-on isn't in PR7-TV yet", heading="Paragon Add-ons")
         return True
@@ -579,6 +688,31 @@ class App:
             return
         if (yield ("yesno", "Reboot", "Reboot this box now?")):
             subprocess.Popen(["systemctl", "reboot"])
+
+    def sentry_playing(self):
+        """What a Paragon Sentry on another box sees this box playing (sentry.api): None, or the recorded file with
+        its title, kind (a song is "audio"), where it's at and how long it is, paused or not, the player's cache."""
+        tv, player = self.station.tv, self.player
+        if tv is None or tv.stopped or not player.path:
+            return None
+        item = None
+        if tv.current and not tv.preempting:
+            channel = tv.channels[tv.current - 1]
+            item = channel.playlist.item(tv.playing_index)
+            if item is not None and item.filename != player.path:
+                item = None
+        # the library's title for the file, as Kodi's Player.GetItem gave it (an episode's own, not its show's)
+        library = self.station.library
+        if getattr(self, "_titles_of", (None,))[0] is not library:
+            self._titles_of = (library, {entry.file: entry.title for entry in library.items})
+        title = self._titles_of[1].get(player.path) or os.path.splitext(os.path.basename(player.path))[0]
+        duration = item.duration if item is not None else 0
+        if not duration and hasattr(player, "duration"):
+            duration = player.duration() or 0
+        cache = player.cache_level() if hasattr(player, "cache_level") else 100
+        return {"type": "audio" if is_audio(player.path) else "video", "file": player.path, "title": title,
+                "position": player.position() or 0, "duration": duration, "paused": player.is_paused(),
+                "cache": cache}
 
     def plan_has_it_on(self):
         """Starting up: on, unless the day plan has the television off right now (a box started mid-way through
@@ -750,6 +884,9 @@ class App:
         self.player.check_end()
         if self.paragon_home is not None:
             self.paragon_home.tick()
+        if getattr(self, "sentry_api", None) is not None:
+            self.sentry_api.set_playing(self.sentry_playing())
+        self.sentry_tick()
         if self.after_sidebar and self.clock() >= self.after_sidebar[0]:
             action, self.after_sidebar = self.after_sidebar[1], None
             self.sidebar_action(action)
@@ -1338,6 +1475,8 @@ class App:
         if self.shut_down:
             return
         self.shut_down = True
+        if self.sentry is not None:
+            self.sentry.stop()
         self.station.turn_off()
         if self.paragon_home is not None:
             self.paragon_home.stop()
@@ -1452,6 +1591,8 @@ class App:
         """repeat: X's repeat of a held key (only the volume keys treat it differently)."""
         self.redraw_soon()
         tv = self.station.tv
+        if key in POWER_KEYS and self.sentry is not None:
+            self.close_sentry()                  # (then the home screen, as below)
         if key in POWER_KEYS:
             # a remote's power button (the owner, 2026-12-12): out of the channel to the home screen, as Kodi's
             # was; logind leaves USB power keys alone (system.remote_power), so it no longer shuts the box down
@@ -1467,6 +1608,8 @@ class App:
             return self.keyboard_key(key, text)
         if self.volume_key(key, repeat):
             return True
+        if self.sentry is not None and self.dialog is None and self.sentry.view().get("open"):
+            return self.sentry_key(key, text)
         if self.progress is not None and self.dialog is None:
             # Kodi's progress dialog: Cancel (focused) or Back cancels; nothing else gets through
             if key in SELECT_KEYS or key in BACK_KEYS:
@@ -1789,6 +1932,18 @@ def main(argv=None):
                                           and not app.player.is_paused()))
     app.pacing = watch_frame_pacing(app.view, lambda: app.video)
     if standalone:
+        # Kodi's web API, the part Paragon Sentry on another box asks (port 8080): what's on, the box, pictures
+        from .. import __version__
+        from ..channel99 import recent as recent_lib
+        from ..sentry import api as sentry_api
+        station = app.station
+        added = recent_lib.Added(station.data_dir)
+        app.sentry_api = sentry_api.KodiApi(
+            library_items=lambda: station.library.items, local_path=station.local_path,
+            added=lambda: added.update(station.library.items, station.local_path),
+            roots=[mount.local for mounts in station.sources.values() for mount in mounts] + [station.data_dir],
+            version="PR7-TV-%s" % __version__)
+        app.sentry_server = sentry_api.serve(app.sentry_api)
         from ..system import power_keys, remote_power
         remote_power.ensure()          # a USB remote's power button: to PR7-TV, not a shutdown (from the next reboot)
         # and at once, whatever udev made of that: logind leaves the power keys to PR7-TV while it runs, and the
@@ -1805,6 +1960,10 @@ NO_CHANNELS = ("Unable to populate channels. Please verify that you have scraped
 
 def _error_flow(text):
     yield ("ok", "Error", text)
+
+
+def _ok_flow(heading, text):
+    yield ("ok", heading, text)
 
 
 def _now(timestamp):

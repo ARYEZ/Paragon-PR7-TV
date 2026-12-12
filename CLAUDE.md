@@ -318,6 +318,12 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   open from the audit: async image decoding (no Image uses asynchronous/sourceSize outside Channel 99), Keyboard grid.
 - **Flows started with the television off must set off_dialog** (App.redraw drops dialog/flow otherwise): Update All
   Boxes Now didn't (0.0.61-0.0.77), so its question vanished; tests of such flows should redraw before asserting.
+- **Paragon Sentry** (owner, 2026-12-12: runs on a PR7-TV box, watching another): sentry/api.py (KodiApi + serve:
+  Kodi JSON-RPC subset + /image/ on 8080, started in main() on a standalone box; App.sentry_playing() fed each
+  redraw); sentry/viewer.py (Sentry: the add-on's logic, polling on its own thread, view()/key()/notifications()/
+  dialog()); qml/Sentry.qml (rotation -90: Kodi 17 negates rotate angles, VisibleEffect.cpp); media/sentry. App:
+  sentry_tick/open_sentry/close_sentry/sentry_key; switch in Paragon Add-ons (addon_data/script.paragonsentry/
+  settings.xml pr7tv_enabled); reopens SENTRY_REOPEN 90 s after closing, only with the TV off and nothing else up.
 - **Remote power button** (owner, 2026-12-12): POWER_KEYS (PowerOff/PowerDown/Sleep/Suspend/Standby) -> the TV off
   (home screen). system/remote_power.py: /etc/udev/rules.d/71-pr7tv-usb-power.rules (TAG-="power-switch" for
   ENV{ID_BUS}=="usb"), written by main() on a standalone box and in the image; logind from the next reboot.

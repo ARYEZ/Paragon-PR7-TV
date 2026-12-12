@@ -182,6 +182,21 @@ class MpvPlayer(Player):
     def is_paused(self):
         return self.paused
 
+    def duration(self):
+        """The file's length in seconds (mpv's), or 0 while it's still opening."""
+        try:
+            return float(self._property("duration") or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    def cache_level(self):
+        """Kodi's Player.CacheLevel: how full the cache is, 0-100 (mpv's cache-buffering-state; 100 if unknown)."""
+        try:
+            level = self._property("cache-buffering-state")
+            return int(level) if level is not None else 100
+        except (TypeError, ValueError):
+            return 100
+
     def seek_by(self, seconds):
         """Kodi's Seek(seconds) (the overlay's Left: "Seek backward"): from where it is, not before the start."""
         if self.path is None:
