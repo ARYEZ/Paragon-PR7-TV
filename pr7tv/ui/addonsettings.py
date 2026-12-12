@@ -399,7 +399,15 @@ class AddonSettings:
                      "focused": self.area == "sections" and i == self.section}
                     for i, (label, _settings) in enumerate(self.definition.categories)]
         rows = []
-        for index, y in self.rows():
+        placed = list(self.rows())
+        total = placed[-1][1] + ROW if placed else 0
+        # Only the rows in sight, and a list's height either side for the glide: Rerack Presets has 375, and
+        # making them all on screen at each visit held the window up a second on the boxes (the owner, 2026-12-12).
+        # Kodi's grouplist only draws what's in its box too.
+        top, bottom = self.offset - LIST_HEIGHT, self.offset + 2 * LIST_HEIGHT     # (not low / high: a slider's)
+        for index, y in placed:
+            if y + ROW + 10 < top or y > bottom:
+                continue
             setting = self.settings[index]
             kind = setting.get("type")
             row = {"y": y - self.offset, "kind": kind, "focused": self.area == "settings" and index == self.focus,
@@ -418,7 +426,6 @@ class AddonSettings:
             elif kind in BUTTON_KINDS:
                 row["value"] = self.shown(setting) if setting.get("id") else setting.get("default", "")
             rows.append(row)
-        total = rows[-1]["y"] + self.offset + ROW if rows else 0
         return {"open": self.open, "heading": self.heading, "sections": sections, "rows": rows,
                 "sectionsOffset": self.sections_offset,
                 "buttons": [{"label": label, "width": width, "focused": self.area == "buttons" and i == self.button}

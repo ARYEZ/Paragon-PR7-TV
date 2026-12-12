@@ -85,3 +85,23 @@ def test_defaults_and_kodis_markup():
     w.choose()
     assert w.values["AutoOff"] == "0" and w.open              # Defaults: kept until OK
     assert kodi_markup("[COLOR FFCC5500]Phase[/COLOR] [B]1[/B]") == '<font color="#CC5500">Phase</font> <b>1</b>'
+
+
+def test_only_the_rows_in_sight_are_drawn():
+    """A long page (Rerack Presets: 375 rows) sends only the rows in sight and a list's height either side: making
+    them all at each visit held the window up a second on the boxes (the owner, 2026-12-12). Scrolled down past its
+    sliders, the focused row is still among them."""
+    window = paragon_tv()
+    labels = [section["label"] for section in window.view()["sections"]]
+    for _ in range(labels.index("Rerack Presets")):
+        window.down()
+    assert len(window.rows()) > 300
+    view = window.view()
+    assert len(view["rows"]) < 40 and view["scroll"]["total"] > 10000
+    window.right()                                            # into the settings
+    for _ in range(40):
+        window.down()
+    view = window.view()
+    focused = [row for row in view["rows"] if row["focused"]]
+    assert len(focused) == 1 and 0 <= focused[0]["y"] < 303, focused
+    assert len(view["rows"]) > 15                             # past the sliders, the rows below are still there

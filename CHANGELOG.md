@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.91
+
+- **Paragon TV's settings switch pages without sticking** (the owner: a full second between Paragon Rerack, Rerack
+  Presets and Utility Tools): each page's rows were all made on screen at every visit, 375 of them for Rerack
+  Presets (0.65 s here, about a second on the boxes). Now only the rows in sight, and a list's height either side for
+  the glide, are sent and drawn: 24 ms here for that page.
+- **The settings window's on/off buttons are the right size** (the owner: too tall and a bit too wide): the skin
+  gives them a 60 x 82 box, and Kodi draws the square picture kept square in it (60 x 60, centred); PR7-TV stretched
+  it to fill the box.
+
 ## 0.0.90
 
 - **The remote's power button really goes to the home screen now** (the owner: 0.0.89's rule didn't stop it shutting

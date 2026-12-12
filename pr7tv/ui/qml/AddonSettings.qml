@@ -5,7 +5,7 @@
 // FontSize_32, white / black, text 40 in); the current category, when the categories aren't focused, as focused at
 // half alpha (Kodi's DoProcess). The settings (grouplist 2) at (698, 200), 515 x 303, 2 apart: 40 high,
 // catbullet_fo (borders 20) focused, MenuItemNF.png (0,2) not, fontsize_26 text 10 in; buttons white, radio
-// buttons / spins / sliders 99white, focused black, disabled 33white; the radio at 448 (60 x 82); a heading (lsep)
+// buttons / spins / sliders 99white, focused black, disabled 33white; the radio at 448 (a 60 x 82 box, the square picture kept square: 60 x 60); a heading (lsep)
 // 50 high, white, 12 in. The scrollbar (60) at (1218, 200), 25 x 303: its background only (the skin gives the nib
 // no picture unfocused). OK / Cancel / Defaults (grouplist 10001) at (70, 630), 20 apart, 51 high, FontSize_40,
 // text 30 in, focus.png / catbullet_nofo_short / _medium. The whole window is hidden while a dialog it opened
@@ -109,10 +109,13 @@ Item {
                         x: 10; width: 495; height: 40; font: 26 / 1.5; valign: Text.AlignVCenter; align: Text.AlignRight
                         color: root.textColor(parent.row, "white"); text: parent.row.value || ""
                     }
-                    // a radio button
+                    // a radio button: defaults.xml's 60 x 82 box, the picture kept square in it as Kodi keeps it
+                    // (CGUIRadioButtonControl: AR_KEEP), so 60 x 60 in the middle; stretched to 82 high it was too
+                    // big (the owner, 2026-12-12)
                     Image {
                         visible: parent.row.kind === "bool"
                         x: 448; y: -21; width: 60; height: 82
+                        fillMode: Image.PreserveAspectFit
                         opacity: parent.row.enabled ? 1 : 0.38
                         source: root.art(parent.row.on ? (parent.row.focused ? "buttons/radio_button_on_fo.png"
                                                                              : "buttons/radio_button_on_nf.png")
