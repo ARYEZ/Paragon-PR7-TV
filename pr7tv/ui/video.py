@@ -182,6 +182,21 @@ class MpvPlayer(Player):
     def is_paused(self):
         return self.paused
 
+    def seek_by(self, seconds):
+        """Kodi's Seek(seconds) (the overlay's Left: "Seek backward"): from where it is, not before the start."""
+        if self.path is None:
+            return
+        if not self._current_file_started():
+            self.start = max(0.0, self.start + seconds)     # still opening: where it starts moves instead
+            if self._pending:
+                self._pending = (self._pending[0], self.start)
+            return
+        at = self.position() or 0.0
+        try:
+            self.mpv.command("seek", "%.3f" % max(0.0, at + seconds), "absolute")
+        except Exception as error:                          # noqa: BLE001 - a seek that didn't take
+            log.warning("seek: %s", error)
+
     def _property(self, name):
         try:
             return self.mpv._get_property(name)

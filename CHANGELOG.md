@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.88
+
+The owner's USB remotes (a MELE dongle: arrows and OK as keyboard keys, Back as KEY_BACK):
+
+- **Back works**: a remote's Back button (Qt's Back key) is Kodi's Back everywhere, as Backspace is (the TV off,
+  the guide and menus closed, a folder up in On Demand); in the on-screen keyboard it closes it, as in Kodi.
+- **Left while a show plays skips back** by Paragon TV's "Seek backward" setting (30 s unless set), as
+  Overlay.handleLeftAction did; with the info up it still opens the sidebar.
+- **Right while a show plays** says "Cannot skip forward on live TV", as Paragon TV did; with the info up it still
+  shows what's next.
+
 ## 0.0.87
 
 - **The web remote's "On Now" keeps up with the television** (the owner: the old show's picture stayed up for as much

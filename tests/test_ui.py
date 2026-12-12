@@ -951,3 +951,50 @@ def test_the_paragon_logo_is_the_skins():
     from pr7tv.ui.app import MEDIA
     image = QImage(os.path.join(MEDIA, "icon.png"))
     assert (image.width(), image.height()) == (1000, 563)
+
+
+def test_a_remotes_back_left_and_right_while_a_channel_plays(tmp_path):
+    """The owner's MELE remote (2026-12-12): Back (KEY_BACK, Qt's Key_Back) is Kodi's Back, as Backspace; Left with
+    the info hidden skips back by Paragon TV's "Seek backward" (30 s); Right with it hidden says it can't skip
+    forward on live TV (Overlay.handleLeftAction / handleRightAction); Back in the keyboard closes it."""
+    pytest.importorskip("PySide6.QtQuick")
+    code = r'''
+import os, sys, json
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["QT_QUICK_BACKEND"] = "software"
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
+from pr7tv.engine.config import write_settings_file
+from test_nfo import _episode
+from pr7tv.ui.app import App
+from pr7tv.ui.keyboard import Keyboard
+media = os.path.join(TMP, "media")
+_episode(media, "Show 1", 1, 1, "Ep 1", seconds=1800, genre="Comedy")
+data = os.path.join(TMP, "data"); os.makedirs(data)
+write_settings_file(os.path.join(data, "settings2.xml"), {"Channel_1_type": "3", "Channel_1_1": "Comedy"})
+write_settings_file(os.path.join(data, "settings.xml"), {}, sort=True)
+json.dump({"video": [{"local": media, "recorded": "nfs://10.0.0.39/mnt/user/TELEVISION"}]},
+          open(os.path.join(data, "pr7tv.json"), "w"))
+clock = [1_800_000_000.0]
+qt = QGuiApplication([])
+app = App(data, windowed=True, clock=lambda: clock[0], schedule=False)
+app.player.clock = lambda: clock[0]
+app.station.scan(); app.turn_on(); app.redraw()
+clock[0] += 10; app.state.hide_info()
+app.player.start, app.player.since = 600.0, clock[0]
+app.key(Qt.Key.Key_Left, "")
+assert abs(app.player.position() - 570.0) < 0.01, app.player.position()           # back 30 s
+app.key(Qt.Key.Key_Right, "")
+assert app.note and app.note["message"] == "Cannot skip forward on live TV", app.note
+app.dialog = Keyboard("Name", "")
+app.key(Qt.Key.Key_Back, "")
+assert not app.dialog.open                                                          # Back closes the keyboard
+app.dialog = None
+clock[0] += 5
+app.key(Qt.Key.Key_Back, "")
+assert app.station.tv.stopped                                                       # Back: the television off
+print("REMOTE KEYS OK")
+'''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    assert "REMOTE KEYS OK" in run.stdout, run.stdout[-2000:] + run.stderr[-4000:]

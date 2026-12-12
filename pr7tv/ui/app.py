@@ -67,6 +67,17 @@ START_DB = -27.0           # the volume PR7-TV starts at, every launch (the owne
 NOT_YET = {}
 
 
+SEEK_BACKWARD = (-10, -30, -60, -180, -300, -600, -1800)     # Paragon TV's SEEK_BACKWARD, by its "SeekBackward"
+
+
+def seek_backward(config):
+    """Seconds Left skips back (Paragon TV's SeekBackward setting: -30 s unless set)."""
+    try:
+        return SEEK_BACKWARD[int(config.get("SeekBackward") or 1)]
+    except (ValueError, IndexError):
+        return SEEK_BACKWARD[1]
+
+
 class StandInPlayer(Player):
     """Plays nothing, but keeps time like a player: items "end" when their length is up."""
 
@@ -124,6 +135,16 @@ class StandInPlayer(Player):
         if self.paused_at is not None:
             return self.paused_at
         return self.start + (self.clock() - self.since)
+
+    def seek_by(self, seconds):
+        """Kodi's Seek(seconds): from here, not before the start."""
+        if self.path is None:
+            return
+        at = max(0.0, self.position() + seconds)
+        if self.paused_at is not None:
+            self.paused_at = at
+        else:
+            self.start, self.since = at, self.clock()
 
     def check_end(self):
         length = self.length_of(self.path) if self.path else 0
@@ -1417,6 +1438,10 @@ class App:
     def key(self, key, text, repeat=False):
         """repeat: X's repeat of a held key (only the volume keys treat it differently)."""
         self.redraw_soon()
+        if key == Qt.Key.Key_Back:
+            # a remote's Back button (KEY_BACK: the owner's MELE dongle, 2026-12-12) is Kodi's Back, as Backspace is;
+            # in the keyboard Backspace deletes a letter, and Back closes it (Kodi's VirtualKeyboard keymap)
+            key = Qt.Key.Key_Escape if isinstance(self.dialog, Keyboard) else Qt.Key.Key_Backspace
         if isinstance(self.dialog, Keyboard) and key not in (Qt.Key.Key_VolumeUp, Qt.Key.Key_VolumeDown,
                                                               Qt.Key.Key_VolumeMute):
             return self.keyboard_key(key, text)
@@ -1498,8 +1523,16 @@ class App:
                 return True
         elif key == Qt.Key.Key_I:
             self.state.info_key(now)
+        elif key == Qt.Key.Key_Left:
+            # Overlay.handleLeftAction with the info hidden: Seek(seekBackward), the "Seek backward" setting
+            # (the sidebar while the info is up is above)
+            seek_by = getattr(self.player, "seek_by", None)
+            if seek_by is not None:
+                seek_by(seek_backward(self.station.config))
         elif key == Qt.Key.Key_Right:
-            self.state.right(now)
+            if not self.state.right(now):
+                # Overlay.handleRightAction with the info hidden
+                self.notify("Cannot skip forward on live TV", seconds=3.0)
         elif key in (Qt.Key.Key_Space, Qt.Key.Key_P):
             if self.player.is_paused():
                 self.player.resume()
