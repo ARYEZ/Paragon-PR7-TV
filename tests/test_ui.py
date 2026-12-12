@@ -941,3 +941,13 @@ def test_frame_pacing_says_where_late_frames_spent_their_time():
     pacing.frame()
     assert said and "30 late" in said[0], said
     assert "drawing 25 ms (video 12 ms)" in said[0] and "PR7-TV 4 ms" in said[0], said
+
+
+def test_the_paragon_logo_is_the_skins():
+    """Every notice's picture and the fallback art: the owner's chosen logo, skin.paragon's media/icon.png (1000 x
+    563), not Paragon TV's older icon.png (1920 x 1080; the owner, 2026-12-12)."""
+    pytest.importorskip("PySide6.QtGui")
+    from PySide6.QtGui import QImage
+    from pr7tv.ui.app import MEDIA
+    image = QImage(os.path.join(MEDIA, "icon.png"))
+    assert (image.width(), image.height()) == (1000, 563)

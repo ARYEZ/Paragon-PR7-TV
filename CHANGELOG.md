@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.85
+
+- **One Paragon logo everywhere** (the owner's choice): skin.paragon's media/icon.png replaces Paragon TV's older
+  icon.png on every notice (PR7-TV's, the preset timer's, the push's, Paragon Home's) and as the fallback picture (the
+  coming-up box, the speed dial, Channel 99) where a show has no art of its own.
+
 ## 0.0.84
 
 - **The sidebar's "Paragon Home" works** (the owner): as Paragon TV's did (RunScript(script.paragon.home,
