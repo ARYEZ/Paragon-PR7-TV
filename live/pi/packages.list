@@ -1,0 +1,9 @@
+# Paragon PR7-TV on a Raspberry Pi 5 (and 4): what's installed besides the PC image's list
+# (live/config/package-lists/pr7tv.list.chroot, less its PC-only packages: exclude.list).
+# Raspberry Pi's kernels (Pi 5: rpi-2712, Pi 4: rpi-v8) and boot firmware, from archive.raspberrypi.com
+linux-image-rpi-2712
+linux-image-rpi-v8
+raspi-firmware
+# growing the system to fill the card at the first start
+cloud-guest-utils
+fdisk

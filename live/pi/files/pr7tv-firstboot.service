@@ -1,0 +1,14 @@
+# Paragon PR7-TV on a Raspberry Pi: the first start from a freshly written card (/usr/libexec/pr7tv/firstboot).
+[Unit]
+Description=Paragon PR7-TV first start (the card filled, the box's own SSH keys)
+ConditionPathExists=/etc/pr7tv-firstboot
+Before=ssh.service pr7tv.service
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/pr7tv/firstboot
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

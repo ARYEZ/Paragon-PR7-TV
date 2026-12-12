@@ -40,7 +40,22 @@ def jacks(index, run=subprocess.run):
     return found
 
 
-def hdmi_outputs(asound="/proc/asound", run=subprocess.run):
+VC4 = re.compile(r"vc4hdmi(\d)$")
+
+
+def drm_connected(port, drm="/sys/class/drm"):
+    """A screen is on the box's HDMI port `port` (1, 2...): the kernel's connector says so."""
+    for status in glob.glob(os.path.join(drm, "card*-HDMI-A-%d" % port, "status")):
+        try:
+            with open(status, encoding="utf-8") as handle:
+                if handle.read().strip() == "connected":
+                    return True
+        except OSError:
+            pass
+    return False
+
+
+def hdmi_outputs(asound="/proc/asound", run=subprocess.run, drm="/sys/class/drm"):
     """[(card id, n, connected)] for each card's HDMI / DisplayPort outputs, in order: by the card's jack
     controls; where it has none, by its ELD files (one per output on older systems; the owner's master has 9 ELDs
     for its 5 HDMI devices, so the jacks come first)."""
@@ -52,6 +67,10 @@ def hdmi_outputs(asound="/proc/asound", run=subprocess.run):
         except OSError:
             continue
         index = int(re.sub(r"\D", "", os.path.basename(card)) or 0)
+        pi = VC4.match(card_id)
+        if pi:              # a Raspberry Pi's HDMI port (vc4hdmi0 = HDMI 0, the kernel's HDMI-A-1): no jack, no ELD
+            found.append((card_id, 0, drm_connected(int(pi.group(1)) + 1, drm)))
+            continue
         by_jack = jacks(index, run)
         if by_jack:
             found.extend((card_id, n, by_jack[pcm]) for n, pcm in enumerate(sorted(by_jack)))
@@ -79,13 +98,13 @@ def opens(mpv_device, run=subprocess.run):
         return False
 
 
-def device(data, asound="/proc/asound", run=subprocess.run):
+def device(data, asound="/proc/asound", run=subprocess.run, drm="/sys/class/drm"):
     try:
         with open(os.path.join(data, "pr7tv.json"), encoding="utf-8") as handle:
             carried = json.load(handle).get("audio_device")
     except (OSError, ValueError, AttributeError):
         carried = None
-    outputs = hdmi_outputs(asound, run)
+    outputs = hdmi_outputs(asound, run, drm)
     screens = ["alsa/hdmi:CARD=%s,DEV=%d" % (card, n) for card, n, connected in outputs if connected]
     others = ["alsa/hdmi:CARD=%s,DEV=%d" % (card, n) for card, n, connected in outputs if not connected]
     if carried and not (carried in others and screens):

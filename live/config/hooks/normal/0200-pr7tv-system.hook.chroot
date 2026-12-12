@@ -5,8 +5,9 @@ set -e
 # firmware Debian may have split or renamed: wanted, but not worth stopping the build for
 # (firmware-nvidia-graphics: what the open NVIDIA driver needs to draw at all on GTX 10xx and later; the
 # owner's spare box, a GP104, hung on a black screen without it)
-for pkg in firmware-intel-graphics firmware-intel-misc firmware-intel-sound firmware-sof-signed \
-           firmware-nvidia-graphics; do
+# (PCs only: the Raspberry Pi image, live/pi/build.sh, runs this hook too)
+[ "$(dpkg --print-architecture)" = amd64 ] && for pkg in firmware-intel-graphics firmware-intel-misc \
+           firmware-intel-sound firmware-sof-signed firmware-nvidia-graphics; do
     apt-get install -y --no-install-recommends "$pkg" || echo "no $pkg in Debian 13: skipped"
 done
 apt-get purge -y live-config live-config-systemd || true

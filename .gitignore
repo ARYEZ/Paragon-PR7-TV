@@ -20,3 +20,8 @@ live/chroot.*
 live/binary.*
 live/config/includes.chroot/opt/
 live/config/includes.chroot/usr/share/plymouth/themes/pr7tv/loading.png
+# the Raspberry Pi image's work (live/pi/build.sh)
+live/pi/rootfs/
+live/pi/*.img
+live/pi/*.img.xz
+live/pi/*.part

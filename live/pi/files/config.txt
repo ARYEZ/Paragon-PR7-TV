@@ -1,0 +1,16 @@
+# Paragon PR7-TV (Raspberry Pi 5 and 4). The Pi's own boot settings: https://www.raspberrypi.com/documentation/computers/config_txt.html
+[all]
+arm_64bit=1
+# the kernel's start-up files (initramfs_2712 / initramfs8 next to kernel_2712.img / kernel8.img)
+auto_initramfs=1
+# the screen and sound through the kernel's own driver (X draws with it, mpv plays through its HDMI sound)
+dtoverlay=vc4-kms-v3d
+max_framebuffers=2
+disable_fw_kms_setup=1
+disable_overscan=1
+# no rainbow square: Paragon TV's loading screen comes up instead
+disable_splash=1
+dtparam=audio=on
+
+[pi4]
+arm_boost=1

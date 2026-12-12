@@ -10,6 +10,10 @@ on:
         description: "Build and boot-test the standalone image (added to this version's release)"
         type: boolean
         default: false
+      pi:
+        description: "Build the Raspberry Pi image (added to this version's release)"
+        type: boolean
+        default: false
 
 jobs:
   tests:
@@ -170,3 +174,46 @@ jobs:
           fi
           gh release upload "v$PR7TV_VERSION" --repo "${{ github.repository }}" --clobber PR7-TV-*.iso* \
             shots/stick.png shots/bios.png
+
+  pi:
+    # The Raspberry Pi image (Pi 5, and Pi 4): a card image built on GitHub's 64-bit ARM machines (live/pi/build.sh),
+    # added to the version's release. Built when the image's parts change on main (as the ISO), or by hand
+    # (workflow_dispatch with "pi"). No boot test: QEMU has no Pi 5; the build checks PR7-TV imports in it.
+    needs: [tests, release]
+    if: ${{ !cancelled() && needs.tests.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build it this time?
+        run: |
+          echo "PR7TV_VERSION=$(python3 -c 'import pr7tv; print(pr7tv.__version__)')" >> "$GITHUB_ENV"
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            [ "${{ inputs.pi }}" = true ] && echo "BUILD=1" >> "$GITHUB_ENV"
+          elif git diff --name-only "${{ github.event.before }}" "$GITHUB_SHA" 2>/dev/null \
+               | grep -qE '^(live/|pr7tv/system/|pr7tv/__init__.py|.github/workflows/)'; then
+            echo "BUILD=1" >> "$GITHUB_ENV"
+          fi
+          grep -q BUILD=1 "$GITHUB_ENV" && echo "Building the Pi image." || echo "Nothing for the image changed."
+      - name: Build the card image (Debian 13 for ARM with Raspberry Pi's kernels)
+        if: env.BUILD == '1'
+        run: |
+          docker run --rm --privileged -v "$PWD:/work" debian:trixie bash /work/live/pi/build.sh
+          image="PR7-TV-$PR7TV_VERSION-pi.img.xz"
+          sudo chown "$USER" "live/pi/$image"
+          mv "live/pi/$image" .
+          sha256sum "$image" > "$image.sha256"
+          ls -la PR7-TV-*
+      - name: The image added to the version's release
+        if: env.BUILD == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "v$PR7TV_VERSION" --repo "${{ github.repository }}" > /dev/null 2>&1; then
+            echo "v$PR7TV_VERSION isn't released (not on main?): the image isn't published."; exit 0
+          fi
+          gh release upload "v$PR7TV_VERSION" --repo "${{ github.repository }}" --clobber PR7-TV-*-pi.img.xz*

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.94
+
+- **A Raspberry Pi 5 version** (owner): a card image (`PR7-TV-<version>-pi.img.xz`, Pi 5 and Pi 4), built on
+  GitHub's ARM machines (live/pi/build.sh): Debian 13 for ARM with Raspberry Pi's kernels and boot firmware, the PC
+  image's packages and files, the same setup. Its first start fills the card and makes the box's own SSH keys;
+  then the first setup copies Paragon TV from another box. Updates are the same files as the PCs' (PR7-TV's
+  Python packages come for the Pi's processor).
+- The Pi's sound goes to the HDMI port the TV is on (its ports have no jack or ELD to ask: the kernel's
+  connector says), and its own power button shuts it down as a PC's does.
+
 ## 0.0.93
 
 - **Paragon Sentry is in PR7-TV** (the owner: it runs on a PR7-TV box, watching another). Its portrait "third screen"

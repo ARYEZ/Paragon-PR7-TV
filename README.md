@@ -13,7 +13,7 @@ It installs two ways, from the same code with the same settings and channels:
 
 A box moves between the two without rebuilding anything, and master / satellite boxes work the same either way.
 
-**Status: 0.0.93: the television, its screens and the day plan; the first standalone image (being tested).**
+**Status: 0.0.94: the television, its screens and the day plan; the first standalone image (being tested).**
 
 | Done | |
 |---|---|
@@ -70,6 +70,14 @@ shares the channels use, keeps Paragon TV's places (/storage/.kodi/...) so Libre
 and PR7-TV ones work together, and lets root in over SSH (password "pr7tv" on a fresh install; `passwd` changes
 it). Once a day it checks for a new PR7-TV version and gets it ready; it switches over the next time the
 television is off, and goes back to the version before if the new one won't start.
+
+### On a Raspberry Pi 5 (or 4)
+
+The Pi's card image is on the releases too (`PR7-TV-<version>-pi.img.xz`). Write it to a microSD card (16 GB or
+more) with Raspberry Pi Imager ("Use custom") or balenaEtcher, put it in the Pi, plug in the TV (the HDMI port
+next to the power socket), a network cable and the remote, and power it up. The first start fills the card and
+gives the box its own SSH keys, then asks for another box to copy Paragon TV from, as a new PC box does. After
+that it's the same box: the same updates, settings, satellites, web remote and Sentry.
 
 ## Try it on a computer
 

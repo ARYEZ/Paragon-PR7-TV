@@ -607,3 +607,35 @@ def test_the_power_keys_while_pr7tv_runs(tmp_path):
     assert not pressed.wait(0.3)
     os.write(write, EVENT.pack(0, 0, 1, 116, 1))                                     # the power key, down
     assert pressed.wait(2)
+
+
+def test_a_raspberry_pis_sound_goes_to_the_hdmi_port_with_the_tv_on_it(tmp_path):
+    from pr7tv.system import audio
+    asound, drm = tmp_path / "asound", tmp_path / "drm"
+    for card, card_id in ((0, "vc4hdmi0"), (1, "vc4hdmi1")):
+        (asound / ("card%d" % card)).mkdir(parents=True)
+        (asound / ("card%d" % card) / "id").write_text(card_id + "\n")
+    for port, status in ((1, "disconnected"), (2, "connected")):        # the TV on the Pi's HDMI 1
+        (drm / ("card1-HDMI-A-%d" % port)).mkdir(parents=True)
+        (drm / ("card1-HDMI-A-%d" % port) / "status").write_text(status + "\n")
+    no_amixer = lambda command, **kwargs: (_ for _ in ()).throw(OSError("no amixer"))
+    assert audio.hdmi_outputs(str(asound), no_amixer, str(drm)) == [("vc4hdmi0", 0, False), ("vc4hdmi1", 0, True)]
+
+    def aplay(command, **kwargs):
+        if command[0] == "amixer":
+            raise OSError("no amixer")
+        return type("Done", (), {"returncode": 0})()
+    data = tmp_path / "data"
+    data.mkdir()
+    assert audio.device(str(data), str(asound), aplay, str(drm)) == "alsa/hdmi:CARD=vc4hdmi1,DEV=0"
+
+
+def test_a_raspberry_pi_5s_own_power_button_is_the_boxs(tmp_path):
+    from pr7tv.system import power_keys
+    sysfs = tmp_path / "input"
+    for event, name, phys in (("event0", "pwr_button", "gpio-keys/input0"), ("event1", "MELE RI System Control",
+                                                                           "usb-xhci-hcd.1-1/input1")):
+        (sysfs / event / "device").mkdir(parents=True)
+        (sysfs / event / "device" / "name").write_text(name + "\n")
+        (sysfs / event / "device" / "phys").write_text(phys + "\n")
+    assert power_keys.box_buttons(str(sysfs), "/dev/input") == ["/dev/input/event0"]

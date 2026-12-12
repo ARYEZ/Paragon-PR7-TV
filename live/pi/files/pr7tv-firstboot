@@ -1,0 +1,12 @@
+#!/bin/bash
+# The Pi's first start from a freshly written card (pr7tv-firstboot.service, before SSH and PR7-TV):
+# the system grows to fill the card, and the box gets its own SSH keys (the image has none, so no two boxes share them).
+set -u
+root=$(findmnt -n -o SOURCE /)
+disk=/dev/$(lsblk -n -o PKNAME "$root")
+number=$(cat "/sys/class/block/$(basename "$root")/partition")
+growpart "$disk" "$number" && resize2fs "$root"
+rm -f /etc/ssh/ssh_host_*
+ssh-keygen -A
+rm -f /etc/pr7tv-firstboot
+sync

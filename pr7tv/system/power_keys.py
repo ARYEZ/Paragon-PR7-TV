@@ -40,7 +40,7 @@ def hold(pid=None, popen=subprocess.Popen):
 
 def box_buttons(sysfs="/sys/class/input", dev="/dev/input"):
     """The box's own power buttons: input devices named "Power Button" that aren't on USB (ACPI: their phys is
-    LNXPWRBN/... or PNP0C0C/...). [/dev/input/eventN]"""
+    LNXPWRBN/... or PNP0C0C/...), and a Raspberry Pi 5's button ("pwr_button"). [/dev/input/eventN]"""
     found = []
     for folder in sorted(glob.glob(os.path.join(sysfs, "event*"))):
         def read(name):
@@ -49,7 +49,7 @@ def box_buttons(sysfs="/sys/class/input", dev="/dev/input"):
                     return handle.read().strip()
             except OSError:
                 return ""
-        if read("name") == "Power Button" and not read("phys").lower().startswith("usb"):
+        if read("name") in ("Power Button", "pwr_button") and not read("phys").lower().startswith("usb"):
             found.append(os.path.join(dev, os.path.basename(folder)))
     return found
 

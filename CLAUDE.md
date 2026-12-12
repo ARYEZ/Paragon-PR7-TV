@@ -318,6 +318,12 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   open from the audit: async image decoding (no Image uses asynchronous/sourceSize outside Channel 99), Keyboard grid.
 - **Flows started with the television off must set off_dialog** (App.redraw drops dialog/flow otherwise): Update All
   Boxes Now didn't (0.0.61-0.0.77), so its question vanished; tests of such flows should redraw before asserting.
+- **Raspberry Pi image** (owner, 2026-12-12: "build a pi 5 version"): live/pi/build.sh (debootstrap trixie arm64 +
+  archive.raspberrypi.com for linux-image-rpi-2712/-v8 and raspi-firmware; the PC list less live/pi/exclude.list
+  plus live/pi/packages.list; includes.chroot and both chroot hooks; config.txt, cmdline.txt root=PARTUUID;
+  pr7tv-firstboot grows the card and makes SSH keys; image without loop devices: mkfs.ext4 -d, mtools). CI job
+  `pi` on ubuntu-24.04-arm uploads it to the release. No boot test (QEMU has no Pi 5). audio.py: vc4hdmiN cards
+  by /sys/class/drm/card*-HDMI-A-(N+1)/status; power_keys: "pwr_button".
 - **Paragon Sentry** (owner, 2026-12-12: runs on a PR7-TV box, watching another): sentry/api.py (KodiApi + serve:
   Kodi JSON-RPC subset + /image/ on 8080, started in main() on a standalone box; App.sentry_playing() fed each
   redraw); sentry/viewer.py (Sentry: the add-on's logic, polling on its own thread, view()/key()/notifications()/
