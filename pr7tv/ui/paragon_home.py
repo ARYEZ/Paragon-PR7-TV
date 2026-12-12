@@ -102,17 +102,20 @@ class Link:
         self.process = subprocess.Popen(command, env=env)
         log.info("Paragon Home started (%s)", ADDON)
 
-    def open_panel(self):
+    def open_panel(self, arguments=()):
         """The home screen's Paragon Home: its control panel, as Kodi's RunAddon(script.paragon.home) opened it (its
-        default.py, with no arguments), in a process of its own, its dialogs drawn by the app."""
+        default.py, with no arguments), in a process of its own, its dialogs drawn by the app. With arguments, as
+        RunScript(script.paragon.home,<arguments>): the sidebar's "Paragon Home" is action=speeddial. False when one
+        is already running."""
         if self.panel is not None and self.panel.poll() is None:
             return False
         command = [sys.executable, "-m", "pr7tv.paragonhome.runner", "--socket", self.socket_path,
-                   "--storage", self.storage, "--ptv-data", self.app.station.data_dir, "--script", "default.py"]
+                   "--storage", self.storage, "--ptv-data", self.app.station.data_dir, "--script", "default.py",
+                   "--", *arguments]
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         env = dict(os.environ, PYTHONPATH=root + os.pathsep + os.environ.get("PYTHONPATH", ""))
         self.panel = subprocess.Popen(command, env=env)
-        log.info("Paragon Home's control panel opened")
+        log.info("Paragon Home's %s opened", " ".join(arguments) or "control panel")
         return True
 
     def dialog(self, request, reply):

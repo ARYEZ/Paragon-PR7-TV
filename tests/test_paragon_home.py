@@ -706,3 +706,76 @@ def test_the_web_remote_page_reports_what_the_browser_saw(caplog):
     assert answered == [204, "/api/action"]
     assert any("web remote (the browser's side):" in r.getMessage() and '"late": 2080' in r.getMessage()
                for r in caplog.records)
+
+
+def test_the_sidebars_paragon_home_is_its_speed_dial(tmp_path):
+    """The sidebar's "Paragon Home" (Paragon TV's homespeeddial: RunScript(script.paragon.home,action=speeddial)):
+    Paragon Home's filled speed dial slots in a select over the channel, which plays on; Back leaves it."""
+    pytest.importorskip("PySide6.QtQuick")
+    code = r"""
+import os, sys, json, time
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["QT_QUICK_BACKEND"] = "software"
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
+from pr7tv.engine.config import write_settings_file
+from test_nfo import _episode
+from pr7tv.ui.app import App
+from pr7tv.ui.paragon_home import Link
+from pr7tv.ui.select import Select
+media = os.path.join(TMP, "media")
+_episode(media, "Show 1", 1, 1, "Ep 1", seconds=600, genre="Comedy")
+data = os.path.join(TMP, "data"); os.makedirs(data)
+write_settings_file(os.path.join(data, "settings2.xml"), {"Channel_1_type": "3", "Channel_1_1": "Comedy"})
+write_settings_file(os.path.join(data, "settings.xml"), {}, sort=True)
+json.dump({"video": [{"local": media, "recorded": "nfs://10.0.0.39/mnt/user/TELEVISION"}]},
+          open(os.path.join(data, "pr7tv.json"), "w"))
+storage = os.path.join(TMP, "storage")
+profile = os.path.join(storage, ".kodi/userdata/addon_data/script.paragon.home"); os.makedirs(profile)
+open(os.path.join(profile, "settings.xml"), "w").write('<settings><setting id="startup_delay" value="0" /></settings>')
+json.dump([{"driver": "govee", "device_id": "AA:BB:CC:DD:EE:FF:00:11", "name": "Test Light", "model": "H6159",
+            "ip": "127.0.0.1", "lan": True, "cloud": False, "enabled": True}],
+          open(os.path.join(profile, "devices.json"), "w"))
+json.dump([{"name": "Lights Out", "steps": [{"kind": "power", "target": "Test Light", "action": "off"}]}],
+          open(os.path.join(profile, "sequences.json"), "w"))
+json.dump([{"label": "Bedtime", "step": {"kind": "sequence", "target": "Lights Out"}}],
+          open(os.path.join(profile, "speeddial.json"), "w"))
+qt = QGuiApplication([])
+app = App(data, windowed=True, schedule=False)
+link = Link(app, storage=storage, socket_path=os.path.join(TMP, "ph.sock"), spawn=False)
+app.paragon_home = link
+app.station.scan(); app.turn_on()
+
+def pump(seconds, until=lambda: False):
+    end = time.time() + seconds
+    while time.time() < end and not until():
+        app.redraw(); qt.processEvents(); time.sleep(0.02)
+
+try:
+    pump(1)
+    channel = app.station.tv.current
+    app.sidebar_action("homespeeddial")
+    panel = link.panel                       # (the link lets go of it once it has ended)
+    pump(30, lambda: isinstance(app.dialog, Select) and app.dialog.open)
+    assert isinstance(app.dialog, Select) and app.dialog.heading == "Paragon Home - speed dial", app.dialog
+    assert app.dialog.labels == ["Bedtime"], app.dialog.labels
+    assert app.station.on and app.station.tv.current == channel          # the channel plays on under it
+    app.key(Qt.Key.Key_Escape, "")
+    pump(15, lambda: panel.poll() is not None)
+    assert panel.poll() is not None and app.station.on
+    pump(1, lambda: link.panel is None or link.panel.poll() is not None)
+    app.sidebar_action("homespeeddial")                                  # again, and this time pick it
+    panel = link.panel
+    pump(30, lambda: isinstance(app.dialog, Select) and app.dialog.open)
+    app.key(Qt.Key.Key_Return, "")
+    pump(20, lambda: panel.poll() is not None)
+    assert panel.poll() == 0 and app.station.on, panel.poll()
+    print("DIAL OK")
+finally:
+    if link.panel is not None and link.panel.poll() is None:
+        link.panel.kill()
+    link.stop()
+""".replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180)
+    assert "DIAL OK" in run.stdout, run.stdout[-3000:] + run.stderr[-6000:]

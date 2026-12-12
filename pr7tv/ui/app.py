@@ -64,8 +64,7 @@ VOLUME_REPEAT = 0.11       # a held volume key steps at most this often: the rem
                            # 90 steps nearly three times faster (the owner, 2026-12-10: "feels like 25 steps")
 START_DB = -27.0           # the volume PR7-TV starts at, every launch (the owner's choice, 2026-12-08); Kodi
                            # kept the last one, PR7-TV started at 0 dB. The day plan's volume steps still apply.
-NOT_YET = { "homespeeddial": "Paragon Home",
-}
+NOT_YET = {}
 
 
 class StandInPlayer(Player):
@@ -996,6 +995,13 @@ class App:
         elif action == "blackout":
             self.blackout = not self.blackout
             self.notify("Blackout Activated" if self.blackout else "Blackout Deactivated")
+        elif action == "homespeeddial":
+            # RunScript(script.paragon.home,action=speeddial): Paragon Home's speed dial as a fire launcher, its
+            # pick list drawn over the channel, which plays on (the owner, 2026-12-12)
+            if self.paragon_home is None:
+                self.notify("Paragon Home isn't set up on this box", heading="Paragon Home")
+            elif not self.paragon_home.open_panel(("action=speeddial",)):
+                self.notify("Paragon Home is busy", heading="Paragon Home")
         else:
             self.not_yet(action)
 

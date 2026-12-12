@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.84
+
+- **The sidebar's "Paragon Home" works** (the owner): as Paragon TV's did (RunScript(script.paragon.home,
+  action=speeddial)), it opens Paragon Home's speed dial as a launcher: its filled slots in a list over the channel,
+  which plays on; picking one runs it (a scene, a sequence, a light...). Back leaves it. It said "isn't in PR7-TV yet".
+
 ## 0.0.83
 
 - **The pause screen shows the show actually playing** (the owner): during Special Programming (a show picked from
