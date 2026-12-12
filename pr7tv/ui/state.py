@@ -137,6 +137,13 @@ class ScreenState:
                 return made, 0.25
         return self.logo(name), 0.1
 
+    def playing_file(self, item):
+        """What's on screen: the show playing in the channel's place (Special Programming), else the channel's."""
+        tv = self.tv
+        if getattr(tv, "preempting", False) and getattr(tv, "on_demand", None):
+            return tv.on_demand
+        return item.filename if item else ""
+
     def _item(self, offset=0):
         channel = self.tv.channels[self.tv.current - 1]
         return channel.playlist.item(self.tv.playing_index + offset)
@@ -165,8 +172,8 @@ class ScreenState:
 
     def show_art(self, recorded):
         """A show's art: its folder's landscape / fanart / banner (a season folder's parent), or ""."""
-        local = self.local_path(recorded)
-        if local and local.endswith(VIDEO_EXTS):
+        local = self.local_path(recorded) or (recorded if recorded and os.path.isfile(recorded) else None)
+        if local and local.lower().endswith(VIDEO_EXTS):
             folder = os.path.dirname(local)
             root = os.path.dirname(folder) if "season" in folder.lower() else folder
             for name in ART_FILES:
@@ -210,7 +217,9 @@ class ScreenState:
             "bug_opacity": self.bug(channel.name)[1],
             "coming_up": self.coming_up if self.coming_up_until > now else None,
             "paused": tv.player.is_paused(),
-            "art": self.show_art(item.filename) if item and tv.player.is_paused() else "",
+            # the file actually playing (Overlay.updateNowPlayingArt: Player.getPlayingFile()): a show picked from the
+            # speed dial or On Demand, not the channel's own show it stands in for (the owner, 2026-12-12)
+            "art": self.show_art(self.playing_file(item)) if tv.player.is_paused() else "",
             "music": None,
         }
         if audio:

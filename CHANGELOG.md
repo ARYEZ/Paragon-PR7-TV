@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.83
+
+- **The pause screen shows the show actually playing** (the owner): during Special Programming (a show picked from
+  the speed dial or On Demand) it showed the art of the channel's own show it stands in for. Paragon TV took the
+  picture from the file playing (updateNowPlayingArt: Player.getPlayingFile()); so does PR7-TV now.
+
 ## 0.0.82
 
 - **Smart playlist channels (type 0) are found** (the owner: channels 46-48 "Unnamed channel type"): their playlist,

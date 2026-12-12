@@ -143,3 +143,23 @@ def test_paragon_tvs_own_bug_pictures(tmp_path):
     state.show_bug = False
     (logos / "Animation Elite TV.png").write_bytes(b"")
     assert state.view(clock())["bug"] == ""
+
+
+def test_the_pause_picture_is_the_show_actually_playing(tmp_path):
+    """Paused during Special Programming (the speed dial, On Demand): the picked show's art, not that of the
+    channel's show it stands in for (Overlay.updateNowPlayingArt reads Player.getPlayingFile(); the owner,
+    2026-12-12)."""
+    for show in ("Show", "Other"):
+        folder = tmp_path / "TELEVISION" / show / "Season 1"
+        folder.mkdir(parents=True)
+        (folder / "a.mkv").write_bytes(b"")
+        (tmp_path / "TELEVISION" / show / "landscape.jpg").write_bytes(b"")
+    local = lambda path: str(tmp_path / path.split("nfs://s/", 1)[1])  # noqa: E731
+    state, tv, player, clock = make({}, local=local)
+    state.view(clock())
+    player.pause()
+    assert state.view(clock())["art"] == str(tmp_path / "TELEVISION" / "Show" / "landscape.jpg")   # the channel's
+    player.pause()
+    tv.preempt("nfs://s/TELEVISION/Other/Season 1/a.mkv")
+    player.pause()
+    assert state.view(clock())["art"] == str(tmp_path / "TELEVISION" / "Other" / "landscape.jpg")  # the picked one
