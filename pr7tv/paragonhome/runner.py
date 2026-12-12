@@ -14,6 +14,7 @@ import runpy
 import signal
 import sys
 import threading
+import time
 
 from . import ADDON
 from . import kodi
@@ -128,6 +129,64 @@ def probe_page(remote):
     handler._post = _post
 
 
+def fresh_tv_half(remote, tv_module, every=1.0):
+    """The web remote's television half (what's on, the channel, the picture) made when the page asks for it, at most
+    once every `every` seconds, rather than only by Paragon Home's loop: that loop also reads and drives the lights,
+    and while it's busy (11 s on the owner's master, 2026-12-12) the page kept the old show's picture for up to a
+    minute. tv.snapshot only asks PR7-TV and reads files (the add-on runs the same half on request threads)."""
+    log = logging.getLogger("pr7tv.paragonhome")
+    server = remote.RemoteServer
+    original = server.current_snapshot
+    if getattr(original, "fresh_tv", False):
+        return
+    made = {"at": None, "tv": None}
+    lock = threading.Lock()
+
+    def current_snapshot(self):
+        snapshot = original(self)
+        if not isinstance(snapshot, dict) or "tv" not in snapshot:
+            return snapshot
+        now = time.monotonic()
+        if (made["at"] is None or now - made["at"] >= every) and lock.acquire(blocking=False):
+            try:
+                made["tv"], made["at"] = tv_module.snapshot(), time.monotonic()
+            except Exception as error:                  # noqa: BLE001 - the loop's own half still serves
+                log.warning("web remote: the television half: %s", error)
+            finally:
+                lock.release()
+        return dict(snapshot, tv=made["tv"]) if made["tv"] is not None else snapshot
+    current_snapshot.fresh_tv = True
+    server.current_snapshot = current_snapshot
+
+
+def watch_service_loop(loop, slow=3.0, clock=time.monotonic, report=None):
+    """Paragon Home's service loop busy for `slow` seconds or more between its waits (reading the lights, a sequence,
+    copying from the master...) is written to the log with how long and what it was doing. Everything the web remote
+    asks of the house waits for that loop (the owner's master: an 11 s wait, 2026-12-12)."""
+    import sys
+    import traceback
+    log = logging.getLogger("pr7tv.paragonhome")
+    report = report or (lambda seconds, where: log.warning("Paragon Home's loop was busy %.1f s in:\n%s",
+                                                           seconds, where))
+    main_id = threading.main_thread().ident
+
+    def run():
+        caught = None
+        while True:
+            time.sleep(0.25)
+            since = loop.get("busy_since")
+            if since is not None and clock() - since >= slow:
+                if caught is None or caught[0] != since:
+                    frame = sys._current_frames().get(main_id)
+                    caught = (since, "".join(traceback.format_stack(frame)[-10:]) if frame else "?")
+            elif caught is not None:
+                report(clock() - caught[0] if since is None else since - caught[0], caught[1])
+                caught = None
+    thread = threading.Thread(target=run, name="service loop watchdog", daemon=True)
+    thread.start()
+    return thread
+
+
 def watch_process(seconds=1.0):
     """Paragon Home's process held up (no Python thread able to run for `seconds`: one holding on, or the process
     stopped) has every thread's stack written to the log by faulthandler, which doesn't need Python to be free; and
@@ -182,9 +241,12 @@ def main(argv=None):
     if args.script == "service.py":
         try:
             import remote
+            import tv as tv_module
             probe_page(remote)
-        except Exception as error:      # noqa: BLE001 - a probe isn't worth the web remote
-            logging.getLogger("pr7tv.paragonhome").warning("web remote: no page probe: %s", error)
+            fresh_tv_half(remote, tv_module)
+        except Exception as error:      # noqa: BLE001 - neither is worth the web remote
+            logging.getLogger("pr7tv.paragonhome").warning("web remote: not patched: %s", error)
+        watch_service_loop(kodi.LOOP)
     os.makedirs(os.path.join(args.storage, ".kodi", "userdata", "addon_data", kodi.HOME_ID), exist_ok=True)
     script = os.path.join(args.addon, args.script)
     sys.argv = [script] + list(args.arguments)

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.87
+
+- **The web remote's "On Now" keeps up with the television** (the owner: the old show's picture stayed up for as much
+  as a minute): its television half (the channel, what's on, the picture) is made when the page asks, at most once a
+  second, instead of only by Paragon Home's loop, which also reads and drives the lights and was busy for 11 s at a
+  time on the master. (Paragon Home's own files are unchanged; PR7-TV's runner adds this as it starts it.)
+- Paragon Home's loop busy for 3 s or more is written to the log with what it was doing ("Paragon Home's loop was
+  busy N s in: ..."): everything the web remote asks of the lights waits for it.
+
 ## 0.0.86
 
 - **The speed dial opens without a pause** (the owner: "an odd pause"): opening it looked up each show slot's

@@ -318,6 +318,9 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   open from the audit: async image decoding (no Image uses asynchronous/sourceSize outside Channel 99), Keyboard grid.
 - **Flows started with the television off must set off_dialog** (App.redraw drops dialog/flow otherwise): Update All
   Boxes Now didn't (0.0.61-0.0.77), so its question vanished; tests of such flows should redraw before asserting.
+- **Web remote On Now lag** (owner, 2026-12-12: old picture up to a minute): RemoteServer.current_snapshot's "tv" is
+  remade per request (runner.fresh_tv_half, <= 1/s); kodi.LOOP + runner.watch_service_loop log a busy loop (an
+  11 s POST /api/action on the master: an IMMEDIATE job waiting for the loop). Cause of the busy loop: pending logs.
 - **The logo** (owner, 2026-12-12): pr7tv/ui/media/icon.png is skin.paragon's media/icon.png (1000x563), not Paragon
   TV's icon.png; it's every notice's picture (Paragon Home's too, via app.notify) and the fallback art.
 - **Sidebar Paragon Home** (owner, 2026-12-12): sidebar_action "homespeeddial" -> Link.open_panel(("action=speeddial",))

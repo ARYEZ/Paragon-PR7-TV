@@ -20,12 +20,17 @@ import logging
 import os
 import re
 import sys
+import threading
 import time
 import types
 import weakref
 import xml.etree.ElementTree as ET
 
 log = logging.getLogger("pr7tv.paragonhome")
+
+# The service's loop (its main thread) between waits: busy_since is when it last stopped waiting (None while it
+# waits). runner.watch_service_loop reads it.
+LOOP = {"busy_since": None}
 
 HOME_ID = "script.paragon.home"
 PARAGON_TV = "script.paragontv"
@@ -153,6 +158,16 @@ def build(bridge, storage, addon_path, ptv_data, stop, dialogs=None):
             return stop.is_set()
 
         def waitForAbort(self, timeout=None):
+            main = threading.current_thread() is threading.main_thread()
+            if main:
+                LOOP["busy_since"] = None              # the service's loop is waiting: not busy
+            try:
+                return self._wait_for_abort(timeout)
+            finally:
+                if main:
+                    LOOP["busy_since"] = time.monotonic()
+
+        def _wait_for_abort(self, timeout=None):
             end = None if timeout is None else time.monotonic() + timeout
             while not stop.is_set():
                 self._check_settings()

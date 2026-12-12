@@ -779,3 +779,43 @@ finally:
 """.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180)
     assert "DIAL OK" in run.stdout, run.stdout[-3000:] + run.stderr[-6000:]
+
+
+def test_the_web_remotes_television_half_is_made_when_asked():
+    """runner.fresh_tv_half: the page's state carries a television half made when asked (at most once a second),
+    not only what Paragon Home's loop made last: a loop busy with the lights kept the old show's picture up for up
+    to a minute (the owner's master, 2026-12-12)."""
+    import types
+    from pr7tv.paragonhome import runner
+    made = []
+
+    class RemoteServer:
+        def current_snapshot(self):
+            return {"ready": True, "devices": [], "tv": {"channel": 3, "art_key": "old"}}
+
+    tv_module = types.SimpleNamespace(snapshot=lambda: made.append(1) or {"channel": 4, "art_key": "new%d" % len(made)})
+    remote = types.SimpleNamespace(RemoteServer=RemoteServer)
+    runner.fresh_tv_half(remote, tv_module, every=0.2)
+    runner.fresh_tv_half(remote, tv_module, every=0.2)                  # once only
+    server = RemoteServer()
+    first = server.current_snapshot()
+    assert first["tv"] == {"channel": 4, "art_key": "new1"} and first["devices"] == []
+    assert server.current_snapshot()["tv"]["art_key"] == "new1"         # within the second: the same
+    import time
+    time.sleep(0.25)
+    assert server.current_snapshot()["tv"]["art_key"] == "new2"
+
+
+def test_a_busy_paragon_home_loop_is_logged():
+    """runner.watch_service_loop: the service's loop busy for `slow` seconds between its waits is reported with how
+    long and where."""
+    import time
+    from pr7tv.paragonhome import runner
+    loop = {"busy_since": None}
+    said = []
+    runner.watch_service_loop(loop, slow=0.3, report=lambda seconds, where: said.append((seconds, where)))
+    loop["busy_since"] = time.monotonic()
+    time.sleep(0.8)
+    loop["busy_since"] = None                                            # waiting again
+    time.sleep(0.5)
+    assert len(said) == 1 and 0.6 < said[0][0] < 1.2, said
