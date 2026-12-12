@@ -30,7 +30,17 @@ trap 'umount -R "$root/proc" "$root/sys" "$root/dev/pts" "$root/dev" 2>/dev/null
 printf '#!/bin/sh\nexit 101\n' > "$root/usr/sbin/policy-rc.d"; chmod +x "$root/usr/sbin/policy-rc.d"
 
 # Debian 13 and Raspberry Pi's archive (its kernels and firmware are newer than Debian's and win by version)
-curl -fsSL https://archive.raspberrypi.com/debian/raspberrypi.gpg.key | gpg --dearmor > "$root/usr/share/keyrings/raspberrypi-archive-keyring.pgp"
+# (its keyring package's key: the older raspberrypi.gpg.key is bound with SHA-1, which Debian 13's apt refuses)
+pool=https://archive.raspberrypi.com/debian/pool/main/r/raspberrypi-archive-keyring/
+keyring=$(curl -fsSL "$pool" | grep -o 'raspberrypi-archive-keyring_[^"]*_all\.deb' | sort -uV | tail -1)
+curl -fsSL -o /tmp/keyring.deb "$pool$keyring"
+dpkg-deb -x /tmp/keyring.deb /tmp/keyring
+ls -la /tmp/keyring/usr/share/keyrings/
+key=$(ls /tmp/keyring/usr/share/keyrings/raspberrypi-archive-keyring.* | head -1)
+case "$key" in
+    *.gpg|*.pgp) cp "$key" "$root/usr/share/keyrings/raspberrypi-archive-keyring.pgp" ;;
+    *) gpg --dearmor < "$key" > "$root/usr/share/keyrings/raspberrypi-archive-keyring.pgp" ;;
+esac
 cat > "$root/etc/apt/sources.list" <<SRC
 deb http://deb.debian.org/debian trixie main contrib non-free non-free-firmware
 deb http://deb.debian.org/debian trixie-updates main contrib non-free non-free-firmware
