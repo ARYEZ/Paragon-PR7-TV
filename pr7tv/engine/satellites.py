@@ -42,6 +42,32 @@ def _quiet(command):
     return subprocess.call(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
+def _push_playlists(config, data_dir, host, remote_data, call):
+    """PR7-TV's own addition to the push: each type 0 channel's smart playlist, to the same place under the
+    satellite's userdata (a satellite carried over from LibreELEC before 0.0.82 has none, and without it the channel
+    isn't there at all). Paragon TV left them to be copied by hand."""
+    from .builder import SPECIAL_PROFILE, kodi_userdata
+    from .config import TYPE_PLAYLIST
+    local_userdata = kodi_userdata(data_dir)
+    remote_userdata = os.path.dirname(os.path.dirname(remote_data.rstrip("/"))) + "/"
+    folders = set()
+    for number in range(1, 1000):
+        setting = config.settings2.get("Channel_%d_1" % number, "")
+        if config.channel_type(number) != TYPE_PLAYLIST or not setting.startswith(SPECIAL_PROFILE):
+            continue
+        relative = setting[len(SPECIAL_PROFILE):]
+        local = os.path.join(local_userdata, relative)
+        if not os.path.isfile(local):
+            continue
+        folder = remote_userdata + os.path.dirname(relative).strip("/") + "/"
+        if folder not in folders:
+            call(["ssh", host, "mkdir -p '%s'" % folder.replace("'", "'\\''")])
+            folders.add(folder)
+        # to the folder (the file keeps its name, spaces and all, with no remote shell to quote it for)
+        if call(["scp", "-o", "ConnectTimeout=10", local, "%s:%s" % (host, folder)]) != 0:
+            log.warning("couldn't push the playlist %s to %s", relative, host)
+
+
 def push(config, data_dir, paths=None, notify=lambda message, heading="PTV Push": None, call=subprocess.call,
          quiet=_quiet):
     """ptv_push_to_satellites.push_to_satellites. call / quiet: run a command (its exit code), quiet without
@@ -92,6 +118,7 @@ def push(config, data_dir, paths=None, notify=lambda message, heading="PTV Push"
                     log.warning("couldn't push the logos to %s", ip)
             else:
                 log.warning("no logos folder: %s", logos)
+            _push_playlists(config, data_dir, host, remote_data, call)
             library = os.path.join(data_dir, "library.json")
             if os.path.exists(library):
                 pushed = call(["scp", "-o", "ConnectTimeout=10", library, "%s:%slibrary.json.new" % (host, remote_data)])

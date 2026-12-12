@@ -227,3 +227,17 @@ def test_a_satellite_takes_the_masters_library_list(tmp_path):
     assert satellite.reload_library() and len(satellite.library.items) == 2
     assert satellite.library is library                                 # the same list everything holds
     assert not satellite.reload_library()                               # once
+
+
+def test_a_playlist_channel_is_found_in_kodis_userdata(tmp_path):
+    """special://profile/ is Kodi's userdata, two up from Paragon TV's folder (the boxes'
+    /storage/.kodi/userdata/playlists/video/<name>.xsp); until 0.0.82 PR7-TV looked in Paragon TV's own folder."""
+    from pr7tv.engine.builder import kodi_userdata
+    data = tmp_path / "userdata" / "addon_data" / "script.paragontv"
+    data.mkdir(parents=True)
+    assert kodi_userdata(str(data)) == str(tmp_path / "userdata")
+    assert kodi_userdata(str(tmp_path / "tryout")) == str(tmp_path / "tryout")        # laid out otherwise: itself
+    (data / "settings2.xml").write_text("<settings/>")
+    station = Station(str(data), None)
+    assert station.builder.resolve("special://profile/playlists/video/Christmas TV.xsp") == \
+        str(tmp_path / "userdata" / "playlists" / "video" / "Christmas TV.xsp")

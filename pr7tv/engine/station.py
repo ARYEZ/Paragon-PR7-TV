@@ -26,7 +26,7 @@ import os
 import threading
 import time as _time
 
-from .builder import ChannelBuilder
+from .builder import ChannelBuilder, kodi_userdata
 from .config import PtvConfig
 from .library import Library, LibraryItem
 from . import renamers, satellites
@@ -81,7 +81,10 @@ class Station:
         self.remote_paths = self._remote_paths()
         self.library = load_library(self._library_path()) or Library([])
         self._library_mtime = self._library_changed_at()
-        self.builder = ChannelBuilder(self.config, self.library, data_dir, rng=self.rng)
+        # type 0 channels' playlists are in Kodi's userdata (special://profile/playlists/video), not in Paragon TV's
+        # folder: looked for there until 0.0.82, so those channels were never built (the owner's 46-48, 2026-12-12)
+        self.builder = ChannelBuilder(self.config, self.library, data_dir, rng=self.rng,
+                                      kodi_profile=kodi_userdata(data_dir))
         self.scheduler = Scheduler(self.config, master_preset=satellites.master_preset_reader(
             self.config, self.remote_paths.get("master")))
         self.tv = None

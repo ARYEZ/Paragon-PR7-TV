@@ -10,6 +10,7 @@ from pr7tv.engine.satellites import master_preset_reader, push
 
 
 def _data(tmp_path, logos=True, genres=False):
+    tmp_path = __import__("pathlib").Path(tmp_path)
     (tmp_path / "settings2.xml").write_text("<settings/>")
     (tmp_path / "cache").mkdir(exist_ok=True)
     if logos:
@@ -160,3 +161,23 @@ def test_a_box_already_on_the_newest_isnt_restarted(tmp_path):
     assert log.read_text().strip().split("\n")[-1] == "start pr7tv-update"
     os.rename(str(root), str(tmp_path / "gone"))
     assert satellites.update_now(None, run=run) == ("not PR7-TV", "")
+
+
+def test_the_push_sends_the_playlist_channels_files(tmp_path):
+    """PR7-TV's addition: each type 0 channel's smart playlist goes to the satellite's userdata, where the channel looks
+    for it (the owner's 46-48 were missing on the PR7-TV boxes, 2026-12-12)."""
+    data = tmp_path / "userdata" / "addon_data" / "script.paragontv"
+    data.mkdir(parents=True)
+    playlists = tmp_path / "userdata" / "playlists" / "video"
+    playlists.mkdir(parents=True)
+    (playlists / "Christmas TV.xsp").write_text("<smartplaylist/>")
+    settings2 = {"Channel_46_type": "0", "Channel_46_1": "special://profile/playlists/video/Christmas TV.xsp",
+                 "Channel_47_type": "0", "Channel_47_1": "special://profile/playlists/video/Gone.xsp",
+                 "Channel_1_type": "3", "Channel_1_1": "Comedy"}
+    calls = []
+    config = PtvConfig(settings2, {"EnableMasterPush": "true", "SlaveIP1": "10.0.0.35"})
+    push(config, _data(data), call=lambda c: calls.append(c) or 0, quiet=lambda c: 0)
+    assert ["ssh", "root@10.0.0.35", "mkdir -p '/storage/.kodi/userdata/playlists/video/'"] in calls
+    assert ["scp", "-o", "ConnectTimeout=10", str(playlists / "Christmas TV.xsp"),
+            "root@10.0.0.35:/storage/.kodi/userdata/playlists/video/"] in calls
+    assert not any("Gone.xsp" in " ".join(c) for c in calls)      # not on the master: nothing to send

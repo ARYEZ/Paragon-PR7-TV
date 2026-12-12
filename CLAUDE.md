@@ -318,6 +318,9 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   open from the audit: async image decoding (no Image uses asynchronous/sourceSize outside Channel 99), Keyboard grid.
 - **Flows started with the television off must set off_dialog** (App.redraw drops dialog/flow otherwise): Update All
   Boxes Now didn't (0.0.61-0.0.77), so its question vanished; tests of such flows should redraw before asserting.
+- **Playlist channels** (owner, 2026-12-12: 46-48 "Unnamed channel type"): builder.kodi_userdata(data_dir) is
+  special://profile/ (Station passes it; it was data_dir till 0.0.82); carry.CARRIED has .kodi/userdata/playlists;
+  satellites._push_playlists sends each type 0 channel's .xsp. The owner's boxes need the .xsp files put back.
 - **Satellite wakes on channel 99** (owner, 2026-12-11): all satellite presets' phases 5/7/9 EnableChannel=true,
   StartChannel=99 (phase 2, the rebuild wake, left alone: a rebuild skips the tune anyway), set on each satellite
   with pr7tv.system.setting (0.0.77). Preset times are fixed in Paragon TV (ptv_preset_timer anchor_times /

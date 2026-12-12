@@ -47,6 +47,16 @@ UNCAPPED_CHANNELS = range(70, 100)
 SPECIAL_PROFILE = "special://profile/"
 
 
+def kodi_userdata(data_dir):
+    """What special://profile/ means for Paragon TV's data folder: Kodi's userdata, two folders up from
+    userdata/addon_data/script.paragontv (the boxes: /storage/.kodi/userdata, where a type 0 channel's
+    playlists/video/<name>.xsp is). A folder laid out otherwise (a try-out) is its own."""
+    parent = os.path.dirname(os.path.normpath(data_dir))
+    if os.path.basename(parent) == "addon_data":
+        return os.path.dirname(parent)
+    return data_dir
+
+
 class NotBuiltYet(Exception):
     """A channel of a kind PR7-TV can't build yet."""
 

@@ -42,6 +42,8 @@ CARRIED = [
     # the box's own SSH identity (LibreELEC's sshd keys): a box that takes its own place keeps it
     (".cache/ssh", ".cache/ssh"),
     (".kodi/userdata/guisettings.xml", ".kodi/userdata/guisettings.xml"),
+    # Kodi's playlists: a type 0 channel's smart playlist (special://profile/playlists/video/<name>.xsp)
+    (".kodi/userdata/playlists", ".kodi/userdata/playlists"),
     # Paragon Home (the master's): its settings, devices, scenes, sequences, the web remote's PIN
     (".kodi/userdata/addon_data/script.paragon.home", ".kodi/userdata/addon_data/script.paragon.home"),
 ]

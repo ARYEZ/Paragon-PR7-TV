@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.82
+
+- **Smart playlist channels (type 0) are found** (the owner: channels 46-48 "Unnamed channel type"): their playlist,
+  special://profile/playlists/video/<name>.xsp, is in Kodi's userdata (/storage/.kodi/userdata/playlists/video on
+  the boxes); PR7-TV looked for it in Paragon TV's own folder, so those channels were never there.
+- Setting a box up from another one (and the USB stick's install) now copies Kodi's playlists folder too.
+- The master's push sends each playlist channel's .xsp to the satellites' userdata (PR7-TV's addition: Paragon TV
+  left them to be copied by hand, and the satellites carried over from LibreELEC before this have none).
+
 ## 0.0.81
 
 - **The video is drawn only when mpv has a new picture** (mpv_render_context_update's "new frame" flag); frames in
