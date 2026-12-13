@@ -48,15 +48,23 @@ Item {
     FontMetrics { id: qtMetrics; font: main.font }
 
     Text {
-        x: 1; y: main.y + 1; width: main.width; height: main.height
+        x: 1; y: textBox.y + 1; width: main.width; height: main.height
         visible: label.shadow.a > 0 && !label.scrolling
         text: main.text; color: label.shadow; font: main.font
-        topPadding: main.topPadding
         horizontalAlignment: main.horizontalAlignment; verticalAlignment: Text.AlignTop
         elide: main.elide; wrapMode: main.wrapMode; clip: main.clip
         lineHeightMode: main.lineHeightMode; lineHeight: main.lineHeight
         maximumLineCount: main.maximumLineCount; renderType: main.renderType
     }
+    // the text's box: where Kodi's label starts, clipped for a textbox. A scrolling textbox's text slides up inside
+    // it: moved, not laid out again each frame (2026-12-13, "stiff" on Channel 99: its curve-drawn text was made
+    // again for every line on every frame)
+    Item {
+        id: textBox
+        y: label.lineBaseline - qtMetrics.ascent        // Qt's baseline onto Kodi's
+        width: label.width
+        height: label.wrap ? Math.max(0, label.height - y) : main.implicitHeight
+        clip: label.wrap
     Text {
         id: main
         // Crisp outlines, as Kodi's FreeType glyphs: Qt Quick's default ("distance field") text rounds off
@@ -64,9 +72,9 @@ Item {
         // at any size and when the screen is scaled.
         renderType: Text.CurveRendering
         x: 0
-        y: label.lineBaseline - qtMetrics.ascent        // Qt's baseline onto Kodi's
+        y: label.autoscroll ? -label.scrollOffset : 0
         width: label.width
-        height: label.wrap ? Math.max(0, label.height - y) : implicitHeight
+        height: label.autoscroll ? implicitHeight : textBox.height
         color: label.color
         font.family: label.family
         font.pixelSize: Math.round(label.px)
@@ -74,12 +82,12 @@ Item {
         verticalAlignment: Text.AlignTop
         elide: label.wrap ? Text.ElideNone : Text.ElideRight
         wrapMode: label.wrap ? Text.WordWrap : Text.NoWrap
-        clip: label.wrap
+        clip: label.wrap && !label.autoscroll
         lineHeightMode: label.wrap ? Text.FixedHeight : Text.ProportionalHeight
         lineHeight: label.wrap ? label.lineStep : 1.0
         maximumLineCount: label.wrap ? (label.autoscroll ? 100000 : Math.max(1, Math.floor(label.height / label.lineStep))) : 1
-        topPadding: label.autoscroll ? -label.scrollOffset : 0
         visible: !label.scrolling
+    }
     }
 
     // the marquee, clipped as Kodi clips scrolling text (CGUIFont::ClippedRegionIsEmpty): to the label's width, and
@@ -94,7 +102,7 @@ Item {
         Text {
             id: marquee
             property real offset: 0
-            x: -offset; y: main.y - marqueeBox.y
+            x: -offset; y: textBox.y - marqueeBox.y
             text: label.text + label.scrollSuffix + label.text
             color: label.color; font: main.font; renderType: main.renderType
         }

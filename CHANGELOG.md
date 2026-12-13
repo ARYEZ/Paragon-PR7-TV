@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.97
+
+- **Scrolling text boxes glide** (owner: Channel 99's scrolling was stiff). A scrolling text box (Channel 99's
+  plots and articles, the guide's and the episode screens' plots, the yes/no boxes) used to lay all its lines out
+  again on every frame (its curve-drawn letters made anew each time); now the text is laid out once and slides.
+  The same picture, 1/255 apart at most; here, the moving part of a frame took 60% less.
+
 ## 0.0.96
 
 - **Paragon Home on / off for each box** (owner): Paragon Add-ons -> Paragon Home. Off, Paragon Home stops on
