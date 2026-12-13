@@ -74,7 +74,7 @@ television is off, and goes back to the version before if the new one won't star
 ### On a Raspberry Pi 5 (or 4)
 
 The Pi's card image is on the releases too (`PR7-TV-<version>-pi.img.xz`). Write it to a microSD card (16 GB or
-more) with Raspberry Pi Imager ("Use custom") or balenaEtcher, put it in the Pi, plug in the TV (the HDMI port
+more) with Raspberry Pi Imager ("Use custom"; balenaEtcher failed on it twice for the owner), put it in the Pi, plug in the TV (the HDMI port
 next to the power socket), a network cable and the remote, and power it up. The first start fills the card and
 gives the box its own SSH keys, then asks for another box to copy Paragon TV from, as a new PC box does. After
 that it's the same box: the same updates, settings, satellites, web remote and Sentry.
