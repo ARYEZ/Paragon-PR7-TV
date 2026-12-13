@@ -8,6 +8,7 @@
     </category>
     <category label="Display Settings">
         <setting id="auto_start" type="bool" label="Start automatically at Kodi launch" default="false"/>
+        <setting id="pr7tv_boot" type="bool" label="Boot into Paragon Sentry (this box shows Sentry only)" default="false"/>
         <setting id="update_interval" type="slider" label="Update interval (seconds)" default="2" range="1,1,10" option="int"/>
         <setting id="display_timeout" type="slider" label="Display timeout (seconds, 0 = never)" default="0" range="0,10,300" option="int"/>
     </category>

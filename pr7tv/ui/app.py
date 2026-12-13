@@ -246,6 +246,8 @@ class App:
         self.sentry = None                # Paragon Sentry's viewer, while it's up (sentry.viewer)
         self.sentry_closed_at = None      # when it last closed (None: not yet opened since the start)
         self.sentry_on = self.sentry_settings().get("pr7tv_enabled") == "true"
+        # Sentry's "Boot into Paragon Sentry": the box shows Sentry only (no Paragon TV, no day plan)
+        self.sentry_only = self.sentry_settings().get("pr7tv_boot") == "true"
         if paragon_home:
             from .paragon_home import Link
             self.paragon_home = Link(self)
@@ -401,6 +403,18 @@ class App:
     # -- Paragon Sentry: another box's what's-playing, on this one (sentry.viewer, Sentry.qml) ----------------------
 
     SENTRY_REOPEN = 90.0      # its Kodi service looked every 30 s and started it again 60 s after finding it gone
+    SENTRY_ONLY_REOPEN = 30.0  # a Sentry-only box: back a while after Back (the home screen: its settings)
+    SENTRY_ONLY = ("This box shows Paragon Sentry only. To watch here, turn off \"Boot into Paragon Sentry\" in "
+                   "Paragon Sentry's settings.")
+
+    def set_sentry_only(self, only):
+        """"Boot into Paragon Sentry" changed: on, the television goes off and stays off, the day plan stops, and
+        Sentry comes up once the settings are closed (sentry_tick); off, the box is a Paragon TV box again."""
+        if only and not self.sentry_only and self.station.on:
+            self.station.turn_off()
+        if only and not self.sentry_only:
+            self.sentry_closed_at = None                 # up as soon as nothing else is
+        self.sentry_only = only
 
     def sentry_settings(self):
         from ..paragonhome.kodi import read_settings
@@ -451,8 +465,9 @@ class App:
         if sentry is None:
             idle = (not self.station.on and self.dialog is None and self.flow is None and self.settings_window is None
                     and self.addons_window is None and not self.shut_down)
-            if self.sentry_on and idle and (self.sentry_closed_at is None or
-                                            self.clock() - self.sentry_closed_at >= self.SENTRY_REOPEN):
+            wait = self.SENTRY_ONLY_REOPEN if self.sentry_only else self.SENTRY_REOPEN
+            if (self.sentry_on or self.sentry_only) and idle and (self.sentry_closed_at is None or
+                                                                  self.clock() - self.sentry_closed_at >= wait):
                 self.open_sentry()
             return
         for heading, message, seconds in sentry.notifications():
@@ -510,6 +525,7 @@ class App:
                 values = read_settings(self.sentry_settings_file())
                 values.update(window.saved)
                 write_settings(self.sentry_settings_file(), values)
+                self.set_sentry_only(values.get("pr7tv_boot") == "true")
             else:
                 from ..paragonhome.kodi import write_settings
                 write_settings(self._paragon_home_settings(), window.saved)   # its service sees it change
@@ -717,6 +733,9 @@ class App:
     def plan_has_it_on(self):
         """Starting up: on, unless the day plan has the television off right now (a box started mid-way through
         the working day stays off until the plan's next startup; scheduler.television_should_be_on)."""
+        if self.sentry_only:
+            logging.getLogger("pr7tv").info("Paragon Sentry only: the television stays off")
+            return False
         if not self.schedule:
             return True
         wanted = self.station.scheduler.television_should_be_on(_now(self.clock()))
@@ -726,6 +745,9 @@ class App:
         return True
 
     def turn_on(self):
+        if self.sentry_only:
+            self.notify(self.SENTRY_ONLY, seconds=6.0, heading="Paragon Sentry")
+            return False
         if not self.station.turn_on():
             if self.dialog is None and self.flow is None:
                 # Overlay.validateChannels -> Error(): Kodi's OK dialog, "Error" (Kodi's string 257) and Paragon
@@ -913,7 +935,9 @@ class App:
             self.resume_flow(row)
         tv = self.station.tv
         if self.state is None or tv is None or tv is not self.state.tv:
-            if tv is not None and not tv.stopped:
+            if tv is not None and not tv.stopped and self.sentry_only:
+                self.station.turn_off()
+            elif tv is not None and not tv.stopped:
                 self.state = None
                 self.turn_on()
             view = {"on": False}
@@ -1070,8 +1094,8 @@ class App:
         """Every 10 s: the day plan's due steps (Station.tick's work), maintenance in a thread of its own
         so the screen stays alive while the shares are read; the later steps wait for it, as the scheduler
         holds them until maintenance_done."""
-        if self.maintaining is not None:
-            return
+        if self.maintaining is not None or self.sentry_only:
+            return                                     # a Sentry-only box: no day plan at all
         for step in self.station.scheduler.due(_now(self.clock())):
             if step.kind == "maintenance":
                 self._announce(step)

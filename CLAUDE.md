@@ -324,6 +324,9 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   pr7tv-firstboot grows the card and makes SSH keys; image without loop devices: mkfs.ext4 -d, mtools). CI job
   `pi` on ubuntu-24.04-arm uploads it to the release. No boot test (QEMU has no Pi 5). audio.py: vc4hdmiN cards
   by /sys/class/drm/card*-HDMI-A-(N+1)/status; power_keys: "pwr_button".
+- **Sentry-only box** (owner, 2026-12-13): Sentry setting pr7tv_boot -> App.sentry_only: plan_has_it_on False,
+  schedule_tick returns, turn_on refuses with a notice, redraw turns a running TV off, Sentry opens without the
+  Add-ons switch and reopens SENTRY_ONLY_REOPEN (30 s) after Back; set_sentry_only on saving its settings.
 - **Paragon Sentry** (owner, 2026-12-12: runs on a PR7-TV box, watching another): sentry/api.py (KodiApi + serve:
   Kodi JSON-RPC subset + /image/ on 8080, started in main() on a standalone box; App.sentry_playing() fed each
   redraw); sentry/viewer.py (Sentry: the add-on's logic, polling on its own thread, view()/key()/notifications()/

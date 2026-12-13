@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.95
+
+- **Paragon Sentry: "Boot into Paragon Sentry"** (owner: Sentry was up with PR7-TV running underneath). On, the box
+  shows Sentry only: it starts with the television off and Sentry up, the day plan does nothing (no startups, no
+  maintenance, no push), Paragon TV won't start (a notice says how to change it), and Back leaves Sentry for the
+  home screen (to reach its settings), where it comes back after 30 s. Turned on with the television on, the
+  television goes off. In Paragon Sentry's settings (Display Settings).
+
 ## 0.0.94
 
 - **A Raspberry Pi 5 version** (owner): a card image (`PR7-TV-<version>-pi.img.xz`, Pi 5 and Pi 4), built on

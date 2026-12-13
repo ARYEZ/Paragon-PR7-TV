@@ -212,3 +212,67 @@ print("SENTRY OK")
 '''.replace("ROOT", repr(root)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180)
     assert "SENTRY OK" in run.stdout, run.stdout[-2000:] + run.stderr[-5000:]
+
+
+def test_a_box_set_to_boot_into_sentry_shows_sentry_only(tmp_path):
+    """Sentry's "Boot into Paragon Sentry": the box starts with the television off and Sentry up, the day plan does
+    nothing, Paragon TV won't start (a notice says why), Back leaves Sentry for the home screen and it's back 30 s
+    later; turned off in its settings, the box is a Paragon TV box again; turned on with the television on, it goes off."""
+    import subprocess
+    import sys
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    code = r'''
+import os, sys, time
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+os.environ["QT_QPA_PLATFORM"] = "offscreen"; os.environ["QT_QUICK_BACKEND"] = "software"
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
+from pr7tv.engine.config import write_settings_file
+from pr7tv.paragonhome.kodi import write_settings
+from pr7tv.sentry import api as sentry_api
+from pr7tv.ui.app import App
+watched = sentry_api.KodiApi(library_items=lambda: [], version="PR7-TV-0.0.95", name="office")
+server = sentry_api.serve(watched, port=0, host="127.0.0.1")
+data = os.path.join(TMP, "userdata", "addon_data", "script.paragontv"); os.makedirs(data)
+write_settings_file(os.path.join(data, "settings2.xml"), {})
+write_settings_file(os.path.join(data, "settings.xml"), {}, sort=True)
+sentry_settings = os.path.join(TMP, "userdata", "addon_data", "script.paragonsentry", "settings.xml")
+write_settings(sentry_settings, {"remote_kodi_ip": "127.0.0.1", "remote_kodi_port": str(server.server_address[1]),
+                                 "pr7tv_boot": "true"})
+clock = [1_800_000_000.0]
+qt = QGuiApplication([])
+app = App(data, windowed=True, clock=lambda: clock[0], schedule=True)
+def pump(seconds, until=lambda: False):
+    end = time.time() + seconds
+    while time.time() < end and not until():
+        app.redraw(); qt.processEvents(); time.sleep(0.02)
+assert app.sentry_only and not app.plan_has_it_on()              # main() starts it off
+due = []
+app.station.scheduler.due = lambda now: due.append(now) or []
+app.schedule_tick()
+assert due == []                                                  # the day plan isn't even asked
+pump(0.3)
+assert app.sentry is not None                                     # up at the start, though not switched on in Add-ons
+notes = []
+app.notify = lambda message, **kwargs: notes.append(message)
+assert app.turn_on() is False and not app.station.on and "Sentry only" in notes[0]
+shown = lambda: app._shown.get("sentry") or {}
+pump(10, lambda: shown().get("open"))
+app.key(Qt.Key.Key_Back, "")
+pump(0.5)
+assert app.sentry is None
+clock[0] += 31; pump(0.5)
+assert app.sentry is not None                                     # back by itself
+app.close_sentry()
+app.set_sentry_only(False)
+clock[0] += 31; pump(0.3)
+assert app.sentry is None                                         # an ordinary box again (not switched on)
+off = []
+type(app.station).on = property(lambda station: True); app.station.turn_off = lambda: off.append(1)
+app.set_sentry_only(True)                                         # on while the television's on: off
+assert off == [1] and app.sentry_only
+server.shutdown()
+print("SENTRY ONLY OK")
+'''.replace("ROOT", repr(root)).replace("TMP", repr(str(tmp_path)))
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180)
+    assert "SENTRY ONLY OK" in run.stdout, run.stdout[-2000:] + run.stderr[-5000:]
