@@ -276,3 +276,73 @@ print("SENTRY ONLY OK")
 '''.replace("ROOT", repr(root)).replace("TMP", repr(str(tmp_path)))
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180)
     assert "SENTRY ONLY OK" in run.stdout, run.stdout[-2000:] + run.stderr[-5000:]
+
+
+def test_paragon_home_switched_off_and_on_in_paragon_add_ons(tmp_path):
+    """Paragon Add-ons' Paragon Home switch: off, the running Paragon Home stops and the box won't start it again
+    (a marker beside its settings, which stay); its Configure says it's off; on, it runs again."""
+    import subprocess
+    import sys
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    code = r'''
+import os, sys
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+os.environ["QT_QPA_PLATFORM"] = "offscreen"; os.environ["QT_QUICK_BACKEND"] = "software"
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
+from pr7tv.engine.config import write_settings_file
+from pr7tv.paragonhome.kodi import write_settings
+from pr7tv.ui import paragon_home
+from pr7tv.ui.app import App
+from pr7tv.ui.paragonaddons import ParagonAddons
+storage = os.path.join(TMP, "storage")
+data = os.path.join(TMP, "userdata", "addon_data", "script.paragontv"); os.makedirs(data)
+write_settings_file(os.path.join(data, "settings2.xml"), {})
+write_settings_file(os.path.join(data, "settings.xml"), {}, sort=True)
+home = os.path.join(storage, ".kodi", "userdata", "addon_data", "script.paragon.home", "settings.xml")
+write_settings(home, {"remote_enabled": "true"})
+started, stopped = [], []
+class FakeLink:
+    def __init__(self, app, storage="/storage"):
+        started.append(storage)
+    def stop(self):
+        stopped.append(1)
+    def tick(self):
+        pass
+paragon_home.Link = FakeLink
+qt = QGuiApplication([])
+app = App(data, windowed=True, schedule=False, paragon_home=True)
+app.home_storage = storage
+notes = []
+app.notify = lambda message, **kwargs: notes.append(message)
+assert started == ["/storage"] and paragon_home.configured(storage) and not paragon_home.switched_off(storage)
+app.addons_window = ParagonAddons(app._addons_on())
+for _ in range(6):
+    app.key(Qt.Key.Key_Down, "")                                   # to Paragon Home's switch
+assert app.addons_window.view()["rows"][6]["on"] and app.addons_window.view()["rows"][6]["focused"]
+app.key(Qt.Key.Key_Return, "")
+assert stopped == [1] and app.paragon_home is None and paragon_home.switched_off(storage)
+assert not app.addons_window.view()["rows"][6]["on"] and os.path.isfile(home)     # its settings kept
+app.key(Qt.Key.Key_Down, ""); app.key(Qt.Key.Key_Return, "")      # its Configure
+assert app.settings_window is None and "off on this box" in notes[-1]
+app.key(Qt.Key.Key_Up, ""); app.key(Qt.Key.Key_Return, "")        # on again
+assert started == ["/storage", storage] and app.paragon_home is not None and not paragon_home.switched_off(storage)
+print("HOME SWITCH OK")
+'''.replace("ROOT", repr(root)).replace("TMP", repr(str(tmp_path)))
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180)
+    assert "HOME SWITCH OK" in run.stdout, run.stdout[-2000:] + run.stderr[-5000:]
+
+
+def test_a_new_box_copied_from_the_master_runs_paragon_home_as_its_satellite(tmp_path):
+    """The owner's Pi (2026-12-13) copied the master's Paragon Home in its first setup and ran its schedules a
+    second time. Copied, it's a satellite of the box it came from (or of that box's master), lighting off."""
+    from pr7tv.paragonhome.kodi import read_settings, write_settings
+    from pr7tv.system.paragonhome_setup import make_satellite
+    settings = tmp_path / ".kodi" / "userdata" / "addon_data" / "script.paragon.home" / "settings.xml"
+    assert make_satellite("10.0.0.99", str(tmp_path)) is None                 # no Paragon Home copied: nothing
+    write_settings(str(settings), {"playback_sync": "true", "remote_enabled": "true", "satellite_mode": "false"})
+    assert "10.0.0.99" in make_satellite("10.0.0.99", str(tmp_path))
+    values = read_settings(str(settings))
+    assert (values["satellite_mode"], values["master_ip"], values["playback_sync"], values["remote_enabled"]) == \
+        ("true", "10.0.0.99", "false", "true")
+    assert "10.0.0.99" in make_satellite("10.0.0.35", str(tmp_path))           # copied from a satellite: its master

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.96
+
+- **Paragon Home on / off for each box** (owner): Paragon Add-ons -> Paragon Home. Off, Paragon Home stops on
+  that box at once (its schedules, sequences, playback lighting and web remote) and isn't started again; its
+  settings are kept, and switching it back on runs it again.
+- **A new box no longer runs a second copy of the master's Paragon Home** (the owner's Pi: every action happened
+  twice). The first setup copied Paragon Home along with Paragon TV, master's role and all; now, unless the box
+  takes the other's place, its Paragon Home is a satellite of the box it was copied from (schedules stay there,
+  playback lighting off), as the Paragon Home setup tool makes it.
+
 ## 0.0.95
 
 - **Paragon Sentry: "Boot into Paragon Sentry"** (owner: Sentry was up with PR7-TV running underneath). On, the box

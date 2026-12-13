@@ -25,6 +25,21 @@ FOLDER = ".kodi/userdata/addon_data/" + HOME_ID
 SATELLITE = {"satellite_mode": "true", "playback_sync": "false"}
 
 
+def make_satellite(master, storage=STORAGE):
+    """A Paragon Home folder copied from another box made this box's own: a satellite (of `master`, or of the one
+    the copied box followed), playback lighting off. The owner's Pi (2026-12-13) was set up by copying the master
+    and ran the master's schedules a second time: every action twice. A line saying what was done, or None."""
+    settings_path = os.path.join(storage, FOLDER, "settings.xml")
+    if not os.path.isfile(settings_path):
+        return None
+    settings = read_settings(settings_path)
+    if settings.get("satellite_mode") == "true" and settings.get("master_ip"):
+        master = settings["master_ip"]
+    settings.update(SATELLITE, master_ip=master)
+    write_settings(settings_path, settings)
+    return "Paragon Home: a satellite of %s (its schedules stay there)" % master
+
+
 def setup(master, storage=STORAGE, run=subprocess.run, lighting=False):
     """The master's folder copied here and made a satellite's (lighting: keep the master's playback lighting on
     here). What was done, as lines."""

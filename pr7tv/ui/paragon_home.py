@@ -64,6 +64,26 @@ def configured(storage):
     return os.path.isfile(os.path.join(storage, ".kodi", "userdata", "addon_data", HOME_ID, "settings.xml"))
 
 
+def _off_marker(storage):
+    return os.path.join(storage, ".kodi", "userdata", "addon_data", HOME_ID, "pr7tv-off")
+
+
+def switched_off(storage):
+    """Paragon Add-ons' Paragon Home switch is off on this box (the owner, 2026-12-13: a box can be kept from
+    running Paragon Home at all). Its settings stay as they were."""
+    return os.path.exists(_off_marker(storage))
+
+
+def switch(storage, on):
+    marker = _off_marker(storage)
+    if on:
+        if os.path.exists(marker):
+            os.remove(marker)
+    else:
+        os.makedirs(os.path.dirname(marker), exist_ok=True)
+        open(marker, "w").close()
+
+
 class _Waker(QObject):
     """Emitted from the bridge's thread; its slot runs on the app's (a queued connection): Paragon Home's questions
     are answered as they come, not on the next turn of the app's 200 ms timer."""

@@ -7,12 +7,14 @@ at a time and scrolling for the third: radios 50 high (FontSize_32, white / blac
 
 On PR7-TV: Paragon TV is PR7-TV itself (always on; its Configure is Paragon TV's settings); Paragon Paradex isn't
 here as an add-on (its artwork download is on the home menu); Paragon Sentry (2026-12-12) switches on and off here
-(on: it opens, and again at each start, as its service ran it), its Configure its settings.
+(on: it opens, and again at each start, as its service ran it), its Configure its settings. Paragon Home
+(2026-12-13): on, the box runs it; off, it doesn't (a box that's only to watch), its Configure its settings.
 """
 
 ROWS = [("radio", "Paragon TV", "script.paragontv"), ("button", "Configure", "script.paragontv"),
         ("radio", "Paragon Paradex", "script.paragon.paradex"), ("button", "Configure", "script.paragon.paradex"),
-        ("radio", "Paragon Sentry", "script.paragonsentry"), ("button", "Configure", "script.paragonsentry")]
+        ("radio", "Paragon Sentry", "script.paragonsentry"), ("button", "Configure", "script.paragonsentry"),
+        ("radio", "Paragon Home", "script.paragon.home"), ("button", "Configure", "script.paragon.home")]
 HEIGHT = 190
 INSTALLED = {"script.paragontv"}
 

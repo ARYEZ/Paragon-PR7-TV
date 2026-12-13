@@ -89,6 +89,10 @@ def main(dialog=None, fetch=carry.fetch, settle=carry.settle, apply=apply_now, s
             continue
         takes_place, address, gateway = identity(dialog, host, storage)
         done = settle(root="/", storage=storage, takes_place=takes_place, address=address, gateway=gateway, host=host)
+        if not takes_place:
+            from .paragonhome_setup import make_satellite
+            line = make_satellite(host, storage)
+            done = list(done) + ([line] if line else [])
         apply()
         report("PR7TV-SETUP-COPIED %s %s" % (host, " ".join(copied)))
         dialog.message("Copied from %s" % host, "\n".join(done))

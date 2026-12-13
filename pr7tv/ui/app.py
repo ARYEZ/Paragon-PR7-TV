@@ -251,6 +251,7 @@ class App:
         if paragon_home:
             from .paragon_home import Link
             self.paragon_home = Link(self)
+        self.home_storage = "/storage"    # where Paragon Home's folder is (its on / off switch)
         self.remote = Remote(self)
         self.view.installEventFilter(self.remote)
         self.timers = []
@@ -296,7 +297,7 @@ class App:
             self.start_flow(self._paradex())                       # Kodi's RunAddOn(script.paragon.paradex)
         elif chosen == "paragonaddons":
             # ActivateWindow(1115)
-            self.addons_window = ParagonAddons({"script.paragonsentry"} if self.sentry_on else ())
+            self.addons_window = ParagonAddons(self._addons_on())
         elif chosen == "paragonhome":
             # Kodi's RunAddOn(script.paragon.home): its control panel (the box runs Paragon Home once it's set up)
             if self.paragon_home is None:
@@ -386,7 +387,10 @@ class App:
             from ..paragonhome.kodi import read_settings
             definition = Definition(os.path.join(HERE, "addons", "script.paragonsentry", "resources", "settings.xml"))
             window = AddonSettings("Paragon Sentry", definition, read_settings(self.sentry_settings_file()))
-        elif addon == "script.paragon.home" and self.paragon_home is not None:
+        elif addon == "script.paragon.home" and self.paragon_home is None:
+            self.notify("Paragon Home is off on this box (its switch in Paragon Add-ons)", heading="Paragon Home")
+            return
+        elif addon == "script.paragon.home":
             from ..paragonhome import ADDON
             from ..paragonhome.kodi import read_settings
             definition = Definition(os.path.join(ADDON, "resources", "settings.xml"))
@@ -634,6 +638,31 @@ class App:
             return
         self.notify("That isn't in PR7-TV yet", heading="Paragon TV")
 
+    def _addons_on(self):
+        """Paragon Add-ons' switches that are on (besides Paragon TV's)."""
+        return ({"script.paragonsentry"} if self.sentry_on else set()) | \
+            ({"script.paragon.home"} if self.paragon_home is not None else set())
+
+    def set_paragon_home_on(self, on):
+        """Paragon Add-ons' Paragon Home switch: off, Paragon Home stops here now (its schedules, sequences, playback
+        lighting and web remote) and stays off at every start; on, it runs again, if it's set up on this box."""
+        from .paragon_home import Link, configured, switch
+        if not on:
+            switch(self.home_storage, False)
+            if self.paragon_home is not None:
+                self.paragon_home.stop()
+                self.paragon_home = None
+            self.notify("Paragon Home is off on this box", heading="Paragon Home")
+            return False
+        if not configured(self.home_storage):
+            self.notify("Paragon Home isn't set up on this box", heading="Paragon Home")
+            return False
+        switch(self.home_storage, True)
+        if self.paragon_home is None:
+            self.paragon_home = Link(self, storage=self.home_storage)
+        self.notify("Paragon Home is on on this box", heading="Paragon Home")
+        return True
+
     def addons_key(self, key):
         window = self.addons_window
         if key == Qt.Key.Key_Up:
@@ -652,6 +681,9 @@ class App:
                 on = not self.sentry_on
                 window.installed.discard(addon) if not on else window.installed.add(addon)
                 self.set_sentry_on(on)
+            elif addon == "script.paragon.home":
+                on = self.set_paragon_home_on(self.paragon_home is None)
+                window.installed.discard(addon) if not on else window.installed.add(addon)
             else:
                 self.notify("That add-on isn't in PR7-TV yet", heading="Paragon Add-ons")
         return True
@@ -1939,11 +1971,12 @@ def main(argv=None):
             logging.getLogger("pr7tv").error("no video: mpv can't load (%s); install libmpv2 and python-mpv", error)
             video = False
     qt = QGuiApplication(sys.argv[:1])
-    from .paragon_home import configured
+    from .paragon_home import configured, switched_off
     standalone = os.path.realpath(args.data) == os.path.realpath(DATA)
     app = App(args.data, windowed=args.windowed, video=video, schedule=not args.no_schedule,
               audio_device=args.audio_device or None, restart_when=args.restart_when,
-              paragon_home=args.paragon_home or (standalone and configured(STORAGE)))
+              paragon_home=args.paragon_home or (standalone and configured(STORAGE) and not switched_off(STORAGE)))
+    app.home_storage = STORAGE
     qt.aboutToQuit.connect(app.shutdown)
     if standalone and not args.windowed and os.environ.get("DISPLAY"):
         # a TV switched on (or to this input) after the box started: its screen, the mode, the window on it
