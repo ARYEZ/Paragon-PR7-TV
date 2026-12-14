@@ -15,6 +15,7 @@ import copy
 import threading
 import logging
 import os
+import subprocess
 import sys
 import time
 
@@ -243,6 +244,8 @@ class App:
             root.setProperty("video", True)            # see-through: the picture is under the scene
             self.video = attach_video(self.view, self.player)
         self.paragon_home = None
+        self.transit = None               # Paragon Transit (ui/transit.py TransitLink) on a box that has it
+        self.remote_notes = collections.deque()   # Kodi's GUI.ShowNotification from another box (sentry.api)
         self.sentry = None                # Paragon Sentry's viewer, while it's up (sentry.viewer)
         self.sentry_closed_at = None      # when it last closed (None: not yet opened since the start)
         self.sentry_on = self.sentry_settings().get("pr7tv_enabled") == "true"
@@ -304,6 +307,12 @@ class App:
                 self.notify("Paragon Home isn't set up on this box", heading="Paragon Home")
             else:
                 self.paragon_home.open_panel()
+        elif chosen == "transit":
+            # Kodi's RunAddOn(script.paragon.transit): skin.paragon's home menu item (Transit)
+            if self.transit is None:
+                self.notify("Paragon Transit isn't set up on this box", heading="Paragon Transit")
+            elif not self.transit.open_panel():
+                self.notify("Paragon Transit is already open", heading="Paragon Transit")
         elif chosen == "settings":
             self.off_dialog = True
             self.start_flow(self._box_settings())
@@ -387,6 +396,11 @@ class App:
             from ..paragonhome.kodi import read_settings
             definition = Definition(os.path.join(HERE, "addons", "script.paragonsentry", "resources", "settings.xml"))
             window = AddonSettings("Paragon Sentry", definition, read_settings(self.sentry_settings_file()))
+        elif addon == "script.paragon.transit":
+            from ..transit import ADDON as TRANSIT_ADDON
+            from .transit import settings as transit_settings
+            definition = Definition(os.path.join(TRANSIT_ADDON, "resources", "settings.xml"))
+            window = AddonSettings("Paragon Transit", definition, transit_settings(self.transit_storage()))
         elif addon == "script.paragon.home" and self.paragon_home is None:
             self.notify("Paragon Home is off on this box (its switch in Paragon Add-ons)", heading="Paragon Home")
             return
@@ -524,6 +538,14 @@ class App:
                 if config.folder:
                     write_settings_file(os.path.join(config.folder, "settings.xml"), config.settings, sort=True)
                     config.reload()
+            elif window.addon == "script.paragon.transit":
+                # where Kodi kept them, with what PR7-TV keeps there (the switch); its service reads them each round
+                from ..paragonhome.kodi import read_settings, write_settings
+                from .transit import settings_file
+                path = settings_file(self.transit_storage())
+                values = read_settings(path)
+                values.update(window.saved)
+                write_settings(path, values)
             elif window.addon == "script.paragonsentry":
                 from ..paragonhome.kodi import read_settings, write_settings
                 values = read_settings(self.sentry_settings_file())
@@ -615,6 +637,14 @@ class App:
                 background(label, lambda t=task: renamers.run(t, station.config, station.local_path),
                            "%s: done" % label)
                 return
+        if low.startswith(("runscript(script.paragon.transit", "runaddon(script.paragon.transit")):
+            # Transit's own settings buttons: Open Paragon Transit, Add a box by its address..., Box status, Network
+            arguments = [part.strip() for part in action.partition("(")[2].rstrip(")").split(",")[1:] if part.strip()]
+            if self.transit is None:
+                self.notify("Paragon Transit isn't set up on this box", heading="Paragon Transit")
+            else:
+                self.transit.open_panel(tuple(arguments))
+            return
         if "ptv_push_to_satellites.py" in low:
             background("Pushing to the satellites",
                        lambda: station.push_to_satellites(notify=lambda m, heading="PTV Push":
@@ -641,7 +671,23 @@ class App:
     def _addons_on(self):
         """Paragon Add-ons' switches that are on (besides Paragon TV's)."""
         return ({"script.paragonsentry"} if self.sentry_on else set()) | \
-            ({"script.paragon.home"} if self.paragon_home is not None else set())
+            ({"script.paragon.home"} if self.paragon_home is not None else set()) | \
+            ({"script.paragon.transit"} if self.transit is not None and self.transit.service_on else set())
+
+    def transit_storage(self):
+        return self.transit.storage if self.transit is not None else self.home_storage
+
+    def set_transit_on(self, on):
+        """Paragon Add-ons' Paragon Transit switch: on, its service (the network watch and the offline alerts) runs
+        on this box, now and at every start; off, it stops. Its speed dial opens from the home menu either way."""
+        from .transit import switch
+        if self.transit is None:
+            self.notify("Paragon Transit isn't set up on this box", heading="Paragon Transit")
+            return False
+        switch(self.transit.storage, on)
+        self.transit.set_service(on)
+        self.notify("Paragon Transit is %s on this box" % ("on" if on else "off"), heading="Paragon Transit")
+        return on
 
     def set_paragon_home_on(self, on):
         """Paragon Add-ons' Paragon Home switch: off, Paragon Home stops here now (its schedules, sequences, playback
@@ -683,6 +729,9 @@ class App:
                 self.set_sentry_on(on)
             elif addon == "script.paragon.home":
                 on = self.set_paragon_home_on(self.paragon_home is None)
+                window.installed.discard(addon) if not on else window.installed.add(addon)
+            elif addon == "script.paragon.transit":
+                on = self.set_transit_on(addon not in window.installed)
                 window.installed.discard(addon) if not on else window.installed.add(addon)
             else:
                 self.notify("That add-on isn't in PR7-TV yet", heading="Paragon Add-ons")
@@ -752,15 +801,23 @@ class App:
         # the library's title for the file, as Kodi's Player.GetItem gave it (an episode's own, not its show's)
         library = self.station.library
         if getattr(self, "_titles_of", (None,))[0] is not library:
-            self._titles_of = (library, {entry.file: entry.title for entry in library.items})
-        title = self._titles_of[1].get(player.path) or os.path.splitext(os.path.basename(player.path))[0]
+            self._titles_of = (library, {entry.file: entry for entry in library.items})
+        entry = self._titles_of[1].get(player.path)
+        title = (entry.title if entry else "") or os.path.splitext(os.path.basename(player.path))[0]
         duration = item.duration if item is not None else 0
         if not duration and hasattr(player, "duration"):
             duration = player.duration() or 0
         cache = player.cache_level() if hasattr(player, "cache_level") else 100
-        return {"type": "audio" if is_audio(player.path) else "video", "file": player.path, "title": title,
-                "position": player.position() or 0, "duration": duration, "paused": player.is_paused(),
-                "cache": cache}
+        playing = {"type": "audio" if is_audio(player.path) else "video", "file": player.path, "title": title,
+                   "position": player.position() or 0, "duration": duration, "paused": player.is_paused(),
+                   "cache": cache}
+        if entry is not None:
+            # what Kodi's Player.GetItem said of a library item (Paragon Transit's Box status: "Show S01E02 Title")
+            from ..engine.library import EPISODES, MOVIES, SONGS
+            playing.update(kind={EPISODES: "episode", MOVIES: "movie", SONGS: "song"}.get(entry.kind, "unknown"),
+                           showtitle=entry.showtitle, season=entry.season, episode=entry.episode,
+                           artist=entry.artist)
+        return playing
 
     def plan_has_it_on(self):
         """Starting up: on, unless the day plan has the television off right now (a box started mid-way through
@@ -938,6 +995,11 @@ class App:
         self.player.check_end()
         if self.paragon_home is not None:
             self.paragon_home.tick()
+        if self.transit is not None:
+            self.transit.tick()
+        while self.remote_notes:
+            heading, message, seconds, image = self.remote_notes.popleft()
+            self.notify(message, seconds=seconds, heading=heading, image=image)
         if getattr(self, "sentry_api", None) is not None:
             self.sentry_api.set_playing(self.sentry_playing())
         self.sentry_tick()
@@ -1014,6 +1076,10 @@ class App:
         confirm = self.dialog.view() if isinstance(self.dialog, Confirm) else {"open": False}
         if not isinstance(self.dialog, Confirm) and self.progress is not None:
             confirm = self.progress.view()
+        if self.transit is not None and self.transit.on_screen:
+            # skin.paragon: while Transit is on screen (Window(Home).Property(ParagonTransit.Running)) its menus,
+            # questions and progress are drawn over TRANSIT SLOT BG.png (BackgroundItems33 / 11)
+            select, confirm = dict(select, transit=True), dict(confirm, transit=True)
         rows = select.pop("labels", None) if select.get("open") else None
         self.show("selectRows", rows if rows is not None else self._shown.get("selectRows", []))
         self.show("select", select)
@@ -1025,6 +1091,8 @@ class App:
         self.show("paragonAddons", dict(self.addons_window.view(),
                                                covered=covered or self.settings_window is not None)
                          if self.addons_window is not None else {"open": False})
+        self.show("addonWindow", dict(self.transit.window_view(), covered=covered)
+                  if self.transit is not None else {"open": False})
         self.show("keyboard", self.dialog.view() if isinstance(self.dialog, Keyboard) else {"open": False})
         browser = dict(self.browser.view(), genre=self.genre_picture()) if self.browser else {"open": False}
         rows = browser.pop("labels", None)
@@ -1166,9 +1234,11 @@ class App:
     def _toast(message, heading="PTV Scheduler"):
         return {"heading": heading, "message": message, "image": os.path.join(MEDIA, "icon.png")}
 
-    def notify(self, message, seconds=SHORT_NOTE_SECONDS, heading="Paragon TV"):
-        """Kodi's Notification(heading, message, time, Paragon TV's icon)."""
-        self.notes.append(({"heading": heading, "message": message, "image": os.path.join(MEDIA, "icon.png")}, seconds))
+    def notify(self, message, seconds=SHORT_NOTE_SECONDS, heading="Paragon TV", image=None):
+        """Kodi's Notification(heading, message, time, icon): Paragon TV's icon unless another is given (Paragon
+        Transit's notices show its own)."""
+        self.notes.append(({"heading": heading, "message": message, "image": image or os.path.join(MEDIA, "icon.png")},
+                           seconds))
         if self.note is not None and self.clock() >= self.note_until:
             self.note = None                     # its time is up (the screen just hasn't been redrawn)
         if self.note is None:
@@ -1536,6 +1606,8 @@ class App:
         self.station.turn_off()
         if self.paragon_home is not None:
             self.paragon_home.stop()
+        if self.transit is not None:
+            self.transit.stop()
         video, self.video = self.video, None
         if video is not None and not video.release(QGuiApplication.processEvents):
             # mpv aborts if closed before its picture's GL context is freed; the process ends anyway.
@@ -1677,6 +1749,8 @@ class App:
             return self.select_key(key)          # Paragon TV's error, with the television off
         if self.dialog is None and self.settings_window is not None:
             return self.settings_key(key)
+        if self.dialog is None and self.transit is not None and self.transit.window is not None:
+            return self.transit.window_key(key)      # Paragon Transit's speed dial window
         if self.dialog is None and self.addons_window is not None:
             return self.addons_key(key)
         if tv is None or tv.stopped or self.state is None:
@@ -1954,6 +2028,8 @@ def main(argv=None):
     parser.add_argument("--audio-device", default=None, help="mpv's sound output, e.g. alsa/hdmi:CARD=PCH,DEV=0")
     parser.add_argument("--paragon-home", action="store_true",
                         help="run Paragon Home here (on a standalone box: when its settings are there)")
+    parser.add_argument("--transit", action="store_true",
+                        help="Paragon Transit here (on a standalone box: always; its service when it's switched on)")
     parser.add_argument("--restart-when", default=None, metavar="FILE",
                         help="end with exit code %d once the television is off while FILE exists" % RESTART_CODE)
     args = parser.parse_args(argv)
@@ -1977,6 +2053,10 @@ def main(argv=None):
               audio_device=args.audio_device or None, restart_when=args.restart_when,
               paragon_home=args.paragon_home or (standalone and configured(STORAGE) and not switched_off(STORAGE)))
     app.home_storage = STORAGE
+    from .transit import TransitLink
+    if standalone or args.transit:
+        # Paragon Transit: its speed dial on the home menu; its service (network watch, alerts) when switched on
+        app.transit = TransitLink(app, storage=STORAGE)
     qt.aboutToQuit.connect(app.shutdown)
     if standalone and not args.windowed and os.environ.get("DISPLAY"):
         # a TV switched on (or to this input) after the box started: its screen, the mode, the window on it
@@ -1999,8 +2079,18 @@ def main(argv=None):
             library_items=lambda: station.library.items, local_path=station.local_path,
             added=lambda: added.update(station.library.items, station.local_path),
             roots=[mount.local for mounts in station.sources.values() for mount in mounts] + [station.data_dir],
-            version="PR7-TV-%s" % __version__)
+            version="PR7-TV-%s" % __version__,
+            # what Paragon Transit on another box asks of this one: a reboot after a copy, its notices
+            reboot=lambda: subprocess.Popen(["systemctl", "reboot"]),
+            volume=lambda: (getattr(app.player, "kodi_volume", 100), app.muted),
+            notify=lambda heading, message, image, seconds: app.remote_notes.append(
+                (heading, message, seconds, TransitLink.icon(image, default=None))))
         app.sentry_server = sentry_api.serve(app.sentry_api)
+        # Kodi's EventServer (UDP 9777): Transit's "Reload the skin" sends ReloadSkin() there. PR7-TV has no skin to
+        # reload (its screens are its own), so the builtin is only written to the log; Transit's "Skin reloaded"
+        # notice follows over JSON-RPC as it did with Kodi.
+        app.event_server = sentry_api.serve_events(
+            lambda builtin: logging.getLogger("pr7tv").info("EventServer: %s (nothing to do on PR7-TV)", builtin))
         from ..system import power_keys, remote_power
         remote_power.ensure()          # a USB remote's power button: to PR7-TV, not a shutdown (from the next reboot)
         # and at once, whatever udev made of that: logind leaves the power keys to PR7-TV while it runs, and the

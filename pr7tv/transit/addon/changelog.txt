@@ -1,0 +1,800 @@
+3.15.2 (Aryez - 2026)
+    Changed: a DNS outage says whose DNS it was. Besides this machine's own
+        lookups, one question goes straight to the router's DNS and one to
+        1.1.1.1 each round -- a standard A-record query on UDP 53 -- and the
+        reason reads "the router's DNS is not answering (1.1.1.1 is)", "this
+        machine's lookups fail, though the router's DNS answers - <error>",
+        or "no DNS answers". It is in the log line, the Network screen and
+        the history. A "server failure" reply counts as failing; "no such
+        name" is an answer.
+    DNS is down when this machine's lookups fail, or when the router's DNS,
+        having answered before, stops: the rest of the house asks the router
+        even when this machine asks elsewhere. A router that has never
+        answered DNS is taken not to run it, and never counts.
+    Fixed: sending to a box filled Kodi's log with "Error creating
+        smb://10.0.0.99/addons" and the like. make_folder called
+        xbmcvfs.mkdirs(), which tries every level from the top and logs each
+        one that exists. It now finds the deepest folder there is and makes
+        only the missing ones below it, one level at a time -- never the
+        box, never an SMB share, and nothing under a share that is missing.
+    364 tests, one with a stand-in DNS server answering real queries.
+
+3.15.1 (Aryez - 2026)
+    Fixed: "DNS is offline" on a network that was fine. A failed lookup was
+        stored as False, and 0.0 == False in Python, so a lookup that took
+        "0 ms" read as a failure. On Windows names come from a cache within
+        one tick of time.time(), which steps in about 15 ms, so both lookups
+        measured 0.0 every round and the alert came two rounds in. A failed
+        lookup is now its own marker, and any time at all is an answer.
+    Reply times use the finest clock Python has -- perf_counter, or on Kodi
+        17 time.clock on Windows (on Linux it counts processor time, so
+        time.time there) -- rather than time.time()'s 15 ms steps.
+    356 tests, one of which stops the clock so every lookup takes 0 ms.
+
+3.15.0 (Aryez - 2026)
+    New: Transit watches the network, not only the Kodi boxes. Once a minute,
+        from this box: its own address, the router, the internet (1.1.1.1 and
+        8.8.8.8), name lookups (DNS), up to three other devices -- the NAS at
+        10.0.0.39 to start with -- and every Kodi box.
+    A failure counts at the first link that failed and the rest are left
+        unknown for the round: with the router down, the internet, the NAS
+        and the boxes fail too, and only "Router is offline" is said. The
+        internet down with the router up is the ISP or the modem; names
+        failing with the internet up is DNS. Alerts read as the box alerts
+        do, on the same schedule, under the same switch.
+    Each check is a knock: a TCP connection opened and closed, three times,
+        for a reply time and a loss count. Answered, even refused, is up. The
+        same on LibreELEC and Windows, no privileges, no parsing of ping's
+        translated output. A dead device costs one search of its ports, not
+        three, and the port that answers is remembered.
+    Slow replies and lost knocks are recorded as their own events, never
+        alerted on: clues, not outages.
+    Network (plain menu, Boxes and slots, Settings, action=network) shows
+        every link now, inside out, with what lies behind a failed link as
+        "not checked". History lists outages newest first with when, how
+        long, and where to look; a single missed round is a brief drop.
+    Every check goes to a CSV a day in addon_data/.../network/, kept for 14
+        days (Settings - Network), for showing an ISP. Outages are kept in
+        history.json there, written whole and swapped in.
+    The service now runs network.check_round; the box-only check is gone
+        from alerts.py, and Box status' ping_all with it. "Alert when a box
+        goes offline" is now "Alert when something goes offline"; "Keep a
+        history of the network" is its own switch, so the history can run
+        with the alerts off.
+    354 tests, among them knocks on a real socket, open and closed.
+
+3.14.0 (Aryez - 2026)
+    New: a slot pointed at an add-on is named after the add-on. Transit reads
+        the folder's addon.xml -- here or on another box, through the VFS --
+        and takes the name attribute: "Paragon Transit" over
+        script.paragon.transit rather than the id twice. Kodi's label tags
+        ([B], [COLOR ...], [I] and the rest) are taken out.
+    Only when no name is given: picking a folder, typing one, or pointing a
+        slot somewhere else. Rename, the mirror row and moving a slot back
+        under its box keep the name they carry, and the boxes that follow
+        slots 1 to 3 get the add-on's name with the folder.
+    A folder without a readable <addon name="..."> -- not an add-on, broken
+        XML, an unreachable box -- keeps its own name, as before.
+    The folder is never renamed: Kodi finds an add-on by its folder being
+        named after its id, and git would take a renamed one for another.
+    326 tests.
+
+3.13.2 (Aryez - 2026)
+    Changed: the machine Transit runs on is left out of the offline alerts and
+        Box status, even when the box list names it as a box. A list copied
+        from the Windows install to 10.0.0.99 has 10.0.0.99 in it as a box;
+        Transit there would have pinged itself, which says nothing, since if
+        it were down nothing would be running to say so.
+    This machine is known by xbmc.getIPAddress() and by loopback (127.0.0.1,
+        localhost, ::1); status.others() is the list without it, used by both.
+    The README says how to copy places.json to a box that is always on.
+    319 tests.
+
+3.13.1 (Aryez - 2026)
+    Changed: an offline alert stays up for 30 seconds rather than 8, which
+        was too easy to miss across a room.
+    Changed: the alerts read plainly, with times in words:
+        "Office is offline"
+        "Office is still offline: Current Downtime 6 minutes"
+        "Office is back online: Total Downtime 13 minutes"
+    The reason a box is down left the notification. It is written to
+        kodi.log with each alert ("Alert: Office is offline (it did not
+        answer - is it switched on?)"), and Box status still shows it.
+    315 tests.
+
+3.13.0 (Aryez - 2026)
+    New: alerts when a box goes offline. "Office is offline: <why>", then
+        "Office is still offline (6 min): <why>" every 5 minutes until it
+        answers, then "Office is back online after 13 min" once.
+    A Kodi service (xbmc.service, start="login") on this box pings every box
+        with an address once a minute, all at once, by the JSON-RPC ping Box
+        status already uses; nothing is installed on the boxes. It waits half
+        a minute after login, so the network is up before the first round.
+    Offline means two missed pings in a row: one is as often a dropped packet
+        as a box that is off. A box rebooted from the menus is marked, by a
+        Home window property, and left out for five minutes, since it is
+        meant to be off for one.
+    The rules are alerts.Watch, kept apart from the loop and tested against
+        a clock that is not a real one. Settings - Alerts switches them off
+        and sets the reminder; the service re-reads the settings each round,
+        since Krypton's Addon keeps the ones it started with.
+    Alerts show even with Transit's notifications off: those are about
+        copies finishing, and this is a box being down.
+    status.in_parallel() is shared by Box status and the alerts' ping_all().
+    validate_addon.py now insists on the xbmc.service extension, without
+        which Kodi never starts the alerts and says nothing.
+    314 tests.
+
+3.12.0 (Aryez - 2026)
+    New: Box status. A list of every other box: online or offline (with the
+        reason), and what it is playing -- an episode as show, SxxExx and
+        title, a song as artist and title, anything else by its name. Pick a
+        box for its Kodi version, free space, uptime, free memory and CPU
+        temperature, with Reload the skin and Reboot on the same screen.
+        "Check again" asks again, and so does coming back to the list.
+    Asked by JSON-RPC over the remote control rebooting already needs:
+        JSONRPC.Ping, Application.GetProperties, Player.GetActivePlayers and
+        Player.GetItem, and XBMC.GetInfoLabels for the System Info values,
+        shown as Kodi formats them. Nothing is installed on the boxes.
+    The boxes are asked at once, a thread each, behind a progress dialog: a
+        box that is off takes the whole timeout to say so, and one after
+        another would make three of them fifteen seconds.
+    Reached from the plain menu, the top of Boxes and slots (the menu the
+        speed dial opens when the box name is held), a "Box status" button in
+        Settings, and RunScript(script.paragon.transit,action=status).
+    reboot.call() now carries every request and keeps Kodi's answer;
+        send() is call() for the ones where only "did it take" matters.
+    299 tests, one of which makes each box wait for the other so that asking
+        them one at a time cannot pass.
+
+3.11.1 (Aryez - 2026)
+    Fixed: reloading the skin left a blank notification on the box. It was
+        not one of Transit's: the EventServer HELO sent before ReloadSkin()
+        makes Kodi put up its own "Detected new connection" toast, and the
+        reload landing a moment later rebuilt that toast on screen with
+        nothing in it. The HELO, and the BYE after, are no longer sent; the
+        action is taken without them.
+    New: once the skin is back, the box shows Transit's own toast, "Paragon
+        Transit - Skin reloaded", with the Transit logo. It is sent by
+        JSON-RPC GUI.ShowNotification three seconds after the reload, once for
+        every box sent to at once, because a toast sent with the reload is
+        rebuilt blank the same way. The image is read on that box from
+        special://skin/media/menu/script.paragon.transit.png, which
+        skin.paragon ships, since Transit is not installed there.
+    The xbmc stub records sleeps rather than taking them.
+    284 tests.
+
+3.11.0 (Aryez - 2026)
+    Removed: Restart Kodi, from the list after a send and from each box menu.
+        It worked by 3.10.3, but a reload covers a skin and a reboot covers an
+        add-on, so it was a third answer to a question that has two. After a
+        send the list is Reload the skin, Reboot, Not now.
+    reboot.py keeps run_builtin(), which the reload uses; restart_kodi() and
+        RESTART are gone. Settings - Restarting is now Settings - Reload and
+        reboot. The setting ids are unchanged, so nothing set is lost.
+    281 tests, one of them checking Restart appears nowhere.
+
+3.10.3 (Aryez - 2026)
+    Fixed: Restart Kodi did not restart Kodi. It sent JSON-RPC
+        Application.Quit and counted on LibreELEC to start Kodi again once it
+        had exited; on these boxes Kodi quit and stayed quit. Reload and
+        Reboot both worked, so it was that one method and not the connection.
+    It now sends RestartApp(), Kodi's own "restart Kodi" builtin (Windows and
+        Linux only), which asks for the restart rather than a quit for the
+        system to undo. Being a builtin it cannot go by JSON-RPC, so it goes
+        by the EventServer like ReloadSkin(): pinged over JSON-RPC first,
+        then sent. It needs the same second switch on each box, Allow remote
+        control from applications on other systems, and the settings say so.
+    reload_skin() and restart_kodi() are now both run_builtin(); Reboot stays
+        JSON-RPC System.Reboot, which works.
+
+3.10.2 (Aryez - 2026)
+    Fixed: notifications showed the Paragon TV logo. Every notification passes
+        the add-on's icon.png, which skin.paragon draws in its notification
+        (image 400), and that file was the Paragon TV artwork. It is now the
+        Paragon Transit logo, the same file skin.paragon's home menu uses
+        (media/menu/script.paragon.transit.png, 1000x563 like the old one).
+        Kodi's add-on list shows it too.
+
+3.10.1 (Aryez - 2026)
+    Fixed: in Settings - Restarting, "After a copy to another box" and its
+        value "Ask to restart Kodi or reboot it" printed over each other. Kodi
+        draws the label left and the value right on one row, and together they
+        were about 780px on a 1080p screen for about 650. Now "After sending
+        to a box" with "Ask what to do" or "Never ask": the same two values in
+        the same order, so a saved choice is kept. The old value had also
+        stopped naming everything on offer once Reload the skin was added.
+    The notes below it ran out and were cut off mid-word. They are one short
+        line each now: where to look on each box, then the two switches, the
+        second split across two lines in Kodi's own words.
+
+3.10.0 (Aryez - 2026)
+    New: reload the skin on a box, as F5 does. First in the list after a send
+        -- "Reload the skin on Office (instant)" -- since pushing skin.paragon
+        is the main job and a skin needs no more. Restart Kodi, Reboot and Not
+        now follow. Every box menu has "Reload the skin on <box>", which does
+        not ask first: it stops nothing that is playing.
+    How: JSON-RPC has no way to run a builtin and ReloadSkin() is one, so it
+        goes by Kodi's EventServer, the UDP remote control kodi-send speaks:
+        hello, the builtin, goodbye, from one socket, laid out as
+        xbmcclient.py writes them. It needs "Allow remote control from
+        applications on other systems" on each box, beside the HTTP switch,
+        and its own port, 9777 by default (Settings - Restarting).
+    The EventServer never answers, so a box that is off would read as done.
+        The box is pinged over JSON-RPC first, which catches it being off,
+        remote control being off and the wrong password, with the reasons
+        restarting already gives.
+    send() now takes any result as a yes, since Ping answers "pong".
+    281 tests, among them one that sends the packets to a real UDP socket and
+        one that checks them byte for byte against the protocol.
+
+3.9.0 (Aryez - 2026)
+    New: restart Kodi, beside rebooting. After a send the question is a list:
+        "Restart Kodi on Office (a few seconds)", "Reboot Office (about a
+        minute)", "Not now". Restart is first because it is usually all a new
+        skin or add-on needs. Back means not now. Send to all still asks once
+        for every box that got something.
+    A list rather than a yes/no because there are now two answers besides not
+        now, and Krypton's yes/no has two buttons.
+    Restart is JSON-RPC Application.Quit. These are LibreELEC boxes, which
+        start Kodi again as soon as it exits, so quitting it is a restart. On a
+        box that is not LibreELEC it would only close Kodi, and it is never
+        sent to this box, the one most likely to be Windows.
+    Every box menu has "Restart Kodi on <box>" and "Reboot <box>", each
+        asking first.
+    reboot.send() carries both methods, so they fail the same way and say so
+        the same way. Settings - Rebooting is now Settings - Restarting; the
+        setting ids are unchanged, so nothing set before is lost.
+    274 tests.
+
+3.8.0 (Aryez - 2026)
+    New: reboot the boxes a copy went to. A new skin or add-on is used only
+        once Kodi starts again, so after a send that copied anything Transit
+        asks "Reboot Office?" -- after the extras question, so the reboot is
+        the last thing to happen. Send to all asks once, after the last copy,
+        naming every box that got something. One file sent asks too.
+    A box's own menu has a "Reboot <box>" row, for one box on its own.
+    Never this box, and never after a fetch onto it: this box is running the
+        copy, and as often as not it is the Windows machine. Nor a box with no
+        address in its folder, since there is nothing to send a reboot to.
+    How: Kodi's own JSON-RPC, System.Reboot POSTed to
+        http://<box>:8080/jsonrpc. Nothing to install, and the standard library
+        sends it; Kodi's Python has no SSH. Each box needs Settings - Services
+        - Control - Allow remote control via HTTP. reboot.py is the only
+        module that talks to the network itself; copies still go through the
+        VFS alone. Its urllib imports live in compat.py with the other 2/3
+        differences.
+    Settings - Rebooting: ask or never ask, and the port, username and
+        password, set once since every box here is set up alike.
+    A box that does not reboot says why, each on its own: remote control off,
+        the wrong password, no answer, or Kodi refusing.
+    270 tests, one of them a real HTTP exchange with a stand-in for Kodi's
+        web server checking the request body and the Authorization header.
+
+3.7.0 (Aryez - 2026)
+    New: Transit's menus are drawn over TRANSIT SLOT BG.png under skin.paragon,
+        instead of the SETTINGS BG.png every other select list shares.
+    Every select list in Kodi goes through one dialog, so the skin has to be
+        told whose menu it is. default.py sets
+        Window(Home).Property(ParagonTransit.Running) before anything opens
+        and clears it in a finally, so an error part-way through cannot leave
+        every other add-on's lists drawn over Transit's background. It needs
+        skin.paragon from 9a776f8 on; under any other skin nothing reads it.
+    The Window stub keeps properties per window id and has clearProperty, as
+        Kodi does, so a test can say the mark is on the Home window alone.
+    252 tests.
+
+3.6.0 (Aryez - 2026)
+    Changed: a name that is already a box asks again rather than ending the
+        add. The heading says which box has it, and the keyboard comes back
+        holding what was typed, so Office becomes Office 2 with an edit rather
+        than a retype. Cancelling the keyboard still backs out.
+    Both ways of adding a box share it. "Add a box..." used to check the name
+        only after the box had been browsed for, so a clash threw the browsing
+        away; it now settles the name first, as the Settings button does.
+    250 tests.
+
+3.5.0 (Aryez - 2026)
+    New: "Add a box by its address..." asks "Add another box?" after each box
+        it adds, with the boxes so far listed underneath, so the whole house
+        is added from one press rather than one trip to Settings per box.
+    Asked only after a box was added. Backing out of the name, the address or
+        the walk ends it without asking, and so does a name already taken,
+        because backing out has already said that is all.
+    248 tests.
+
+3.4.0 (Aryez - 2026)
+    New: "Add a box by its address..." in Settings. It asks what to call the
+        box and its address -- Bedroom, 10.0.0.35 -- then walks that address
+        so the box's folder is picked from what is really there, and saves it
+        set up like the boxes already here, exactly as "Add a box..." does.
+    A button rather than a name field and an address field. The boxes live in
+        places.json beside their slots, and fields in Settings would be a
+        second list of boxes that could disagree with it. The button runs
+        RunScript(script.paragon.transit,action=add) and closes Settings
+        first, as "Open Paragon Transit" does, so the keyboards and the walk
+        are not drawn underneath it.
+    The name is checked before the address is asked for, so a name that is
+        taken is said before a walk through the box rather than after.
+    Tests: TestMovingFiles now starts every test with no SMB box. A root left
+        by an earlier test pointed into a deleted folder that could be made
+        again, so a box meant to be switched off answered, depending on the
+        order the tests ran in.
+    244 tests.
+
+3.3.1 (Aryez - 2026)
+    Fixed: pointing a slot somewhere else at a blank path was refused as
+        "None cannot be used as a folder". The answer was overwritten by its
+        cleaned form before the message used it, so the message named the
+        None instead. It now names what was typed.
+    Tidied text that had fallen behind the code: the add-on description said
+        four slots, the news stopped at 3.2.0, the README counted 144 tests
+        and said nothing about slots 1 to 3 following this box, and comments
+        still spoke of four slots, a log slot that was last and a view that
+        wrapped. The manifest check no longer lists Paragon Home's settings.
+    237 tests.
+
+3.3.0 (Aryez - 2026)
+    New: slots 1 to 3 follow this box. Set one here and every other box gets
+        the same folder under its own address, so a folder is named once
+        rather than once per box with a remote control.
+    Only those three. Slot 4 is the log slot, which points at temp on every
+        box already, and slot 5 is set per box on purpose: what is wanted
+        inside userdata is one add-on's own folder, and those are named
+        differently everywhere.
+    Only from this box. Setting a destination's slot on its own writes that
+        box and nothing else, and it stays put until this box's slot changes
+        again -- which is the moment every box is being told the same thing
+        anyway. A deliberate exception should not turn into a broadcast.
+    Clearing goes out too. A slot with nothing behind it here is not one the
+        others should still be claiming.
+    A box that cannot follow is named rather than skipped quietly. A slot
+        pinned to a path with no address in it -- special://, or a disk on
+        this machine -- names a folder here and nothing at all over there.
+    Refactor on the way: copying a whole box and following one slot are the
+        same question asked twice, so both go through one copy_slot now. The
+        difference between them is one argument, and it is the interesting
+        one: copying a box adds and never clears, because the two boxes are
+        merely alike, while a slot that follows has only one statement of
+        what it is for.
+    236 tests.
+
+3.2.0 (Aryez - 2026)
+    Changed: with the view already at the bottom, down on the last card moves
+        to the box name button rather than wrapping back to slots 1 to 4. Up at
+        the top of the left column already brings the view back, so wrapping
+        was a second way to do the same thing, and it left a column with no way
+        out downwards.
+    The view stops at its ends now instead of wrapping, and the window asks
+        after_a_down_press where that leaves it: nowhere when the view moved,
+        and the box button when there was nothing below to show. The rule is a
+        function rather than two lines inside the window, because the window is
+        the one thing here no test can reach.
+
+3.1.1 (Aryez - 2026)
+    Fixed: holding a slot in the right column opened this box's menu. Both
+        columns recorded the same thing, so "Set what slot 5 points at" put
+        this box's folders on screen, under a heading naming this box, for a
+        slot on the office box. Setting one there wrote to the wrong box.
+    A hold now carries which column it was on, and the menu is about that side:
+        its setup row edits that box, its "What is in it" reads that box's
+        folder, and the heading names it.
+    The copy rows are unchanged and read the same from either side. A copy
+        names both ends whichever one you started from, which is why only these
+        two rows were ever wrong.
+
+3.1.0 (Aryez - 2026)
+    Changed: slot 5 starts at Home/userdata rather than being fixed there. What
+        is wanted is usually a folder inside it -- one add-on's settings, or
+        the cache one add-on keeps -- and those are several levels down and
+        named differently on every box.
+    A default is written into a box when it is added and editable from then on,
+        where a fixed slot is computed on every read and cannot be edited at
+        all. Slot 4 stays fixed; only slot 5 changes.
+    An empty slot with a starting point opens its picker there, so slot 5 on a
+        box added before this can be set without walking down from the add-ons
+        folder to find userdata.
+    "Somewhere else on..." now offers where the slot points before the box
+        itself, so a folder four levels inside userdata is a couple of presses
+        rather than a walk from the top. Only a folder with an address in it is
+        offered: a plain local path is what Kodi's own browser is good at.
+
+3.0.0 (Aryez - 2026)
+    Added: a fifth slot. The window still shows four cards, so a card is now a
+        view onto the list rather than a slot itself, and pressing down at the
+        bottom of either column moves the view by one. It wraps, because with
+        five slots on four cards there are only two positions and the whole
+        gesture is one press. Up at the top of the left column moves it back.
+    Slot 5 is userdata, fixed at Home/userdata under each box's address the way
+        slot 4 is fixed at Home/temp. It is the other folder every box keeps in
+        the same place and nobody wants to go looking for: the databases,
+        guisettings.xml, the keymaps and the favourites.
+    It copies both ways, unlike the log slot. Nothing on this box holds the far
+        end open, and a box's settings are worth putting back as well as
+        keeping. A send overwrites that box's settings, and the confirmation
+        names the direction and the count first, as every copy does.
+    The slot numbers are drawn from window properties again, because a card
+        shows whichever slot the view has scrolled to and its number changes
+        with it. TRANSIT BG.png should no longer carry painted numbers: two
+        numbers to a card is what the alternative looks like.
+    The scroll is read in onAction, on the three cards whose navigation points
+        at themselves. Kodi moves focus on its own and a scroll cannot fight
+        it, so the right column's top card is left alone: its up is how the box
+        name button is reached.
+    Places files with four slots load as they always did, the fifth arriving
+        empty on this box and fixed on every other.
+
+2.10.0 (Aryez - 2026)
+    New TRANSIT BG.png and ptvButtonFocus.png, and the slot buttons inset by
+        two pixels to sit inside the cards rather than on their edges.
+    The slot numbers are painted into the artwork now, so the window draws no
+        number labels and computes no Transit.Number properties.
+    The test for them reads the picture rather than the window file. Dropping
+        the numbers and moving them into the artwork both leave the XML with no
+        numbers in it, and only one of those is right, so it now measures the
+        four boxes on the cards where the numbers belong and asks whether there
+        is ink in them.
+
+2.9.1 (Aryez - 2026)
+    Changed: the hint along the bottom of the window is gone, along with the
+        property behind it. It said what four buttons and a back press teach on
+        the second use.
+    The window now draws the box name, the eight slots and nothing else.
+
+2.9.0 (Aryez - 2026)
+    Changed: selecting slot 4 in either column picks one file out of the box's
+        temp rather than copying the folder. The folder is a box's whole temp
+        -- archive_cache, fonts, scrapers and a 13 MB commoncache.db beside
+        kodi.log and kodi.old.log -- and the file is what the button is for.
+    Its menu leads with "Get one file from Office" and keeps "Get the whole
+        folder from Office" underneath, rather than the whole folder being
+        taken away.
+    Every other slot is unchanged: the folder is the unit of a copy there, and
+        "One file..." stays where it was.
+
+2.8.0 (Aryez - 2026)
+    Changed: slot 4 on every box but this one is fixed at Home/temp under that
+        box's address, and is neither asked about nor editable.
+    A slot 4 set by hand hung off the box's own folder, which is its add-ons,
+        so "temp" resolved to addons/temp. It read correctly in the window --
+        the name and the folder both said temp -- and held no log at all,
+        because [Home] is /storage/.kodi on LibreELEC and Kodi writes its log
+        to Home/temp.
+    Answered rather than migrated: the log slot is computed when it is read,
+        so a box added before this rule is right the moment the add-on is
+        updated, with nothing to repoint.
+    This box is exempt by which box it is, not by the shape of its folder.
+        special://home/addons/ has an address in it like any other, so the rule
+        would otherwise fire on it and name a special://home/Home/temp/ that
+        exists nowhere. And where the logs land is a choice: it has to be
+        somewhere that is not this box's own temp, which Kodi holds open.
+    A box whose folder has no address in it is left alone, there being no box
+        root to hang Home/temp off.
+    Adding a box no longer copies a model's slot 4, that slot being fixed on
+        the far end.
+
+2.7.0 (Aryez - 2026)
+    Changed: slot 4 is the log slot and only ever copies towards this box.
+        Selecting it in either column of the speed dial fetches, its Send and
+        Send to all rows are gone from its menu, One file offers only Get, and
+        action=send with slot=4 is refused.
+    Kodi holds its own kodi.log open for as long as it runs. On Windows a copy
+        the other way cannot overwrite it at all -- the file is locked and the
+        copy fails partway through -- and on a box where it can, it would put
+        this box's log where that box's own log belongs, which is the one file
+        anybody looking in that folder wants to be the box's own.
+    The rule is enforced where the copies start rather than by leaving rows out
+        of a menu. default.py takes a slot number off a keymap and the speed
+        dial is four buttons with no menu at all, so a hidden row is not a
+        rule.
+    Slot 4's two ends are meant to differ, which pairing by number already
+        allowed: the other box's slot 4 points at its temp, and this box's at
+        wherever the logs should land -- anywhere but this box's own temp.
+
+2.6.0 (Aryez - 2026)
+    Changed: a new box is set up like the boxes already here rather than being
+        asked whether it should be. A box is added in order to send it the same
+        folders as the rest, and every slot is one row away from being changed.
+    The model is the box added before it, not this box. They are the same kind
+        of machine with the same layout, where this one is as often as not the
+        Windows machine laid out its own way. This box is the model when it is
+        the only box there is, which is the second box on a fresh install.
+    A slot pointed outside its base moves across too, translated from the one
+        box's address to the other's: smb://10.0.0.99/Home/temp/ becomes
+        smb://10.0.0.55/Home/temp/. That is temp, which is the slot most likely
+        to have been moved and the one whose path is identical on every
+        LibreELEC box but the address.
+    One that cannot be translated is left out rather than guessed at. A local
+        path names a folder on the machine it is on and nothing at all on any
+        other, and the far end of a slot is what a copy overwrites. This was
+        already wrong before the move: the old copy took the relative path
+        without the base, so a slot pointed at temp arrived pointed at the
+        whole of the new box's folder.
+    A slot the model has not set is left alone rather than cleared. Copying
+        adds; clearing a slot is its own row.
+    Added: "Set its slots up like another box..." on a box's menu, for one
+        added before the loadout settled.
+
+2.5.1 (Aryez - 2026)
+    Fixed: "Somewhere else on Office..." offered this box's folders rather than
+        the office box's. "Browse for it..." is Kodi's own file dialog, which
+        shows the machine Kodi is running on whichever box was meant, and its
+        Windows network neighbourhood is usually empty besides -- the browser
+        service it needs went with SMB1.
+    A box reached by address now has its own row first, "Browse
+        smb://10.0.0.99/...", which walks that box by listing it: the shares,
+        then down through them. It starts at the box rather than at the folder
+        the box points at, because the folder is the thing being escaped --
+        temp sits beside addons, not under it.
+    The same row is offered when changing where a box points, which had the
+        same problem for the same reason.
+    A box on a plain local path has no address to walk, so it is left to
+        Kodi's browser, which is good at this machine's own folders.
+
+2.5.0 (Aryez - 2026)
+    Added: a slot can point at a folder of its own, outside the one its box
+        points at. "Somewhere else on this box..." in a slot's setup asks the
+        same way a box's folder is asked for, and "Back under..." undoes it.
+    A box has one base and every slot hangs off it, which is what makes a slot
+        number the unit of a copy rather than four separate paths. temp is the
+        case that does not fit: on most boxes it sits beside addons rather than
+        under it, and a rel cannot climb out of its base -- ".." is refused,
+        because a recursive copy that could reach anywhere on the box is how
+        the credentials above resources/ get overwritten.
+    The base lives on the slot rather than as a second box, so nothing about
+        the pairing changes: slot 4 here still copies to slot 4 there, wherever
+        either of them points. Changing where the box points leaves such a slot
+        where it is, which is the whole reason to move one.
+    "Create X - same as this box" is not offered against a slot that has moved.
+        The path it names belongs to this box, and where another box keeps the
+        same kind of thing is not something to guess at when the answer
+        overwrites what it lands on.
+    The window shows the folder's own name on the small line for such a slot,
+        there being no relative path to show.
+
+2.4.2 (Aryez - 2026)
+    Changed: the box name is centred inside its highlight, and the highlight is
+        centred on the middle panel instead of starting at the middle and
+        running off to the right. The panel's inner frame measures 467 to 1452
+        across the artwork, so the centre is 960, which the hint line below was
+        already centred on.
+    The button is 360 wide now rather than 470, which is room for a name with
+        the arrows around it and not much more. At the old width the highlight
+        was mostly empty.
+    The name is the button's own label rather than a label control sharing its
+        rectangle. A button lays its label out inside itself whatever the
+        alignment, which is what makes the centring dependable. It shows amber
+        unfocused and white on the highlight, the highlight being too bright
+        underneath for amber.
+
+2.4.1 (Aryez - 2026)
+    Fixed: the box name was drawn beside its button rather than inside it, so
+        focusing it lit up an empty bar with the name sitting off to the left.
+        Kodi anchors a right-aligned label at its posx instead of filling out
+        to posx + width, which puts a label sharing a button's rectangle
+        outside it. The name is aligned left within the button now, and white,
+        the highlight being too bright underneath for amber.
+    Fixed: the four slot numbers came out as an ellipsis. A label whose text is
+        nothing but digits is read as a localised string id, so <label>1</label>
+        asked Kodi for string 1 -- "Pictures" -- which does not fit a slot's
+        number column. The numbers are set as window properties now, like every
+        other label in the window.
+    Both are checked: the tests read the window file for a label that is a bare
+        number and for the box name's alignment and rectangle, and the addon
+        validator makes the bare-number check apply to any window file added
+        later.
+
+2.4.0 (Aryez - 2026)
+    Changed: the "Paragon Transit" title and the "This box" column heading are
+        no longer drawn. TRANSIT BG.png is branded and the left column is
+        always this box, so both labels repeated what the window already said.
+    The box name button stays. It is the only thing on the window that
+        changes, and it names the box the right column is pointed at -- which
+        is what a copy is about to be sent to or fetched from.
+
+2.3.0 (Aryez - 2026)
+    Changed: the window uses TRANSIT BG.png, the background drawn for this
+        add-on, in place of Paragon TV's speed dial artwork.
+    Four cards on each side now, so slot 1 on the left no longer sits over a
+        wordmark naming the wrong add-on. The cards measure to exactly the
+        same positions as before, so nothing moved.
+    The opaque backing behind each slot is gone. It existed only to hide
+        "PLEASE WAIT / NOW LOADING" printed on Paragon TV's cards; these have
+        no placeholder text, so a backing would only hide the artwork.
+    The title, the two column headings and the hint moved into the clear
+        bands above and below the middle panel's ember bars, rather than
+        sitting over the diagonals inside it.
+    SPEED DIAL BG.png and black.png are no longer shipped, neither being
+        referenced by anything.
+
+2.2.1 (Aryez - 2026)
+    Fixed: a folder that was plainly there could be reported missing, and the
+        add-on would then try to create it. Kodi logged "Error creating
+        smb://box/Home" on the way, which is the share itself; a share cannot
+        be created, and a copy could fail naming a folder that already
+        existed.
+    xbmcvfs.exists() is not consistent about the trailing slash on a
+        directory. Some Kodi builds want one and some refuse one, and over SMB
+        that is the difference between "there" and "not there" for the same
+        folder. Every directory check now asks both ways.
+    That is six places: the survey, the copy's check on both ends, the extras
+        report, whether a box can be reached, and make_folder itself -- which
+        verified with the same call it had just been misled by, so it could
+        disbelieve a folder it had made a moment earlier.
+
+2.2.0 (Aryez - 2026)
+    Added: a slot can be named. The window shows the name large and the
+        folder small underneath, and until now those were always the same
+        thing -- script.paragon.home written twice.
+    "Rename ..." sits on a slot that is set, under Boxes and slots. The name
+        is only a label: it does not move the slot or rename anything on
+        disk.
+    A name travels with the folder when a slot is copied to another box.
+        Slot 1 being "The Skin" here almost certainly means the same over
+        there.
+    A blank name falls back to the folder's own name, which is what every
+        slot has had until now.
+
+2.1.1 (Aryez - 2026)
+    Fixed: the slots were 58 pixels wider than the cards they sit on, so a
+        focused one overhung the orange outline and the black backing spilled
+        past it.
+    The card width had been taken from a scan across the middle of one card,
+        which had swallowed the vertical ember bars that run down beside the
+        cards. Measured properly off the top and bottom edge lines of all
+        eight cards, the frame is x 23 to 416 on the left and 1503 to 1896 on
+        the right, 393 wide, the same on every one.
+    The two text columns come in with it, having 58 pixels less to sit in.
+
+2.1.0 (Aryez - 2026)
+    Fixed: the slots are now on the cards. SPEED DIAL BG.png is a frame with
+        four placeholder cards down each side and a transparent middle, and
+        content is meant to land on the cards; the slots had been sitting in
+        the empty middle, half over the artwork.
+    The positions were measured off the image rather than chosen: cards at y
+        14, 286, 559 and 832, each 233 tall, the left column at x 16 and the
+        right at 1452, both 451 wide. The pitch comes out at 273, which is
+        exactly what Paragon TV's own SpeedDial.xml uses between its slots.
+    The left column's top card carries the PARAGON TV SPEED DIAL wordmark, so
+        slot 1 sits over it. That covers a title naming the wrong add-on, and
+        the window says Paragon Transit in the middle instead.
+    Every card has "PLEASE WAIT / NOW LOADING" printed on it, so each slot
+        lays an opaque backing over the card's interior -- inset, so the ember
+        border around each card still shows.
+    The headings and the hint go in the middle, which the artwork leaves
+        transparent for Paragon TV's clock and which is free here.
+    Three tests came with it, the useful one being that the slot rectangles
+        match the measured card positions. Nothing at runtime would say a slot
+        had drifted off the picture.
+
+2.0.2 (Aryez - 2026)
+    Reverted 2.0.1. The window is back to how it looked in 2.0.0, on Paragon
+        TV's speed dial background.
+
+2.0.0 (Aryez - 2026)
+    Changed: Paragon Transit now opens as a speed dial window, laid out to
+        match Paragon TV's. Two columns of numbered slots: this box on the
+        left, one other box on the right, named on a button above it that
+        cycles through the rest.
+    Select a slot on the left to send it, one on the right to get it. An
+        empty slot offers to be set, on whichever box's column it sits in.
+        Hold a slot for the fuller menu, hold the box name for setup, Back
+        to close. Those are Paragon TV's own rules with send and get where
+        jump and play sit.
+    Built the way that window is built: a WindowXMLDialog over a skin file of
+        its own, control ids encoding the slot -- 92xx down the left column
+        and 93xx down the right, exactly Paragon TV's numbering -- and every
+        label drawn from a window property.
+    The window never acts. It records what was chosen and closes, and the
+        add-on carries it out, which is Paragon TV's shape too. Every action
+        it can ask for already existed on the menus and was already tested;
+        this adds a way to ask, not a second way to do.
+    The menus are still there, under Settings if you prefer them first, and
+        on RunScript(script.paragon.transit,action=menu).
+    Font sizes come from the active skin, as Paragon TV's windows do. Under
+        skin.paragon they are defined; under another skin Kodi falls back to
+        its default face and the window still reads.
+    The window itself cannot be tested off the device, so the tests drive the
+        board behind it, and two of them read the skin file: one checks every
+        control id matches the module, the other that nothing navigates to a
+        slot the remote cannot reach. A wrong id is otherwise a button that
+        silently does nothing.
+
+1.3.0 (Aryez - 2026)
+    Added: One file... on a slot. Walks down into the slot and copies a
+        single file, in either direction, for the times a whole folder is
+        not what you want -- kodi.log out of temp without the rest of it.
+    The file keeps its place within the slot, so temp/kodi.log arrives as
+        temp/kodi.log rather than being dropped at the top. That is the same
+        pairing the rest of the add-on runs on, one level down.
+    The folder it lands in is created, since nothing else from that slot may
+        have been copied yet.
+    Folders are listed with a trailing slash so a folder and a file of the
+        same name cannot be confused, and the walk will not climb above the
+        slot -- the answer has to be something inside it to have a matching
+        place at the other end.
+    One row on the slot menu rather than a pair per box. This is the rare
+        case; a menu carrying "get one from" and "send one to" for every box
+        would double in length to serve the exception.
+    Unlike a folder copy, picking one file does not skip .pyo and .pyc. Those
+        are skipped so a bulk copy does not carry build artefacts along, and
+        a file asked for by name has been asked for. .git is still never
+        walked into.
+
+1.2.0 (Aryez - 2026)
+    Added: Get from <box>, beside Send to <box>. A slot number names two
+        folders and the copy engine never cared which end was which -- only
+        the menu did. Fetching a box's logs is the same operation as sending
+        it a skin, with the pair read the other way.
+    The use it was asked for: pulling a log off a Kodi box onto the machine
+        you read logs on. Point a slot at temp on both ends and Get.
+    The confirmation now names both ends from the boxes themselves rather
+        than assuming one of them is this one:
+    [CR]    Copy skin.paragon
+    [CR]    FROM  Office
+    [CR]    TO    This box
+    That matters more in this direction than the other. The box being
+        overwritten is the one you work on, so a fetch aimed at the wrong
+        slot lands on your working copy -- which is the reason the direction
+        is spelled out in words and never drawn as an arrow.
+    A fetch still never deletes. Files here that the other box does not have
+        are listed afterwards as "only on This box", for a separate yes.
+    Send to all boxes stays outward only. Three boxes copied into one folder
+        would overwrite each other and the winner would be whichever finished
+        last, which is not something to offer behind a single yes.
+    RunScript gains action=get,slot=3,from=office. There is no from=all, for
+        the same reason.
+
+1.1.0 (Aryez - 2026)
+    Added: setting a slot on another box now offers Create "<name>" - same as
+        this box. Slots pair by number, so the answer to "what should slot 2
+        on the office box be" is almost always "whatever slot 2 is here" --
+        and that is exactly the one thing the picker could not show, because
+        the folder does not exist over there yet.
+    That is the case every time something new is sent out for the first time.
+        Left to the keyboard it was the same guess that a wrong share name
+        already cost an evening to, and a typo would have made a wrongly
+        named folder on the destination rather than failing.
+    Added: New folder... for a name that is not mirrored from this box.
+    Both make the folder as well as setting the slot, so the picker can list
+        it afterwards. A box that cannot be written to keeps the slot anyway
+        and says the folder will be made by the first copy -- which it will,
+        so that is not a failure.
+    The row is not offered where it would mean nothing: on this box, when
+        this box's slot is empty, or when the folder is already over there
+        and so is in the list already.
+    A new folder is checked like any other slot, so it cannot climb out of
+        the box's base.
+
+1.0.0 (Aryez - 2026)
+    First release. Paragon Transit moves folders between the Kodi boxes on
+        your network, from a numbered speed dial.
+    Four numbered slots per box, paired by number: slot 1 here and slot 1 on
+        the office box are the two ends of one copy. One row sends a slot to
+        one box, another sends it to every box that has that slot set, asked
+        once and naming each.
+    A copy overwrites and never deletes. Files the destination has and the
+        source does not are listed afterwards, and removing them is a
+        separate yes.
+    The confirmation spells the direction out in words rather than drawing an
+        arrow, and names the destination twice. An arrow between two box
+        names is the easiest thing to read backwards, and reading this one
+        backwards overwrites the wrong box.
+    Boxes are reached by address -- type 10.0.0.99 and pick the share and
+        folder from what is really there -- or browsed for with Kodi's own
+        dialog, or typed in full.
+    A slot holds a path relative to its box's base and the full path is only
+        ever rebuilt from the two, so a slot cannot be pointed out of the
+        folder it belongs to.
+    .git is never copied. These add-ons are git clones updated with git pull,
+        and copying one box's repository onto another would repoint that
+        clone at a history it was never on. .svn, __pycache__, .pyo and .pyc
+        go with it, and the confirmation says how much was passed over.
+    Refused rather than attempted: a destination inside its own source, a
+        tree deeper than 24 folders, and one over 20,000 files.
+    Everything goes through Kodi's virtual filesystem, so SMB, SFTP, NFS and
+        local paths behave the same way.
+    Boxes and slots set up while this was a menu inside Paragon Home are
+        carried over on first run. Paragon Home keeps its own copy.
+    Previously part of Paragon Home, where it shipped as "Move files" in
+        v2.43.0 through v2.45.0.

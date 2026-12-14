@@ -38,7 +38,8 @@ Item {
         transformOrigin: Item.TopLeft
         scale: 1.5
 
-        Image { anchors.fill: parent; source: root.art("CONFIRM BG.png") }   // BackgroundItems11
+        // BackgroundItems11: TRANSIT SLOT BG.png while Paragon Transit is on screen (its questions and its progress)
+        Image { anchors.fill: parent; source: root.art(root.view.transit ? "TRANSIT SLOT BG.png" : "CONFIRM BG.png") }
         Label {
             x: 20; y: 205; width: 625; height: 30; font: 70 / 1.5; shadow: "black"; scroll: true; scrollSpeed: 20
             align: Text.AlignHCenter; valign: Text.AlignVCenter; text: root.view.heading || ""

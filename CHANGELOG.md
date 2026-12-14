@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.0.98
+
+- **Paragon Transit is in PR7-TV** (owner: all of it), run from its own unchanged code (pr7tv/transit/addon, pinned)
+  as Paragon Home is. Home menu -> Paragon Transit opens its speed dial window (drawn from its own window file) and
+  menus; Paragon Add-ons -> Paragon Transit switches its service (network watch, offline alerts, history) on or
+  off, and Configure is its settings. A box carried over from LibreELEC keeps its boxes and slots.
+- Its copies reach other boxes through SSH where Kodi used their Samba shares: smb://<box>/<share>/... goes to that
+  share's folder on the box (LibreELEC's share table; the box's own samba.conf where it has one), a folder in one
+  tar. Works with PR7-TV and LibreELEC boxes alike.
+- Every PR7-TV box answers what Transit's Box status, Reboot and Reload the skin ask: Kodi's version, uptime, free
+  space, what's playing (show, season, episode), System.Reboot (the box restarts), GUI.ShowNotification, and
+  Kodi's EventServer (port 9777; a skin reload has nothing to reload here).
+
 ## 0.0.97
 
 - **Scrolling text boxes glide** (owner: Channel 99's scrolling was stiff). A scrolling text box (Channel 99's

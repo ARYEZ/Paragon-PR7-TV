@@ -336,6 +336,24 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   dialog()); qml/Sentry.qml (rotation -90: Kodi 17 negates rotate angles, VisibleEffect.cpp); media/sentry. App:
   sentry_tick/open_sentry/close_sentry/sentry_key; switch in Paragon Add-ons (addon_data/script.paragonsentry/
   settings.xml pr7tv_enabled); reopens SENTRY_REOPEN 90 s after closing, only with the TV off and nothing else up.
+- **Paragon Transit** (the owner's script.paragon.transit, folders between the boxes + network watch): `pr7tv/transit/addon`
+  = the add-on unchanged at PIN, every file's sha256 in MANIFEST (tools/vendor_transit.sh; tests/test_transit.py checks
+  it), run like Paragon Home: `transit/runner.py` (service.py while switched on; `--script default.py` = RunAddOn /
+  RunScript) with `transit/kodi.py` = paragonhome/kodi.build(addon_id=...) plus: home-window properties kept by the app
+  (shared by both processes: ParagonTransit.Running -> the select / confirm dialogs over TRANSIT SLOT BG.png, as the
+  skin's BackgroundItems33/11; ParagonTransit.Rebooting.<box>), WindowXMLDialog (bridge "dialog" kind "window": state
+  out, next remote event back; Kodi 17's order: focus moved, then onAction, so Down onto card 4 already scrolls),
+  Dialog().browse (select-dialog walk), and `transit/vfs.py` (xbmcvfs: smb://HOST/<Share>/ = ssh root@HOST into the
+  share's folder, LibreELEC's smb.conf v4 table + the owner's Home=/storage/.kodi, the box's own
+  /storage/.config/samba.conf wins; sftp:// as given (sshpass for a password); nfs:// via /proc/mounts; ssh BatchMode,
+  ConnectTimeout 5, accept-new, ControlMaster; listings cached 10 s, dropped on writes; runner.batch_copies hands
+  copy_tree's plan to vfs.Batch: a folder's files in one tar over ssh, a failed tar = file by file). App: `ui/transit.py`
+  TransitLink (Link subclass; switch = pr7tv_enabled in Transit's settings.xml, unset = on if its addon_data has
+  places.json / settings.xml), `ui/addonwindow.py` + AddonWindow.qml (the add-on's XML placed by Kodi's rules, skin
+  defaults/colours, add-on media first). Home menu "Paragon Transit" after Paragon Home (skin: "Transit", RunAddOn);
+  Paragon Add-ons rows 8-9. sentry/api.py answers Transit: Application.GetProperties (17.6), System.Reboot (callback,
+  1 s after the answer), GUI.ShowNotification, System.Uptime, Kodi's "N MB Free"; serve_events = EventServer UDP 9777
+  (ReloadSkin: logged, nothing to reload). carry.CARRIED has its addon_data and .config/samba.conf.
 - **Remote power button** (owner, 2026-12-12): POWER_KEYS (PowerOff/PowerDown/Sleep/Suspend/Standby) -> the TV off
   (home screen). system/remote_power.py: /etc/udev/rules.d/71-pr7tv-usb-power.rules (TAG-="power-switch" for
   ENV{ID_BUS}=="usb"), written by main() on a standalone box and in the image; logind from the next reboot.

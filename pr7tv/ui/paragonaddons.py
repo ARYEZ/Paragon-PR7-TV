@@ -9,12 +9,15 @@ On PR7-TV: Paragon TV is PR7-TV itself (always on; its Configure is Paragon TV's
 here as an add-on (its artwork download is on the home menu); Paragon Sentry (2026-12-12) switches on and off here
 (on: it opens, and again at each start, as its service ran it), its Configure its settings. Paragon Home
 (2026-12-13): on, the box runs it; off, it doesn't (a box that's only to watch), its Configure its settings.
+Paragon Transit: on, its service runs here (the network watch, the offline alerts, the history); off, it doesn't;
+its Configure its settings. Its speed dial is on the home menu either way.
 """
 
 ROWS = [("radio", "Paragon TV", "script.paragontv"), ("button", "Configure", "script.paragontv"),
         ("radio", "Paragon Paradex", "script.paragon.paradex"), ("button", "Configure", "script.paragon.paradex"),
         ("radio", "Paragon Sentry", "script.paragonsentry"), ("button", "Configure", "script.paragonsentry"),
-        ("radio", "Paragon Home", "script.paragon.home"), ("button", "Configure", "script.paragon.home")]
+        ("radio", "Paragon Home", "script.paragon.home"), ("button", "Configure", "script.paragon.home"),
+        ("radio", "Paragon Transit", "script.paragon.transit"), ("button", "Configure", "script.paragon.transit")]
 HEIGHT = 190
 INSTALLED = {"script.paragontv"}
 

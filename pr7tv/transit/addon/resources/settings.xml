@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<!--
+Paragon Transit - add-on settings
+
+Written in the pre-Kodi-18 settings format, which is what Krypton reads.
+Labels are literal strings rather than string ids so the file stays readable;
+the add-on ships a single locale.
+
+Deliberately short. The boxes and slots are not stored here: they live in
+places.json and are edited in the add-on itself, because a folder is chosen
+from what is really on a box rather than typed into a settings field.
+
+"Add a box by its address..." is a button rather than a pair of text fields
+for the same reason. Fields here would be a second list of boxes beside
+places.json, and the two would drift. The button asks for the name and the
+address, then walks the box so its folder is picked, and saves it with the
+rest. It closes this screen first, as the button above it does, so the
+keyboards and the walk are not drawn underneath it.
+
+Rebooting is Kodi's own JSON-RPC over HTTP, sent to the box's address, so it
+takes the web server's port, username and password. Reloading the skin is a
+builtin, which JSON-RPC cannot run, so it goes by the EventServer (UDP, what
+kodi-send uses) on its own port and its own switch. They are the same on
+every box here, so they are set once rather than per box.
+-->
+<settings>
+    <category label="Moving files">
+        <setting id="run_panel" type="action" label="Open Paragon Transit"
+                 action="RunScript(script.paragon.transit)" option="close"/>
+        <setting id="add_box" type="action" label="Add a box by its address..."
+                 action="RunScript(script.paragon.transit,action=add)" option="close"/>
+        <setting id="box_status" type="action" label="Box status"
+                 action="RunScript(script.paragon.transit,action=status)" option="close"/>
+        <setting id="network_status" type="action" label="Network"
+                 action="RunScript(script.paragon.transit,action=network)" option="close"/>
+        <setting type="sep"/>
+        <setting id="start_view" type="enum" label="What opens first"
+                 values="Speed dial|Menus" default="0"/>
+        <setting type="lsep" label="Boxes and slots are set up inside the add-on"/>
+    </category>
+
+    <category label="Reload and reboot">
+        <!-- Kept short: the label sits left and the value right on one row,
+             and at this skin's size a long pair draws one over the other. The
+             lseps are split for the same reason, a line each, since one that
+             runs out is cut off with an ellipsis. -->
+        <setting id="reboot_after" type="enum" label="After sending to a box"
+                 values="Ask what to do|Never ask" default="0"/>
+        <setting type="lsep" label="On each box, Settings - Services - Control:"/>
+        <setting type="lsep" label="Allow remote control via HTTP"/>
+        <setting type="lsep" label="Allow remote control from applications"/>
+        <setting type="lsep" label="on other systems (needed to reload the skin)"/>
+        <setting id="rpc_port" type="number" label="Remote control port" default="8080"/>
+        <setting id="rpc_user" type="text" label="Username" default="kodi"/>
+        <setting id="rpc_password" type="text" label="Password" option="hidden" default=""/>
+        <setting id="event_port" type="number" label="Event server port" default="9777"/>
+    </category>
+
+    <category label="Network">
+        <setting id="network_history" type="bool"
+                 label="Keep a history of the network" default="true"/>
+        <setting id="history_days" type="number" label="Days to keep" default="14"/>
+        <setting id="router_address" type="text" label="Router" default="10.0.0.1"/>
+        <setting type="lsep" label="Other devices to watch"/>
+        <setting id="device1_name" type="text" label="Device 1 name" default="NAS"/>
+        <setting id="device1_address" type="text" label="Device 1 address" default="10.0.0.39"/>
+        <setting id="device2_name" type="text" label="Device 2 name" default=""/>
+        <setting id="device2_address" type="text" label="Device 2 address" default=""/>
+        <setting id="device3_name" type="text" label="Device 3 name" default=""/>
+        <setting id="device3_address" type="text" label="Device 3 address" default=""/>
+    </category>
+
+    <category label="Alerts">
+        <setting id="offline_alerts" type="bool"
+                 label="Alert when something goes offline" default="true"/>
+        <setting id="alert_minutes" type="number"
+                 label="Remind every (minutes)" default="5"/>
+        <setting type="lsep" label="Checked every minute from this box"/>
+        <setting type="lsep" label="Offline after two missed checks in a row"/>
+    </category>
+
+    <category label="Notifications">
+        <setting id="show_notifications" type="bool"
+                 label="Show a notification when a copy finishes" default="true"/>
+        <setting type="lsep" label="Errors are always shown"/>
+        <setting id="debug_logging" type="bool"
+                 label="Verbose logging" default="false"/>
+    </category>
+</settings>

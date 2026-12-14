@@ -28,7 +28,8 @@ Item {
         Image {
             id: background
             anchors.fill: parent
-            source: root.art("SETTINGS BG.png")
+            // BackgroundItems33: TRANSIT SLOT BG.png while Paragon Transit is on screen, as skin.paragon draws it
+            source: root.art(root.view.transit ? "TRANSIT SLOT BG.png" : "SETTINGS BG.png")
             opacity: 0
         }
 

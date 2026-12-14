@@ -219,7 +219,7 @@ class Client:
                         raise OSError("PR7-TV can't be reached: %s" % error) from error
             self.busy_with = None
         done = time.monotonic()
-        if done - asked > SLOW:
+        if done - asked > SLOW and op not in DEFERRED:      # (a dialog waits for the person: not slow)
             log.warning("bridge (Paragon Home's side): %s %s took %.1f s: %.1f s waiting its turn, %.1f s for PR7-TV's "
                         "answer", op, fields.get("method") or fields.get("name") or fields.get("what") or "",
                         done - asked, got_it - asked, done - got_it)

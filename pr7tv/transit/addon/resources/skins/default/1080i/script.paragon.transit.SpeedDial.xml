@@ -1,0 +1,466 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Paragon Transit, the speed dial window.
+
+Laid out to match Paragon TV's SpeedDial.xml, which is where this ecosystem's
+muscle memory lives: two columns of numbered slots, each slot a button that is
+its own background, navigation wired by hand between control ids, and every
+label drawn from a window property the Python side sets. The id scheme is
+Paragon TV's too, 92xx down the left column and 93xx down the right, so a slot
+number is `id - 9200` or `id - 9300`.
+
+The slot positions are not chosen. TRANSIT BG.png is a frame with four cards
+down each side and a framed panel between them, and content is meant to land
+on the cards; the numbers here were measured off that image, from each card's
+own top and bottom edge lines, and converted into this window's coordinate
+space.
+
+The middle panel carries an ember bar across it near the top and another near
+the bottom, with diagonals inside. What is drawn there sits in the clear bands
+above and below those bars rather than over the artwork.
+
+One thing is drawn in the middle now: the box the right column is showing.
+The background is branded, so a title would repeat it; the left column needs
+no heading, being always this box; and the hint along the bottom said what
+four buttons and a back press had already taught anyone who had used the
+window twice.
+
+There are five slots and four cards, so a card shows whichever slot the view
+has scrolled to and the number on it changes with the view. That is why the
+numbers are drawn here again rather than painted into the artwork, and why
+they come from window properties rather than being written in: a label whose
+text is nothing but digits is read by Kodi as a localised string id, so
+<label>1</label> draws Kodi's string 1, which is "Pictures".
+
+The scroll happens on the three cards whose navigation points at themselves,
+which are the top of the left column and the bottom of both. Kodi moves no
+focus there, so speed_dial.py is free to read the press as a scroll. The right column's
+top card still goes up to the box name, which is how that button is reached.
+
+And a right-aligned label is anchored at posx rather than filling to
+posx+width, so a label of its own placed over the box button drew clear of it,
+off its left edge. The box name is the button's own label now: a button lays
+its label out inside itself, which is the one way to be sure the highlight and
+the name are in the same place.
+
+The box button is centred on the middle panel, whose inner frame measures from
+467 to 1452 across the artwork. That centre is 960, the middle of the screen.
+
+FontSize_NN comes from the active skin, exactly as Paragon TV's windows do.
+skin.paragon defines them; under another skin Kodi falls back to its default
+face and the window still reads.
+-->
+<window>
+    <defaultcontrol>9201</defaultcontrol>
+    <allowoverlay>no</allowoverlay>
+    <controls>
+        <control type="image">
+            <posx>0</posx>
+            <posy>0</posy>
+            <width>1920</width>
+            <height>1080</height>
+            <texture>TRANSIT BG.png</texture>
+        </control>
+
+        <control type="button" id="9400">
+            <posx>780</posx>
+            <posy>96</posy>
+            <width>360</width>
+            <height>52</height>
+            <texturefocus>ptvButtonFocus.png</texturefocus>
+            <texturenofocus>-</texturenofocus>
+            <font>FontSize_30</font>
+            <textcolor>FFE0873C</textcolor>
+            <focusedcolor>FFFFFFFF</focusedcolor>
+            <align>center</align>
+            <aligny>center</aligny>
+            <label>$INFO[Window.Property(Transit.Box.Name)]</label>
+            <ondown>9301</ondown>
+            <onleft>9201</onleft>
+        </control>
+
+        <!-- Left slot 1, on the background's card 1 -->
+        <control type="group">
+            <posx>23</posx>
+            <posy>14</posy>
+            <width>393</width>
+            <height>233</height>
+            <control type="button" id="9201">
+                <posx>2</posx>
+                <posy>0</posy>
+                <width>390</width>
+                <height>233</height>
+                <texturefocus>ptvButtonFocus.png</texturefocus>
+                <texturenofocus>-</texturenofocus>
+                <onup>9201</onup>
+                <ondown>9202</ondown>
+                <onright>9301</onright>
+            </control>
+            
+            <control type="label">
+                <posx>20</posx>
+                <posy>66</posy>
+                <width>64</width>
+                <height>104</height>
+                <font>FontSize_70</font>
+                <textcolor>FFE0873C</textcolor>
+                <align>center</align>
+                <label>$INFO[Window.Property(Transit.Number1)]</label>
+            </control>
+            <control type="label">
+                <posx>92</posx>
+                <posy>74</posy>
+                <width>285</width>
+                <height>44</height>
+                <font>FontSize_30</font>
+                <textcolor>white</textcolor>
+                <label>$INFO[Window.Property(Transit.Left1.Name)]</label>
+            </control>
+            <control type="label">
+                <posx>92</posx>
+                <posy>126</posy>
+                <width>285</width>
+                <height>34</height>
+                <font>FontSize_20</font>
+                <textcolor>FF9C9C9C</textcolor>
+                <label>$INFO[Window.Property(Transit.Left1.Detail)]</label>
+            </control>
+        </control>
+
+        <!-- Left slot 2, on the background's card 2 -->
+        <control type="group">
+            <posx>23</posx>
+            <posy>286</posy>
+            <width>393</width>
+            <height>233</height>
+            <control type="button" id="9202">
+                <posx>2</posx>
+                <posy>2</posy>
+                <width>390</width>
+                <height>230</height>
+                <texturefocus>ptvButtonFocus.png</texturefocus>
+                <texturenofocus>-</texturenofocus>
+                <onup>9201</onup>
+                <ondown>9203</ondown>
+                <onright>9302</onright>
+            </control>
+            
+            <control type="label">
+                <posx>20</posx>
+                <posy>66</posy>
+                <width>64</width>
+                <height>104</height>
+                <font>FontSize_70</font>
+                <textcolor>FFE0873C</textcolor>
+                <align>center</align>
+                <label>$INFO[Window.Property(Transit.Number2)]</label>
+            </control>
+            <control type="label">
+                <posx>92</posx>
+                <posy>74</posy>
+                <width>285</width>
+                <height>44</height>
+                <font>FontSize_30</font>
+                <textcolor>white</textcolor>
+                <label>$INFO[Window.Property(Transit.Left2.Name)]</label>
+            </control>
+            <control type="label">
+                <posx>92</posx>
+                <posy>126</posy>
+                <width>285</width>
+                <height>34</height>
+                <font>FontSize_20</font>
+                <textcolor>FF9C9C9C</textcolor>
+                <label>$INFO[Window.Property(Transit.Left2.Detail)]</label>
+            </control>
+        </control>
+
+        <!-- Left slot 3, on the background's card 3 -->
+        <control type="group">
+            <posx>23</posx>
+            <posy>559</posy>
+            <width>393</width>
+            <height>233</height>
+            <control type="button" id="9203">
+                <posx>2</posx>
+                <posy>2</posy>
+                <width>390</width>
+                <height>230</height>
+                <texturefocus>ptvButtonFocus.png</texturefocus>
+                <texturenofocus>-</texturenofocus>
+                <onup>9202</onup>
+                <ondown>9204</ondown>
+                <onright>9303</onright>
+            </control>
+            
+            <control type="label">
+                <posx>20</posx>
+                <posy>66</posy>
+                <width>64</width>
+                <height>104</height>
+                <font>FontSize_70</font>
+                <textcolor>FFE0873C</textcolor>
+                <align>center</align>
+                <label>$INFO[Window.Property(Transit.Number3)]</label>
+            </control>
+            <control type="label">
+                <posx>92</posx>
+                <posy>74</posy>
+                <width>285</width>
+                <height>44</height>
+                <font>FontSize_30</font>
+                <textcolor>white</textcolor>
+                <label>$INFO[Window.Property(Transit.Left3.Name)]</label>
+            </control>
+            <control type="label">
+                <posx>92</posx>
+                <posy>126</posy>
+                <width>285</width>
+                <height>34</height>
+                <font>FontSize_20</font>
+                <textcolor>FF9C9C9C</textcolor>
+                <label>$INFO[Window.Property(Transit.Left3.Detail)]</label>
+            </control>
+        </control>
+
+        <!-- Left slot 4, on the background's card 4 -->
+        <control type="group">
+            <posx>23</posx>
+            <posy>832</posy>
+            <width>393</width>
+            <height>233</height>
+            <control type="button" id="9204">
+                <posx>3</posx>
+                <posy>1</posy>
+                <width>387</width>
+                <height>230</height>
+                <texturefocus>ptvButtonFocus.png</texturefocus>
+                <texturenofocus>-</texturenofocus>
+                <onup>9203</onup>
+                <ondown>9204</ondown>
+                <onright>9304</onright>
+            </control>
+            
+            <control type="label">
+                <posx>20</posx>
+                <posy>66</posy>
+                <width>64</width>
+                <height>104</height>
+                <font>FontSize_70</font>
+                <textcolor>FFE0873C</textcolor>
+                <align>center</align>
+                <label>$INFO[Window.Property(Transit.Number4)]</label>
+            </control>
+            <control type="label">
+                <posx>92</posx>
+                <posy>74</posy>
+                <width>285</width>
+                <height>44</height>
+                <font>FontSize_30</font>
+                <textcolor>white</textcolor>
+                <label>$INFO[Window.Property(Transit.Left4.Name)]</label>
+            </control>
+            <control type="label">
+                <posx>92</posx>
+                <posy>126</posy>
+                <width>285</width>
+                <height>34</height>
+                <font>FontSize_20</font>
+                <textcolor>FF9C9C9C</textcolor>
+                <label>$INFO[Window.Property(Transit.Left4.Detail)]</label>
+            </control>
+        </control>
+
+        <!-- Right slot 1, on the background's card 1 -->
+        <control type="group">
+            <posx>1503</posx>
+            <posy>14</posy>
+            <width>393</width>
+            <height>233</height>
+            <control type="button" id="9301">
+                <posx>2</posx>
+                <posy>0</posy>
+                <width>390</width>
+                <height>233</height>
+                <texturefocus>ptvButtonFocus.png</texturefocus>
+                <texturenofocus>-</texturenofocus>
+                <onup>9400</onup>
+                <ondown>9302</ondown>
+                <onleft>9201</onleft>
+            </control>
+            
+            <control type="label">
+                <posx>20</posx>
+                <posy>66</posy>
+                <width>64</width>
+                <height>104</height>
+                <font>FontSize_70</font>
+                <textcolor>FFE0873C</textcolor>
+                <align>center</align>
+                <label>$INFO[Window.Property(Transit.Number1)]</label>
+            </control>
+            <control type="label">
+                <posx>92</posx>
+                <posy>74</posy>
+                <width>285</width>
+                <height>44</height>
+                <font>FontSize_30</font>
+                <textcolor>white</textcolor>
+                <label>$INFO[Window.Property(Transit.Right1.Name)]</label>
+            </control>
+            <control type="label">
+                <posx>92</posx>
+                <posy>126</posy>
+                <width>285</width>
+                <height>34</height>
+                <font>FontSize_20</font>
+                <textcolor>FF9C9C9C</textcolor>
+                <label>$INFO[Window.Property(Transit.Right1.Detail)]</label>
+            </control>
+        </control>
+
+        <!-- Right slot 2, on the background's card 2 -->
+        <control type="group">
+            <posx>1503</posx>
+            <posy>286</posy>
+            <width>393</width>
+            <height>233</height>
+            <control type="button" id="9302">
+                <posx>2</posx>
+                <posy>2</posy>
+                <width>390</width>
+                <height>230</height>
+                <texturefocus>ptvButtonFocus.png</texturefocus>
+                <texturenofocus>-</texturenofocus>
+                <onup>9301</onup>
+                <ondown>9303</ondown>
+                <onleft>9202</onleft>
+            </control>
+            
+            <control type="label">
+                <posx>20</posx>
+                <posy>66</posy>
+                <width>64</width>
+                <height>104</height>
+                <font>FontSize_70</font>
+                <textcolor>FFE0873C</textcolor>
+                <align>center</align>
+                <label>$INFO[Window.Property(Transit.Number2)]</label>
+            </control>
+            <control type="label">
+                <posx>92</posx>
+                <posy>74</posy>
+                <width>285</width>
+                <height>44</height>
+                <font>FontSize_30</font>
+                <textcolor>white</textcolor>
+                <label>$INFO[Window.Property(Transit.Right2.Name)]</label>
+            </control>
+            <control type="label">
+                <posx>92</posx>
+                <posy>126</posy>
+                <width>285</width>
+                <height>34</height>
+                <font>FontSize_20</font>
+                <textcolor>FF9C9C9C</textcolor>
+                <label>$INFO[Window.Property(Transit.Right2.Detail)]</label>
+            </control>
+        </control>
+
+        <!-- Right slot 3, on the background's card 3 -->
+        <control type="group">
+            <posx>1503</posx>
+            <posy>559</posy>
+            <width>393</width>
+            <height>233</height>
+            <control type="button" id="9303">
+                <posx>2</posx>
+                <posy>2</posy>
+                <width>390</width>
+                <height>230</height>
+                <texturefocus>ptvButtonFocus.png</texturefocus>
+                <texturenofocus>-</texturenofocus>
+                <onup>9302</onup>
+                <ondown>9304</ondown>
+                <onleft>9203</onleft>
+            </control>
+            
+            <control type="label">
+                <posx>20</posx>
+                <posy>66</posy>
+                <width>64</width>
+                <height>104</height>
+                <font>FontSize_70</font>
+                <textcolor>FFE0873C</textcolor>
+                <align>center</align>
+                <label>$INFO[Window.Property(Transit.Number3)]</label>
+            </control>
+            <control type="label">
+                <posx>92</posx>
+                <posy>74</posy>
+                <width>285</width>
+                <height>44</height>
+                <font>FontSize_30</font>
+                <textcolor>white</textcolor>
+                <label>$INFO[Window.Property(Transit.Right3.Name)]</label>
+            </control>
+            <control type="label">
+                <posx>92</posx>
+                <posy>126</posy>
+                <width>285</width>
+                <height>34</height>
+                <font>FontSize_20</font>
+                <textcolor>FF9C9C9C</textcolor>
+                <label>$INFO[Window.Property(Transit.Right3.Detail)]</label>
+            </control>
+        </control>
+
+        <!-- Right slot 4, on the background's card 4 -->
+        <control type="group">
+            <posx>1503</posx>
+            <posy>832</posy>
+            <width>393</width>
+            <height>233</height>
+            <control type="button" id="9304">
+                <posx>3</posx>
+                <posy>1</posy>
+                <width>387</width>
+                <height>230</height>
+                <texturefocus>ptvButtonFocus.png</texturefocus>
+                <texturenofocus>-</texturenofocus>
+                <onup>9303</onup>
+                <ondown>9304</ondown>
+                <onleft>9204</onleft>
+            </control>
+            
+            <control type="label">
+                <posx>20</posx>
+                <posy>66</posy>
+                <width>64</width>
+                <height>104</height>
+                <font>FontSize_70</font>
+                <textcolor>FFE0873C</textcolor>
+                <align>center</align>
+                <label>$INFO[Window.Property(Transit.Number4)]</label>
+            </control>
+            <control type="label">
+                <posx>92</posx>
+                <posy>74</posy>
+                <width>285</width>
+                <height>44</height>
+                <font>FontSize_30</font>
+                <textcolor>white</textcolor>
+                <label>$INFO[Window.Property(Transit.Right4.Name)]</label>
+            </control>
+            <control type="label">
+                <posx>92</posx>
+                <posy>126</posy>
+                <width>285</width>
+                <height>34</height>
+                <font>FontSize_20</font>
+                <textcolor>FF9C9C9C</textcolor>
+                <label>$INFO[Window.Property(Transit.Right4.Detail)]</label>
+            </control>
+        </control>
+    </controls>
+</window>

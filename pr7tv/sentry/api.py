@@ -14,7 +14,15 @@ box, watching another):
                                      Network.IPAddress, System.FriendlyName, System.BuildVersion, Player.CacheLevel, ...
     VideoLibrary.GetRecentlyAddedEpisodes   the newest episodes (Channel 99's dates added: the file's time)
     VideoLibrary.GetTVShows / GetEpisodes / GetMovies, AudioLibrary.GetAlbums / GetArtists   their totals
+    Application.GetProperties        version (17.6, the Kodi PR7-TV answers as; revision: PR7-TV's), name, volume, muted
+    System.Reboot                    "OK", then the box reboots (the app's callback: systemctl reboot)
+    GUI.ShowNotification             "OK", the notice on this box's screen (the app's callback)
     anything else                    Kodi's "Method not found." error
+
+Paragon Transit on another box asks some of these too (its Box status, Reboot, the "Skin reloaded" notice, the alerts'
+ping): JSONRPC.Ping, Application.GetProperties (version), Player.GetActivePlayers / GetItem (title, showtitle, season,
+episode, artist), XBMC.GetInfoLabels (System.FreeSpace, System.Uptime, System.Memory(free), System.CPUTemperature),
+System.Reboot and GUI.ShowNotification. Its "Reload the skin" goes to Kodi's EventServer (UDP 9777): serve_events.
 
 /image/ takes Kodi's image://<url-quoted path>/ (Sentry wraps it once more, and sometimes twice) and serves the file:
 a recorded path (nfs://...) through the box's mounts, or a local path, only from the box's media mounts and its
@@ -101,6 +109,22 @@ def temperature():
     return "%s°C" % found if found else ""
 
 
+def uptime(read=_read):
+    """Kodi's System.Uptime, from the box's uptime: "2 Days, 3 Hours, 5 Minutes", "3 Hours, 5 Minutes" or
+    "5 Minutes" (CSysInfoJob::GetSystemUpTime, strings 12393 / 12392 / 12391). Kodi counted from its own start, which
+    on the boxes was the box's."""
+    try:
+        minutes = int(float(read("/proc/uptime").split()[0]) // 60)
+    except (ValueError, IndexError):
+        return ""
+    days, hours, minutes = minutes // 1440, minutes // 60 % 24, minutes % 60
+    if days:
+        return "%d Days, %d Hours, %d Minutes" % (days, hours, minutes)
+    if hours:
+        return "%d Hours, %d Minutes" % (hours, minutes)
+    return "%d Minutes" % minutes
+
+
 def unwrap_image(path):
     """Kodi's /image/ path -> the file it names: url-unquoted, image://...(/) taken off, as often as it's wrapped."""
     path = urllib.parse.unquote(path)
@@ -124,7 +148,9 @@ class KodiApi:
     added() -> {recorded file: "YYYY-MM-DD HH:MM:SS"}; roots: the folders /image/ may serve from."""
 
     def __init__(self, library_items=lambda: [], local_path=lambda path: None, added=lambda: {}, roots=(),
-                 version="", name=None, cpu=cpu_usage):
+                 version="", name=None, cpu=cpu_usage, reboot=None, notify=None, volume=lambda: (100, False)):
+        """reboot(): restart the box (None: refused, as on a computer trying PR7-TV out); notify(heading, message,
+        image, seconds): a notice on this box's screen; volume() -> (Kodi's percentage, muted)."""
         self._playing = None
         self._lock = threading.Lock()
         self.library_items = library_items
@@ -134,6 +160,9 @@ class KodiApi:
         self.version = version
         self.name = name or socket.gethostname()
         self.cpu = cpu
+        self.reboot = reboot
+        self.notify = notify
+        self.volume = volume
 
     # -- what's playing (kept by the app, on its own thread) --------------------------------------
     def set_playing(self, playing):
@@ -159,6 +188,28 @@ class KodiApi:
     def _JSONRPC_Ping(self, params):
         return "pong"
 
+    def _Application_GetProperties(self, params):
+        volume, muted = self.volume()
+        revision = self.version or "PR7-TV"
+        known = {"version": {"major": 17, "minor": 6, "revision": revision, "tag": "stable"}, "name": "Kodi",
+                 "volume": int(round(volume)), "muted": bool(muted)}
+        return {name: known[name] for name in params.get("properties") or () if name in known}
+
+    def _System_Reboot(self, params):
+        """Kodi answers, then goes down: the reboot a second later, so the answer gets out first."""
+        if self.reboot is None:
+            raise ValueError("this isn't a PR7-TV box")
+        threading.Timer(1.0, self.reboot).start()
+        return "OK"
+
+    def _GUI_ShowNotification(self, params):
+        if not params.get("title") or not params.get("message"):
+            raise ValueError("title and message are needed")
+        if self.notify is not None:
+            seconds = float(params.get("displaytime") or 5000) / 1000.0
+            self.notify(str(params["title"]), str(params["message"]), str(params.get("image") or ""), seconds)
+        return "OK"
+
     def _Player_GetActivePlayers(self, params):
         playing = self.playing()
         if not playing:
@@ -181,8 +232,15 @@ class KodiApi:
             return {"item": {"type": "unknown", "label": "", "title": "", "file": ""}}
         title = playing.get("title") or os.path.splitext(os.path.basename(playing.get("file", "")))[0]
         kind = "song" if playing.get("type") == "audio" else playing.get("kind") or "unknown"
-        return {"item": {"type": kind, "label": title, "title": title, "file": playing.get("file", ""),
-                         "streamdetails": {"audio": [], "video": [], "subtitle": []}}}
+        item = {"type": kind, "label": title, "title": title, "file": playing.get("file", ""),
+                "streamdetails": {"audio": [], "video": [], "subtitle": []}}
+        # the library's fields, when asked for (Kodi gives what's asked: "" / -1 / [] for what an item hasn't got)
+        wanted = params.get("properties") or ()
+        extra = {"showtitle": playing.get("showtitle") or "", "season": playing.get("season", -1),
+                 "episode": playing.get("episode", -1),
+                 "artist": [playing["artist"]] if playing.get("artist") else []}
+        item.update({name: value for name, value in extra.items() if name in wanted})
+        return {"item": item}
 
     def _XBMC_GetInfoLabels(self, params):
         labels = params.get("labels") or []
@@ -190,9 +248,10 @@ class KodiApi:
         playing = self.playing() or {}
         now = _dt.datetime.now()
         try:
+            # Kodi 17 on Linux: "/" (CSysInfo::GetDiskSpace), "%i MB Free" / "%i MB Total" (strings 160, 20161)
             disk = os.statvfs("/")
-            free_space = "%d MB" % (disk.f_bavail * disk.f_frsize // (1024 * 1024))
-            total_space = "%d MB" % (disk.f_blocks * disk.f_frsize // (1024 * 1024))
+            free_space = "%d MB Free" % (disk.f_bavail * disk.f_frsize // (1024 * 1024))
+            total_space = "%d MB Total" % (disk.f_blocks * disk.f_frsize // (1024 * 1024))
         except OSError:
             free_space = total_space = ""
         position, duration = playing.get("position") or 0, playing.get("duration") or 0
@@ -205,6 +264,7 @@ class KodiApi:
             "System.BuildVersion": lambda: self.version,
             "System.Date": lambda: now.strftime("%A, %B %d, %Y"), "System.Time": lambda: now.strftime("%I:%M %p"),
             "System.FreeSpace": lambda: free_space, "System.TotalSpace": lambda: total_space,
+            "System.Uptime": uptime, "System.TotalUptime": uptime,
             "System.ScreenResolution": lambda: "1920x1080 @ 60.00Hz - Full Screen",
             "Player.CacheLevel": lambda: str(int(playing.get("cache", 100) or 0)) if playing else "",
             "Player.Progress": lambda: str(int(100 * position / duration)) if duration else "",
@@ -351,6 +411,48 @@ class _Handler(BaseHTTPRequestHandler):
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+
+
+EVENT_PORT = 9777
+PT_ACTION, ACTION_EXECBUILTIN = 0x0A, 0x01
+
+
+def event_builtin(packet):
+    """The builtin in one of Kodi's EventServer packets ("XBMC", 2.0, PT_ACTION with ACTION_EXECBUILTIN: what
+    kodi-send and Paragon Transit send), or None."""
+    if len(packet) < 33 or packet[:4] != b"XBMC" or packet[4] != 2:
+        return None
+    kind, length = int.from_bytes(packet[6:8], "big"), int.from_bytes(packet[16:18], "big")
+    payload = packet[32:32 + length]
+    if kind != PT_ACTION or not payload or payload[0] != ACTION_EXECBUILTIN:
+        return None
+    return payload[1:].split(b"\0", 1)[0].decode("utf-8", "replace")
+
+
+def serve_events(on_builtin, port=EVENT_PORT, host=""):
+    """Kodi's EventServer, the part Paragon Transit uses: each builtin sent is handed to on_builtin (on this thread).
+    None (logged) if the port can't be had."""
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.bind((host, port))
+    except OSError as error:
+        log.warning("event server: can't listen on port %d: %s", port, error)
+        return None
+
+    def run():
+        while True:
+            try:
+                packet, _sender = sock.recvfrom(2048)
+            except OSError:
+                return
+            builtin = event_builtin(packet)
+            if builtin:
+                try:
+                    on_builtin(builtin)
+                except Exception:                       # noqa: BLE001 - one bad builtin isn't the server
+                    log.exception("event server: %s", builtin)
+    threading.Thread(target=run, name="event server", daemon=True).start()
+    return sock
 
 
 def serve(api, port=PORT, host=""):

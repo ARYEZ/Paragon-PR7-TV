@@ -46,6 +46,11 @@ CARRIED = [
     (".kodi/userdata/playlists", ".kodi/userdata/playlists"),
     # Paragon Home (the master's): its settings, devices, scenes, sequences, the web remote's PIN
     (".kodi/userdata/addon_data/script.paragon.home", ".kodi/userdata/addon_data/script.paragon.home"),
+    # Paragon Transit: its boxes and slots (places.json), its settings, its network history
+    (".kodi/userdata/addon_data/script.paragon.transit", ".kodi/userdata/addon_data/script.paragon.transit"),
+    # the box's own Samba shares (LibreELEC's samba.conf, when it has one): what smb://<this box>/<Share>/ means to
+    # Transit, here and on the other boxes (pr7tv/transit/vfs.py)
+    (".config/samba.conf", ".config/samba.conf"),
 ]
 
 FSTAB_MARK = "# Paragon PR7-TV: the shares the channels play from"

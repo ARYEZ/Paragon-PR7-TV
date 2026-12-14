@@ -446,6 +446,8 @@ home = lambda: app.view.rootObject().property("home")
 assert home()["open"] and home()["key"] == "paragontv" and home()["label"] == ""    # the mark says it
 app.key(Qt.Key.Key_Down, ""); app.redraw()
 assert home()["label"] == "Paragon Home"
+app.key(Qt.Key.Key_Down, ""); app.redraw()
+assert home()["label"] == "Paragon Transit"                # skin.paragon's "Transit" (tests/test_transit.py opens it)
 app.key(Qt.Key.Key_Down, ""); app.key(Qt.Key.Key_Return, ""); app.redraw()
 assert app.dialog is not None and app.dialog.heading == "Paragon Paradex"     # its menu
 app.key(Qt.Key.Key_Escape, "")

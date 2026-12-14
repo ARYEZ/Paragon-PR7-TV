@@ -77,18 +77,27 @@ def write_settings(path, values):
     os.replace(temporary, path)
 
 
-def build(bridge, storage, addon_path, ptv_data, stop, dialogs=None):
+def build(bridge, storage, addon_path, ptv_data, stop, dialogs=None, addon_id=HOME_ID, addon_name="Paragon Home"):
     """The four modules, as {name: module}. bridge: a bridge.Client (or a stand-in with .call); storage: the box's
-    /storage; addon_path: Paragon Home's folder; ptv_data: Paragon TV's data folder (PR7-TV's); stop: a
-    threading.Event set when the runner is to stop."""
+    /storage; addon_path: the add-on's folder (Paragon Home's, unless addon_id names another add-on run this way:
+    Paragon Transit, pr7tv/transit); ptv_data: Paragon TV's data folder (PR7-TV's); stop: a threading.Event set
+    when the runner is to stop."""
     userdata = os.path.join(storage, ".kodi", "userdata")
-    profiles = {HOME_ID: os.path.join(userdata, "addon_data", HOME_ID), PARAGON_TV: ptv_data}
+    profiles = {addon_id: os.path.join(userdata, "addon_data", addon_id), PARAGON_TV: ptv_data}
     # Paragon TV's folder: where LibreELEC had it, which the standalone box keeps (its logos are there)
-    paths = {HOME_ID: addon_path, PARAGON_TV: os.path.join(storage, ".kodi", "addons", PARAGON_TV)}
-    infos = {HOME_ID: {"id": HOME_ID, "name": "Paragon Home", "path": addon_path,
-                       "profile": profiles[HOME_ID] + "/", "version": _version(addon_path)},
+    paths = {addon_id: addon_path, PARAGON_TV: os.path.join(storage, ".kodi", "addons", PARAGON_TV)}
+    infos = {addon_id: {"id": addon_id, "name": addon_name, "path": addon_path,
+                        "profile": profiles[addon_id] + "/", "version": _version(addon_path)},
              PARAGON_TV: {"id": PARAGON_TV, "name": "Paragon TV", "path": paths[PARAGON_TV], "profile": ptv_data + "/",
                           "version": "PR7-TV"}}
+    if addon_id != HOME_ID:
+        # Paragon Home as another add-on sees it (Transit takes over the boxes set up in it: its profile's
+        # places.json), at the copy PR7-TV carries
+        from . import ADDON as home_addon
+        profiles[HOME_ID] = os.path.join(userdata, "addon_data", HOME_ID)
+        paths[HOME_ID] = home_addon
+        infos[HOME_ID] = {"id": HOME_ID, "name": "Paragon Home", "path": home_addon,
+                          "profile": profiles[HOME_ID] + "/", "version": _version(home_addon)}
 
     def translate(path):
         path = str(path)
@@ -96,8 +105,8 @@ def build(bridge, storage, addon_path, ptv_data, stop, dialogs=None):
             return path
         rest = path[len("special://"):]
         head, _, tail = rest.partition("/")
-        if head == "home" and tail.startswith("addons/" + HOME_ID):
-            return addon_path + tail[len("addons/" + HOME_ID):]
+        if head == "home" and tail.startswith("addons/" + addon_id):
+            return addon_path + tail[len("addons/" + addon_id):]
         if head in ("profile", "masterprofile", "userdata"):
             if tail.startswith("addon_data/" + PARAGON_TV):
                 return ptv_data + tail[len("addon_data/" + PARAGON_TV):]
@@ -151,7 +160,7 @@ def build(bridge, storage, addon_path, ptv_data, stop, dialogs=None):
 
     class Monitor:
         def __init__(self):
-            self._settings_seen = _mtime(os.path.join(profiles[HOME_ID], "settings.xml"))
+            self._settings_seen = _mtime(os.path.join(profiles[addon_id], "settings.xml"))
             monitors.add(self)
 
         def abortRequested(self):
@@ -178,7 +187,7 @@ def build(bridge, storage, addon_path, ptv_data, stop, dialogs=None):
             return stop.is_set()
 
         def _check_settings(self):
-            seen = _mtime(os.path.join(profiles[HOME_ID], "settings.xml"))
+            seen = _mtime(os.path.join(profiles[addon_id], "settings.xml"))
             if seen != self._settings_seen:
                 self._settings_seen = seen
                 try:
@@ -287,7 +296,7 @@ def build(bridge, storage, addon_path, ptv_data, stop, dialogs=None):
 
     class Addon:
         def __init__(self, id=None):              # noqa: A002 - Kodi's keyword
-            self._id = id or HOME_ID
+            self._id = id or addon_id
             if self._id not in infos:
                 raise RuntimeError('Addon "%s" is not installed' % self._id)
 
@@ -295,7 +304,7 @@ def build(bridge, storage, addon_path, ptv_data, stop, dialogs=None):
             return os.path.join(profiles[self._id], "settings.xml")
 
         def _values(self):
-            values = defaults_of(paths[self._id]) if self._id == HOME_ID else {}
+            values = defaults_of(paths[self._id]) if self._id != PARAGON_TV else {}
             values.update(read_settings(self._file()))
             if self._id == PARAGON_TV:
                 values.update(read_settings(os.path.join(ptv_data, "settings.xml")))
@@ -380,7 +389,7 @@ def build(bridge, storage, addon_path, ptv_data, stop, dialogs=None):
 
     class Dialog:
         def notification(self, heading, message, icon="", time=5000, sound=True):  # noqa: A002
-            quietly("notify", None, heading=heading, message=message, seconds=time / 1000.0)
+            quietly("notify", None, heading=heading, message=message, seconds=time / 1000.0, icon=str(icon or ""))
 
         def ok(self, heading, line1="", line2="", line3=""):
             if dialogs is None:
