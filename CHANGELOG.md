@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.99
+
+- **Paragon Home 2.83.0: beacon alerts** (owner). The master asks every beacon once a minute whether it's still
+  there; one that misses two answers in a row puts "Beacon1 is offline" on the television for 30 seconds, a
+  reminder every 5 minutes while it stays gone ("still offline: Current Downtime 6 minutes"), and "back online:
+  Total Downtime 13 minutes" when it returns, as Paragon Transit words it for a box. Paragon Home's settings ->
+  Beacons switches it off and sets the reminder; satellites stay quiet.
+
 ## 0.0.98
 
 - **Paragon Transit is in PR7-TV** (owner: all of it), run from its own unchanged code (pr7tv/transit/addon, pinned)
