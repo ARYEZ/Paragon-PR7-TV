@@ -53,6 +53,10 @@ def test_kodis_modules_stood_in(tmp_path):
     assert xbmcaddon.Addon("script.paragontv").getSetting("ChannelLogoFolder") == "/x"
     with pytest.raises(RuntimeError):
         xbmcaddon.Addon("script.not.here")
+    # Paragon Transit, as Paragon Home's network watch (2.84.0) reads it: its box list in its profile, its settings
+    transit = xbmcaddon.Addon("script.paragon.transit")
+    assert transit.getAddonInfo("profile") == str(storage / ".kodi/userdata/addon_data/script.paragon.transit") + "/"
+    assert transit.getSetting("rpc_port") == "8080"                         # Transit's own default
     assert xbmc.translatePath("special://profile/addon_data/script.paragon.home/x.json") == str(profile / "x.json")
     assert xbmc.translatePath("special://profile/addon_data/script.paragontv/settings2.xml") == str(ptv / "settings2.xml")
     assert xbmc.translatePath("special://home/addons/script.paragon.home/resources") == ADDON + "/resources"

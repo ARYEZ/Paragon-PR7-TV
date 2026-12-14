@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.0
+
+- **Paragon Home 2.84.0: a network watch for the whole house** (owner). On the master, once a minute and inside out:
+  the router, the internet, DNS, the NAS, the TV boxes (Paragon Transit's box list), the beacons and up to three
+  named devices; only the first failed link is reported. Lights and plugs alert only when the last command
+  Paragon Home sent turned them on and they now read off or don't answer ("Hall Lamp should be on but is off
+  (turned on by Rising, Alpha, 5:00 am)"), checked on its 10-minute sweep. Offline / still offline / back online
+  notices, History and a CSV a day, a Network tab on the web remote, and Network in its menus. Settings -> Network
+  watch.
+- Paragon Home sees Paragon Transit's settings and box list on a PR7-TV box (the stand-in's add-on list).
+
 ## 0.0.99
 
 - **Paragon Home 2.83.0: beacon alerts** (owner). The master asks every beacon once a minute whether it's still

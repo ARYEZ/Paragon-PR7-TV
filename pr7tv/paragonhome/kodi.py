@@ -98,6 +98,14 @@ def build(bridge, storage, addon_path, ptv_data, stop, dialogs=None, addon_id=HO
         paths[HOME_ID] = home_addon
         infos[HOME_ID] = {"id": HOME_ID, "name": "Paragon Home", "path": home_addon,
                           "profile": profiles[HOME_ID] + "/", "version": _version(home_addon)}
+    else:
+        # Paragon Transit as Paragon Home sees it (2.84.0's network watch reads Transit's box list: its profile's
+        # places.json), at the copy PR7-TV carries
+        from ..transit import ADDON as transit_addon, NAME as transit_name, TRANSIT_ID
+        profiles[TRANSIT_ID] = os.path.join(userdata, "addon_data", TRANSIT_ID)
+        paths[TRANSIT_ID] = transit_addon
+        infos[TRANSIT_ID] = {"id": TRANSIT_ID, "name": transit_name, "path": transit_addon,
+                             "profile": profiles[TRANSIT_ID] + "/", "version": _version(transit_addon)}
 
     def translate(path):
         path = str(path)
