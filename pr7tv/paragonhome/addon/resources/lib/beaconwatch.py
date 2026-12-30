@@ -73,7 +73,7 @@ def minutes(seconds):
 
 def _fresh():
     return {'misses': 0, 'since': None, 'offline': False, 'told': None,
-            'mark': None}
+            'said': 0, 'mark': None}
 
 
 class BeaconWatch(object):
@@ -82,9 +82,17 @@ class BeaconWatch(object):
     Named for the beacons it was written for; the network watch uses it for
     everything it watches."""
 
-    def __init__(self, repeat_minutes=5, clock=time.time):
+    def __init__(self, repeat_minutes=5, clock=time.time, quick=3,
+                 slow_minutes=60):
         # 0: no reminders, only the offline and back-online notices.
         self.repeat = max(0, int(repeat_minutes or 0)) * 60
+        # Aryez: three warnings, then one an hour until it is back. The
+        # first `quick` notices (the offline one included) come every
+        # `repeat`; after that every `slow` (0: no more until it is back).
+        # Whatever is offline for a night is said a dozen times, not a
+        # hundred.
+        self.quick = max(1, int(quick or 1))
+        self.slow = max(0, int(slow_minutes or 0)) * 60
         self.clock = clock
         self.state = {}
 
@@ -124,10 +132,15 @@ class BeaconWatch(object):
             if state['misses'] >= MISSES:
                 state['offline'] = True
                 state['told'] = now
+                state['said'] = 1
                 return words['down'] % said
             return None
-        if self.repeat and now - state['told'] >= self.repeat:
+        if not self.repeat:
+            return None
+        every = self.repeat if state['said'] < self.quick else self.slow
+        if every and now - state['told'] >= every:
             state['told'] = now
+            state['said'] += 1
             said['length'] = minutes(now - state['since'])
             return words['still'] % said
         return None

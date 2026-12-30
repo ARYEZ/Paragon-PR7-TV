@@ -1765,6 +1765,12 @@ reminder; a blank router or NAS address leaves it out. A satellite asks
 nothing and says nothing: the master watches, or every TV in the house would
 say it.
 
+**How often it says so.** The first three warnings -- the offline notice and
+two reminders -- come five minutes apart; after that, one an hour until it is
+back, so a beacon unplugged overnight is said a dozen times rather than a
+hundred. **Settings - Network watch** holds all three: the quick pace
+(minutes), how many warnings come at it, and the slow pace (0 for no more).
+
 ## Smart plugs (Tuya)
 
 Everything Tuya-branded is the same platform underneath, whatever the box

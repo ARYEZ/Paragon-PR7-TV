@@ -620,6 +620,9 @@ def read_settings():
         'lights': utils.get_bool('watch_lights', True),
         'repeat': max(0, utils.get_int('beacon_alert_repeat',
                                        DEFAULT_REMIND_MINUTES)),
+        # Aryez: three warnings, then one an hour until it is back.
+        'quick': max(1, utils.get_int('alert_quick_count', 3)),
+        'slow': max(0, utils.get_int('alert_slow_repeat', 60)),
         'days': max(1, utils.get_int('network_days', DEFAULT_KEEP_DAYS)),
     }
 
@@ -1155,6 +1158,8 @@ class NetworkWatch(object):
         now = self.clock() if now is None else now
         config = read_settings()
         self.watch.repeat = config['repeat'] * 60
+        self.watch.quick = config['quick']
+        self.watch.slow = config['slow'] * 60
         self.history.days = config['days']
         if not config['on'] or app.satellite_mode:
             # Off, or a satellite: the master watches, or every TV in the

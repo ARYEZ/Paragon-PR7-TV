@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2
+
+- **Paragon Home 2.85.0: three warnings, then one an hour** (owner). Once a beacon, the NAS or anything else the
+  network watch looks at goes offline: the offline notice and two reminders five minutes apart, then one an hour
+  until it's back. Paragon Home's settings -> Network watch sets the pace, how many come at it, and the hourly one.
+
 ## 0.1.1
 
 - **Nothing waits on the NAS while it's down** (owner: Paragon Home stopped working with the NAS off). Every box
