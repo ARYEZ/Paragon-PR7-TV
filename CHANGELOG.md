@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1
+
+- **Nothing waits on the NAS while it's down** (owner: Paragon Home stopped working with the NAS off). Every box
+  knocks on the server its shares are on every 10 seconds (its NFS port); missed twice (once at the box's start,
+  before anything uses them), its shares are unmounted and their automounts stopped, so a look at a file there
+  fails at once instead of waiting up to a minute -- and the screen, and Paragon Home behind it, keep going. The
+  library keeps the shows it had from them, channels skip what they can't play, and a notice says the server
+  isn't answering. When it answers again the shares come back and a notice says so.
+
 ## 0.1.0
 
 - **Paragon Home 2.84.0: a network watch for the whole house** (owner). On the master, once a minute and inside out:

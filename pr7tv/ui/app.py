@@ -2049,6 +2049,12 @@ def main(argv=None):
     qt = QGuiApplication(sys.argv[:1])
     from .paragon_home import configured, switched_off
     standalone = os.path.realpath(args.data) == os.path.realpath(DATA)
+    nas = None
+    if standalone:
+        # the server the channels play from: its shares off while it's down, looked at before anything here
+        # touches them (nas_watch.py; with it off, every look waited on it, and Paragon Home on the screen's thread)
+        from ..system import nas_watch
+        nas = nas_watch.NasWatch(nas_watch.mounts()).start()
     app = App(args.data, windowed=args.windowed, video=video, schedule=not args.no_schedule,
               audio_device=args.audio_device or None, restart_when=args.restart_when,
               paragon_home=args.paragon_home or (standalone and configured(STORAGE) and not switched_off(STORAGE)))
@@ -2058,6 +2064,11 @@ def main(argv=None):
         # Paragon Transit: its speed dial on the home menu; its service (network watch, alerts) when switched on
         app.transit = TransitLink(app, storage=STORAGE)
     qt.aboutToQuit.connect(app.shutdown)
+    if nas is not None:
+        app.nas_watch = nas
+        nas.notify = app.notes_from_thread.append
+        for server in sorted(nas.down):
+            nas.notify("The server %s isn't answering: channels that play from it are off until it's back" % server)
     if standalone and not args.windowed and os.environ.get("DISPLAY"):
         # a TV switched on (or to this input) after the box started: its screen, the mode, the window on it
         watch = xstart.Watch()

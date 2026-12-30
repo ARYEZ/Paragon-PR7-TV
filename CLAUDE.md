@@ -324,6 +324,9 @@ Paragon TV**, without Kodi. The owner writes Python; explain the why of changes.
   pr7tv-firstboot grows the card and makes SSH keys; image without loop devices: mkfs.ext4 -d, mtools). CI job
   `pi` on ubuntu-24.04-arm uploads it to the release. No boot test (QEMU has no Pi 5). audio.py: vc4hdmiN cards
   by /sys/class/drm/card*-HDMI-A-(N+1)/status; power_keys: "pwr_button".
+- **NAS watch** (owner, 2026-12-30: Paragon Home dead with the NAS off): system/nas_watch.py, started in main()
+  before App on a standalone box; fstab's PR7-TV block -> servers; knock :2049 every 10 s, 2 misses (1 at start) ->
+  umount -f -l + systemctl stop <share>.automount/.mount; back -> start the automounts. Notices via notes_from_thread.
 - **Paragon Home switch** (owner, 2026-12-13, after the Pi doubled every action): marker addon_data/
   script.paragon.home/pr7tv-off (paragon_home.switched_off/switch; main() skips Link when it's there);
   App.set_paragon_home_on, Paragon Add-ons rows 6-7. setup.py: make_satellite(host) unless takes_place.
