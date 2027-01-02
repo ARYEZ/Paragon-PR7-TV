@@ -436,7 +436,9 @@ def build(bridge, storage, addon_path, ptv_data, stop, dialogs=None, addon_id=HO
         kind = "modal"
 
         def __init__(self):
-            self._id = next(progress_ids)
+            # this process's number with it: Paragon Home's panel, its service and Paragon Transit each count from 1,
+            # and a bar one of them closed must not be another's
+            self._id = "%d-%d" % (os.getpid(), next(progress_ids))
             self._finished = False
 
         def _send(self, action, **fields):
@@ -457,8 +459,18 @@ def build(bridge, storage, addon_path, ptv_data, stop, dialogs=None, addon_id=HO
             return stop.is_set() or bool(self._send("state").get("canceled"))
 
         def close(self):
+            # tried again if it didn't get through: a lost close left "Searching for lights... 0%" on the
+            # television after the search was done (the owner, 2026-12-15)
             self._finished = True
-            self._send("close")
+            if dialogs is None:
+                return
+            for attempt in range(3):
+                try:
+                    bridge.call("progress", action="close", id=self._id, kind=self.kind)
+                    return
+                except OSError as error:
+                    log.warning("progress close (try %d): %s", attempt + 1, error)
+                    stop.wait(1.0)
 
     class DialogProgressBG(DialogProgress):
         """Kodi's background progress bar (DialogExtendedProgressBar.xml): a heading, a message, the percentage."""

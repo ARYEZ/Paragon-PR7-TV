@@ -823,3 +823,119 @@ def test_a_busy_paragon_home_loop_is_logged():
     loop["busy_since"] = None                                            # waiting again
     time.sleep(0.5)
     assert len(said) == 1 and 0.6 < said[0][0] < 1.2, said
+
+
+def test_the_web_remotes_playback_row_and_paragon_homes_settings_buttons(tmp_path):
+    """2027-01-02: Next / Previous, Fast forward / Rewind and the position slider work as Paragon TV treats a channel
+    (channel up / down, back by "Seek backward", no skipping forward on live TV); and Paragon Home's settings buttons
+    (Open the control panel, Search for lights now, a scene's Choose...) run its default.py with their arguments."""
+    pytest.importorskip("PySide6.QtQuick")
+    code = r'''
+import os, sys, json
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["QT_QUICK_BACKEND"] = "software"
+from PySide6.QtGui import QGuiApplication
+from pr7tv.engine.config import write_settings_file
+from pr7tv.paragonhome.kodi import write_settings
+from test_nfo import _episode
+from pr7tv.ui.app import App
+from pr7tv.ui.paragon_home import Link
+media = os.path.join(TMP, "media")
+for n in range(1, 4):
+    _episode(media, "Show %d" % n, 1, n, "Ep %d" % n, seconds=600, genre="Comedy")
+data = os.path.join(TMP, "data"); os.makedirs(data)
+write_settings_file(os.path.join(data, "settings2.xml"), {"Channel_1_type": "3", "Channel_1_1": "Comedy",
+                                                          "Channel_2_type": "3", "Channel_2_1": "Comedy"})
+write_settings_file(os.path.join(data, "settings.xml"), {}, sort=True)
+json.dump({"video": [{"local": media, "recorded": "nfs://10.0.0.39/mnt/user/TELEVISION"}]},
+          open(os.path.join(data, "pr7tv.json"), "w"))
+storage = os.path.join(TMP, "storage")
+settings = os.path.join(storage, ".kodi/userdata/addon_data/script.paragon.home/settings.xml")
+write_settings(settings, {"scene_playing": "Movie Night"})
+qt = QGuiApplication([])
+app = App(data, windowed=True, schedule=False, video=False)
+app.station.scan()
+app.turn_on()
+link = Link(app, storage=storage, socket_path=os.path.join(TMP, "ph.sock"), spawn=False)
+app.paragon_home = link
+notes = []
+app.notify = lambda message, **kwargs: notes.append(message)
+tv = app.station.tv
+assert tv.current == 1
+tv.last_action = 0                                          # (past Paragon TV's lockout after a change)
+link.rpc("Player.GoTo", {"playerid": 1, "to": "next"})
+assert tv.current == 2
+tv.last_action = 0
+link.rpc("Player.GoTo", {"playerid": 1, "to": "previous"})
+assert tv.current == 1
+seeks = []
+app.player.seek_by = seeks.append
+link.rpc("Player.SetSpeed", {"playerid": 1, "speed": "decrement"})
+assert seeks == [-30]                                      # Paragon TV's "Seek backward" default
+link.rpc("Player.SetSpeed", {"playerid": 1, "speed": "increment"})
+assert notes[-1] == "Cannot skip forward on live TV" and seeks == [-30]
+app.player.position = lambda: 300.0
+app.player.duration = lambda: 600.0
+link.rpc("Player.Seek", {"playerid": 1, "value": 25})       # back to a quarter: allowed on a channel
+assert seeks[-1] == -150.0
+try:
+    link.rpc("Player.Seek", {"playerid": 1, "value": {"percentage": 90}})
+    raise AssertionError("skipped forward on live TV")
+except ValueError:
+    pass
+tv.on_demand = "/x.mkv"                                     # a show from On Demand: anywhere
+assert link.rpc("Player.Seek", {"playerid": 1, "value": 90}) == {"percentage": 90.0} and seeks[-1] == 240.0
+tv.on_demand = None
+
+opened = []
+link.open_panel = lambda arguments=(): opened.append(tuple(arguments)) or True
+app.settings_action("RunScript(script.paragon.home)")
+app.settings_action("RunScript(script.paragon.home,action=refresh)")
+assert opened == [(), ("action=refresh",)] and link.picking is None
+# a scene's Choose...: the window stays open, and what the panel wrote is shown in it when the panel ends
+app.open_addon_settings("script.paragon.home")
+window = app.settings_window
+assert window.values["scene_playing"] == "Movie Night"
+app.settings_action("RunScript(script.paragon.home,action=pick_scene&setting=scene_playing)")
+assert opened[-1] == ("action=pick_scene&setting=scene_playing",) and link.picking == "scene_playing"
+write_settings(settings, {"scene_playing": "Glow"})
+class Ended:
+    def poll(self):
+        return 0
+link.panel = Ended()
+link.tick()
+assert window.values["scene_playing"] == "Glow" and link.picking is None
+app.paragon_home = None
+app.settings_action("RunScript(script.paragon.home,action=refresh)")
+assert "off on this box" in notes[-1]
+print("CONTROLS OK")
+'''.replace("ROOT", repr(ROOT)).replace("TMP", repr(str(tmp_path)))
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180)
+    assert "CONTROLS OK" in run.stdout, run.stdout[-3000:] + run.stderr[-5000:]
+
+
+def test_a_progress_bar_is_closed_even_if_the_first_try_is_lost(tmp_path):
+    """A lost close left "Searching for lights... 0%" on the television (2026-12-15): it's tried again; and each
+    process's bars are its own (Paragon Home's panel, its service and Paragon Transit each count from 1)."""
+    calls = []
+
+    class Bridge:
+        lost = 1
+
+        def call(self, op, **fields):
+            calls.append((op, fields))
+            if op == "progress" and fields.get("action") == "close" and Bridge.lost:
+                Bridge.lost -= 1
+                raise OSError("timed out")
+            return {}
+
+    stop = threading.Event()
+    modules, _deliver = kodi.build(Bridge(), str(tmp_path), ADDON, str(tmp_path), stop, dialogs=Bridge())
+    stop.set()                                               # (the wait between tries: none)
+    bar = modules["xbmcgui"].DialogProgressBG()
+    bar.create("Paragon Home", "Searching for lights...")
+    bar.close()
+    closes = [fields for op, fields in calls if op == "progress" and fields.get("action") == "close"]
+    assert len(closes) == 2 and closes[0]["id"] == closes[1]["id"]
+    assert str(closes[0]["id"]).startswith("%d-" % os.getpid())

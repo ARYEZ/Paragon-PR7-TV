@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.3
+
+- **Paragon Home's settings buttons work** (owner): Open the control panel, Search for lights now, the playback
+  scenes' Choose... (what's picked shows in the settings still open), Copy from the master now, Show the address
+  and PIN. They run its control panel with those arguments, as Kodi's RunScript did.
+- **The web remote's playback row and slider** (TV tab), as Paragon TV treats a channel: Next / Previous change
+  channel, Rewind goes back by the "Seek backward" setting, Fast forward says "Cannot skip forward on live TV", and
+  the position slider goes anywhere in a show from On Demand or the speed dial, only back on a channel.
+- **Satellite alignment** (Paragon TV's Utility Tools, and the web remote's Maintenance): Paragon TV pushed its
+  add-on and skin to the satellites and restarted them; on PR7-TV each satellite is brought to the newest PR7-TV
+  and restarted into it. It still follows "Enable Satellite Alignment", and says so when that's off.
+- A background progress bar ("Searching for lights...") no longer stays on screen after its search: its close is
+  tried again if it doesn't get through, and each program's bars are its own (Paragon Home's panel, its service
+  and Paragon Transit all counted from 1).
+
 ## 0.1.2
 
 - **Paragon Home 2.85.0: three warnings, then one an hour** (owner). Once a beacon, the NAS or anything else the

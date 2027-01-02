@@ -181,3 +181,28 @@ def test_the_push_sends_the_playlist_channels_files(tmp_path):
     assert ["scp", "-o", "ConnectTimeout=10", str(playlists / "Christmas TV.xsp"),
             "root@10.0.0.35:/storage/.kodi/userdata/playlists/video/"] in calls
     assert not any("Gone.xsp" in " ".join(c) for c in calls)      # not on the master: nothing to send
+
+
+def test_satellite_alignment_brings_each_satellite_to_this_pr7tv():
+    """Paragon TV's Satellite Alignment (its add-on and skin pushed to the satellites, which restart): on PR7-TV
+    each satellite is brought to the newest PR7-TV and restarted; this box isn't."""
+    import subprocess as sp
+    from pr7tv.engine import satellites
+    answers = {"10.0.0.35": "UPDATING 0.1.3\n", "10.0.0.97": "NOTPR7\n", "10.0.0.95": "CURRENT 0.1.3\n"}
+    ran, notes = [], []
+
+    def run(command, **kw):
+        ran.append(command)
+        return sp.CompletedProcess(command, 0, answers[command[-2][5:]], "")
+
+    assert satellites.align(_boxes_config(), notify=notes.append, run=run) == 0          # off in its settings
+    assert notes == ["Satellite alignment is off (Paragon TV's settings: Enable Satellite Alignment)"] and not ran
+    notes.clear()
+    assert satellites.align(_boxes_config(EnableSatelliteAlignment="true"), notify=notes.append, run=run) == 2
+    assert notes == ["Aligning 3 satellite(s)", "10.0.0.97: still LibreELEC, not aligned",
+                     "Alignment complete. Updated 2 satellite(s)"]
+    assert all(command[0] == "ssh" for command in ran) and len(ran) == 3                # this box left alone
+    notes.clear()
+    from pr7tv.engine.config import PtvConfig
+    assert satellites.align(PtvConfig({}, {"EnableSatelliteAlignment": "true"}), notify=notes.append, run=run) == 0
+    assert notes == ["No satellites configured"]

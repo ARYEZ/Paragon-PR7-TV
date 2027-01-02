@@ -101,6 +101,7 @@ class Link:
         self.server = Server(self.socket_path, self.handle, dialog_handler=self.dialog, wake=self.waker.wake.emit)
         self.process = None
         self.panel = None             # Paragon Home's control panel (its default.py), while it's open
+        self.picking = None           # the setting a settings window's Choose... is writing (App.settings_action)
         self.waiting = None           # (flow, reply, cancelled): a dialog of the panel's, up on the television
         self.progress_ids = {}        # the panel's DialogProgress ids: "modal" / "bg"
         self.stopped_at = None
@@ -186,6 +187,8 @@ class Link:
         app = self.app
         text, heading = request.get("text"), request.get("heading")
         percent = request.get("percent")
+        if kind == "bg" and action in ("create", "close"):
+            log.info("progress bar %s %s %s", action, key, text or heading or "")
         if action == "create":
             self.progress_ids[key] = kind
             if kind == "bg":
@@ -207,6 +210,19 @@ class Link:
         canceled = kind != "bg" and app.progress is not None and getattr(app.progress, "key", None) == key \
             and app.progress.canceled
         return {"canceled": bool(canceled)}
+
+    def _read_back_pick(self):
+        """A settings window's Choose... (a scene for playback lighting) has ended: the value it wrote to Paragon
+        Home's settings shown in the window that's still open, so OK doesn't put the old one back."""
+        setting, self.picking = self.picking, None
+        window = getattr(self.app, "settings_window", None)
+        if not setting or window is None or getattr(window, "addon", None) != HOME_ID:
+            return
+        from ..paragonhome.kodi import read_settings
+        value = read_settings(os.path.join(self.storage, ".kodi", "userdata", "addon_data", HOME_ID,
+                                           "settings.xml")).get(setting)
+        if value is not None and setting in window.values:
+            window.values[setting] = value
 
     def _panel_closed(self):
         """The panel has ended (or been ended): its dialogs and progress go with it."""
@@ -248,6 +264,7 @@ class Link:
         if self.panel is not None and self.panel.poll() is not None:
             self.panel = None
             self._panel_closed()
+            self._read_back_pick()
         self._playback_events()
         now = time.time()
         tv = self.app.station.tv
@@ -398,6 +415,30 @@ class Link:
         if method == "Player.Stop":
             self._key(Qt.Key.Key_X)
             return "OK"
+        # The web remote's Next / Previous, Fast forward / Rewind and position slider (2027-01-02: "isn't available
+        # on PR7-TV"), as Paragon TV treats a channel: Next / Previous are channel up / down (its Page Up / Down),
+        # Rewind is its Left (back by the "Seek backward" setting), Fast forward its Right ("Cannot skip forward on
+        # live TV"); the slider goes anywhere in a show from On Demand or the speed dial, and only back on a channel.
+        if method == "Player.GoTo":
+            if not self._on():
+                raise ValueError("nothing is playing")
+            to = str(params.get("to") or "")
+            if to not in ("next", "previous"):
+                raise ValueError("Player.GoTo %s isn't available on PR7-TV" % to)
+            self._key(Qt.Key.Key_PageUp if to == "next" else Qt.Key.Key_PageDown)
+            return "OK"
+        if method == "Player.SetSpeed":
+            if not player.path:
+                raise ValueError("nothing is playing")
+            speed = params.get("speed")
+            if speed in ("decrement",) or (isinstance(speed, (int, float)) and speed < 0):
+                from .app import seek_backward
+                player.seek_by(seek_backward(app.station.config))
+            elif speed in ("increment",) or (isinstance(speed, (int, float)) and speed > 1):
+                app.notify("Cannot skip forward on live TV", seconds=3.0)
+            return {"speed": 0 if player.is_paused() else 1}
+        if method == "Player.Seek":
+            return self._seek(params.get("value"))
         if method == "Application.GetProperties":
             return {"volume": int(round(getattr(player, "kodi_volume", 100))), "muted": bool(app.muted)}
         if method == "Application.SetVolume":
@@ -408,6 +449,31 @@ class Link:
             app.set_muted((not app.muted) if mute == "toggle" else bool(mute))
             return app.muted
         raise ValueError("%s isn't available on PR7-TV" % method)
+
+    def _seek(self, value):
+        player, tv = self.app.player, self.app.station.tv
+        if not player.path:
+            raise ValueError("nothing is playing")
+        if isinstance(value, dict):
+            value = value.get("percentage", value.get("percent"))
+        try:
+            percent = max(0.0, min(100.0, float(value)))
+        except (TypeError, ValueError):
+            raise ValueError("Player.Seek %r isn't available on PR7-TV" % (value,))
+        total = (player.duration() if hasattr(player, "duration") else None) or \
+            (float(self._item().duration) if self._item() else 0.0)
+        if not total:
+            raise ValueError("how long this is isn't known")
+        now = player.position() or 0.0
+        target = total * percent / 100.0
+        if target > now and not (tv is not None and tv.on_demand):
+            self.app.notify("Cannot skip forward on live TV", seconds=3.0)
+            raise ValueError("Cannot skip forward on live TV")
+        seek_by = getattr(player, "seek_by", None)
+        if seek_by is None:
+            raise ValueError("this player can't seek")
+        seek_by(target - now)
+        return {"percentage": percent}
 
     def _player_properties(self, wanted):
         player = self.app.player
@@ -474,6 +540,10 @@ class Link:
                                                                       notify=lambda *a, **k: None))
             if script == "ptv_push_to_satellites.py":
                 return self._job(lambda: self.app.station.push_to_satellites())
+            if script == "ptv_satellite_alignment.py":
+                from ..engine import satellites
+                notes = self.app.notes_from_thread
+                return self._job(lambda: satellites.align(self.app.station.config, notify=notes.append))
             raise ValueError("%s isn't available on PR7-TV" % script)
         raise ValueError("%s isn't available on PR7-TV" % command)
 

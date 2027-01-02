@@ -190,6 +190,34 @@ def update_all(config, notify=lambda message: None, run=subprocess.run, this_box
     return found
 
 
+def align(config, notify=lambda message: None, run=subprocess.run):
+    """Paragon TV's Satellite Alignment (ptv_satellite_alignment.py): the satellites (SlaveIP1..5) given the
+    master's Paragon TV and skin, then restarted. On PR7-TV Paragon TV and its skin are PR7-TV itself, so each is
+    brought to the newest PR7-TV and restarted into it (update_now), as "Update All Boxes Now" does for them; this
+    box isn't restarted. Its notices: "Aligning N satellite(s)", then "Alignment complete. Updated N satellite(s)"
+    (a box already on the newest counts: it's aligned) or "Alignment failed". Off in Paragon TV's settings
+    (EnableSatelliteAlignment), it says so rather than nothing, as Paragon TV did (its log only). Aligned count."""
+    if config.get("EnableSatelliteAlignment") != "true":
+        notify("Satellite alignment is off (Paragon TV's settings: Enable Satellite Alignment)")
+        return 0
+    ips = [ip for ip in (config.get("SlaveIP%d" % i) for i in range(1, 6)) if ip]
+    if not ips:
+        notify("No satellites configured")
+        return 0
+    notify("Aligning %d satellite(s)" % len(ips))
+    aligned = 0
+    for ip in ips:
+        outcome, version = update_now(ip, run=run)
+        if outcome in ("updating", "current"):
+            aligned += 1
+        elif outcome == "not PR7-TV":
+            notify("%s: still LibreELEC, not aligned" % ip)
+        else:
+            notify("%s: didn't answer" % ip)
+    notify("Alignment complete. Updated %d satellite(s)" % aligned if aligned else "Alignment failed")
+    return aligned
+
+
 def master_preset_reader(config, paths=None, check_output=subprocess.check_output):
     """For the scheduler: day_setting -> the master's value for it (an int) or None; OSError if the master
     can't be read (get_master_preset_today)."""

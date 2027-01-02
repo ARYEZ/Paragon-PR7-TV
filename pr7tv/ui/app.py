@@ -12,6 +12,7 @@ keys, channels and day plan are the real ones.
 import argparse
 import collections
 import copy
+import re
 import threading
 import logging
 import os
@@ -637,6 +638,21 @@ class App:
                 background(label, lambda t=task: renamers.run(t, station.config, station.local_path),
                            "%s: done" % label)
                 return
+        if low.startswith(("runscript(script.paragon.home", "runaddon(script.paragon.home")):
+            # Paragon Home's own settings buttons (Open the control panel, Search for lights now, the scenes'
+            # Choose..., Copy from the master now, Show the address and PIN): its default.py with those arguments,
+            # as Kodi's RunScript ran it (the owner, 2026-01-02: "neither are in PR7-TV yet")
+            arguments = [part.strip() for part in action.partition("(")[2].rstrip(")").split(",")[1:] if part.strip()]
+            if self.paragon_home is None:
+                self.notify("Paragon Home is off on this box (its switch in Paragon Add-ons)", heading="Paragon Home")
+                return
+            if not self.paragon_home.open_panel(tuple(arguments)):
+                self.notify("Paragon Home is already open", heading="Paragon Home")
+                return
+            # a Choose... writes its setting itself while this window stays open: it's read back when the panel ends
+            picked = re.search(r"(?:^|&)setting=([^&]+)", ",".join(arguments))
+            self.paragon_home.picking = picked.group(1) if picked else None
+            return
         if low.startswith(("runscript(script.paragon.transit", "runaddon(script.paragon.transit")):
             # Transit's own settings buttons: Open Paragon Transit, Add a box by its address..., Box status, Network
             arguments = [part.strip() for part in action.partition("(")[2].rstrip(")").split(",")[1:] if part.strip()]
@@ -649,6 +665,11 @@ class App:
             background("Pushing to the satellites",
                        lambda: station.push_to_satellites(notify=lambda m, heading="PTV Push":
                                                           self.notes_from_thread.append(m)), "Push: done")
+            return
+        if "ptv_satellite_alignment.py" in low:
+            from ..engine import satellites
+            background("Aligning the satellites",
+                       lambda: satellites.align(station.config, notify=self.notes_from_thread.append), "")
             return
         if "pr7tv_update_all_boxes" in low:
             # with the television off, as the settings are: else the next redraw drops its question (0.0.61-0.0.77:
